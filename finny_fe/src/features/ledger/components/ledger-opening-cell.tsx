@@ -18,9 +18,8 @@ interface ILedgerOpeningCellProps {
 }
 
 /**
- * The balance of the first row of a ledger. It opens the ledger of the days before, whose closing
- * balance it is (UC 4.9, 1b). In the first period nothing comes before: its 0 says why instead
- * (1a, design 4.9-06).
+ * The balance of the first row of a ledger. It opens the ledger of the days before (UC 4.9, 1b).
+ * In the first period nothing comes before: its 0 says why instead (1a, design 4.9-06).
  */
 export const LedgerOpeningCell = ({ ledger, context }: ILedgerOpeningCellProps) => {
   const { t } = useTranslation('ledger');

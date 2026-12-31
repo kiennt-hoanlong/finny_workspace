@@ -70,7 +70,17 @@ describe('getRegulationFieldErrorText (Quy chế bước 2)', () => {
         'Nội dung',
         t,
       ),
-    ).toBe('Chưa nhập Nội dung. Hãy nhập đủ các trường bắt buộc');
+    ).toBe('Chưa nhập Nội dung. Hãy nhập Nội dung');
+  });
+
+  it('3c asks to choose the topic, picked from a list (MSG-CHUNG-15)', () => {
+    expect(
+      getRegulationFieldErrorText(
+        { field: 'topic', code: EApiErrorCode.FieldRequired, mentions: [] },
+        'Chủ đề',
+        t,
+      ),
+    ).toBe('Chưa chọn Chủ đề. Hãy chọn Chủ đề');
   });
 });
 

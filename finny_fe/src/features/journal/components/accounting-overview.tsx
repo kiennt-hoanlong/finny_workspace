@@ -38,7 +38,7 @@ const PeriodBadge = ({ period }: { period: IAccountingOverviewPeriod }) => {
   );
 };
 
-/** The title row, the period and the four tiles, once the figures are here. */
+/** The title row, the period and the tiles, once the figures are here. */
 const OverviewView = ({ overview }: { overview: IAccountingOverview }) => {
   const { t } = useTranslation('journal');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';

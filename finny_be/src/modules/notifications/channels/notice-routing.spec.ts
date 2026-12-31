@@ -71,6 +71,9 @@ describe('notice routing', () => {
     [ENotificationKind.PartnerCodeChangeMisaReminder, ENoticeGroup.Task],
     [ENotificationKind.ReconciliationDiscrepancy, ENoticeGroup.Task],
     [ENotificationKind.JobFailed, ENoticeGroup.Task],
+    [ENotificationKind.DepartmentHeadWithoutRole, ENoticeGroup.Task],
+    [ENotificationKind.LeaverAdvance, ENoticeGroup.Task],
+    [ENotificationKind.ResignationMistaken, ENoticeGroup.Task],
     [ENotificationKind.PeriodReopenExpiredDecider, ENoticeGroup.Info],
   ])('puts %s in the group %s', (kind, group) => {
     expect(findLarkGroupOf(kind)).toBe(group);

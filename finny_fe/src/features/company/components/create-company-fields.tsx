@@ -1,11 +1,14 @@
 import {
+  COMPANY_ADDRESS_MAX_LENGTH,
   COMPANY_CODE_MAX_LENGTH,
+  COMPANY_CODE_PATTERN,
   COMPANY_NAME_MAX_LENGTH,
   COMPANY_SHORT_NAME_MAX_LENGTH,
 } from '@finny/shared';
 import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { filterTypedCode } from '@/lib';
 import { SelectOption } from '@mindra-ui';
 
 import { formatCompanyRef } from '../format';
@@ -14,6 +17,7 @@ import { CompanyEvidenceField } from './company-evidence-field';
 import { CompanyFixedFields } from './company-fixed-fields';
 import { CompanySelectField, CompanyTextField } from './company-form-field';
 import styles from './company.module.css';
+import { OwnershipRatioField } from './ownership-ratio-field';
 
 import type { ICompanyCreateOptions } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
@@ -22,7 +26,7 @@ import type { TCreateCompanyFormInput, TCreateCompanyFormValues } from '../schem
 
 interface ICreateCompanyFieldsProps {
   form: UseFormReturn<TCreateCompanyFormValues, unknown, TCreateCompanyFormInput>;
-  options: ICompanyCreateOptions | undefined;
+  options: ICompanyCreateOptions;
   /** The sentence under a field, already in the user's language. */
   errorText: (name: keyof TCreateCompanyFormInput, label: string) => string | undefined;
   /** The save that failed and the evidence file it sent. */
@@ -43,6 +47,7 @@ export const CreateCompanyFields = ({
   const { t } = useTranslation('company');
   const isMarked = useWatch({ control: form.control, name: 'isDualRoleAllowed' });
   const { field: evidence } = useController({ control: form.control, name: 'evidenceFile' });
+  const code = form.register('code');
 
   return (
     <div className={styles.formFields}>
@@ -50,8 +55,15 @@ export const CreateCompanyFields = ({
         isRequired
         error={errorText('code', t('form.code'))}
         id="company-code"
-        inputProps={{ maxLength: COMPANY_CODE_MAX_LENGTH, ...form.register('code') }}
         label={t('form.code')}
+        inputProps={{
+          maxLength: COMPANY_CODE_MAX_LENGTH,
+          ...code,
+          onChange: (event) => {
+            filterTypedCode(event, COMPANY_CODE_PATTERN);
+            void code.onChange(event);
+          },
+        }}
       />
       <CompanyTextField
         id="company-short-name"
@@ -79,7 +91,7 @@ export const CreateCompanyFields = ({
       <CompanyTextField
         error={errorText('address', t('form.address'))}
         id="company-address"
-        inputProps={form.register('address')}
+        inputProps={{ maxLength: COMPANY_ADDRESS_MAX_LENGTH, ...form.register('address') }}
         label={t('form.address')}
       />
       <CompanySelectField
@@ -89,18 +101,16 @@ export const CreateCompanyFields = ({
         label={t('form.parent')}
         selectProps={form.register('parentId')}
       >
-        <SelectOption value="" />
-        {options?.parentCompanies.map((parent) => (
+        <SelectOption value="">{t('form.parentPlaceholder')}</SelectOption>
+        {options.parentCompanies.map((parent) => (
           <SelectOption key={parent.id} value={parent.id}>
             {formatCompanyRef(parent)}
           </SelectOption>
         ))}
       </CompanySelectField>
-      <CompanyTextField
+      <OwnershipRatioField
         error={errorText('ownershipRatio', t('form.ownershipRatio'))}
-        id="company-ownership-ratio"
-        inputProps={{ inputMode: 'decimal', ...form.register('ownershipRatio') }}
-        label={t('form.ownershipRatio')}
+        inputProps={form.register('ownershipRatio')}
       />
       <CompanyFixedFields />
       <CompanySelectField
@@ -116,8 +126,8 @@ export const CreateCompanyFields = ({
         label={t('form.legalRepresentative')}
         selectProps={form.register('legalRepresentativeId')}
       >
-        <SelectOption value="" />
-        {options?.legalRepresentatives.map(({ id, name }) => (
+        <SelectOption value="">{t('form.legalRepresentativePlaceholder')}</SelectOption>
+        {options.legalRepresentatives.map(({ id, name }) => (
           <SelectOption key={id} value={id}>
             {name}
           </SelectOption>

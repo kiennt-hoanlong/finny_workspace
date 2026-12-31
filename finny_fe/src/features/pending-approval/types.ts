@@ -5,6 +5,8 @@ import type { EPendingApprovalKind, TPendingApprovalKind } from './config';
 export interface IApprovalCompany {
   id: string;
   name: string;
+  /** While it is not, its requests wait and nobody decides them (FIN-01 QT-16.2). */
+  isActive: boolean;
 }
 
 interface IPendingApprovalBase {
@@ -19,6 +21,8 @@ interface IPendingApprovalBase {
 export interface IPendingPayrollApproval extends IPendingApprovalBase {
   kind: typeof EPendingApprovalKind.PayrollAccount;
   employee: IEmployeeRef;
+  /** Sent without a bank document: "Thiếu tệp" (FIN-01 QT-44.2 f). */
+  isMissingFile: boolean;
 }
 
 export interface IPendingCodeChange extends IPendingApprovalBase {
@@ -35,6 +39,8 @@ export type TPendingApproval = IPendingPayrollApproval | IPendingCodeChange;
 export interface IPendingApprovalFilter {
   kind: TPendingApprovalKind | null;
   companyId: string | null;
+  /** Only the payroll account requests without a bank document. */
+  isMissingFile: boolean;
 }
 
 /** A kind whose requests are not on screen because they could not be read. */

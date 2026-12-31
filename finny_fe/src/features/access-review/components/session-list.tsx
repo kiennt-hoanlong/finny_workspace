@@ -2,7 +2,7 @@ import { ESessionState } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useRereadLostFilters } from '@/features/list-filter';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Callout, Card, cn } from '@mindra-ui';
 
 import { formatReviewTime, getEndSessionErrorTextKey } from '../format';
@@ -11,7 +11,7 @@ import { accessReviewKeys } from '../queries';
 import { toSessionReviewQuery } from '../search-params';
 import { useEndReviewSession } from '../use-end-review-session';
 import styles from './access-review.module.css';
-import { EndOwnSessionDialog } from './end-own-session-dialog';
+import { EndReviewSessionDialog } from './end-review-session-dialog';
 import { ReviewPagination } from './review-pagination';
 import { SessionCardList } from './session-card-list';
 import { SessionTable } from './session-table';
@@ -34,26 +34,27 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
   const end = useEndReviewSession();
   const labels = useSessionLabels();
 
+  const users = useKeptRead(usersQuery);
+  const sessions = useKeptRead(query);
+
   // A list waiting for the people fails with them, and tries them again.
-  const neededQuery = isAwaitingUsers ? usersQuery : query;
-  if (neededQuery.isError) {
-    const { error: loadError } = neededQuery;
-    const requestId = isApiError(loadError) ? loadError.requestId : undefined;
+  const { failure } = isAwaitingUsers ? users : sessions;
+  if (failure) {
     return renderError({
+      ...failure,
       onRetry: () => {
-        void neededQuery.refetch();
+        failure.onRetry();
         if (!isAwaitingUsers) rereadLostUsers();
       },
-      requestId,
-      error: loadError,
     });
   }
-  if (isAwaitingUsers || query.data === undefined) return loading;
+  if (isAwaitingUsers || !sessions.data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = sessions.data;
   // An empty list kept from the filter before would be told with the sentence of the new one.
   if (query.isPlaceholderData && items.length === 0) return loading;
-  const { ended, error } = end;
+  const { asked, ended, error } = end;
+  const errorText = error ? t(getEndSessionErrorTextKey(error)) : null;
   const isFiltered = selectedUser !== undefined || params.state !== ESessionState.Open;
 
   return (
@@ -67,12 +68,12 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
           })}
         </Callout>
       ) : null}
-      {error ? <Callout title={t(getEndSessionErrorTextKey(error))} tone="destructive" /> : null}
-      <Card aria-busy={query.isFetching} className={styles.listCard}>
+      {errorText && !asked ? <Callout title={errorText} tone="destructive" /> : null}
+      <Card aria-busy={sessions.isReading} className={styles.listCard}>
         {items.length > 0 ? (
           <>
-            <SessionTable onEnd={end.requestEnd} sessions={items} />
-            <SessionCardList onEnd={end.requestEnd} sessions={items} />
+            <SessionTable onEnd={end.ask} sessions={items} />
+            <SessionCardList onEnd={end.ask} sessions={items} />
           </>
         ) : (
           <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
@@ -86,11 +87,12 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
           }}
         />
       </Card>
-      <EndOwnSessionDialog
-        isOpen={end.ownSession !== null}
+      <EndReviewSessionDialog
+        errorText={errorText}
         isPending={end.isPending}
-        onCancel={end.cancelOwn}
-        onConfirm={end.confirmOwn}
+        onCancel={end.cancel}
+        onConfirm={end.confirm}
+        session={asked}
       />
     </>
   );

@@ -12,6 +12,7 @@ export const DEFAULT_ACCOUNT_SELECT = {
   side: true,
   accountId: true,
   status: true,
+  updatedAt: true,
   company: { select: { id: true, name: true } },
   voucherType: CODED_REF,
   account: CODED_REF,
@@ -47,4 +48,5 @@ export const toDefaultAccountView = (row: TDefaultAccountRow): IDefaultAccount =
   side: row.side,
   account: row.account,
   status: row.status,
+  updatedAt: row.updatedAt.toISOString(),
 });

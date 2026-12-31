@@ -13,6 +13,7 @@ import { paginatedSchema } from '@/lib';
 
 import type {
   IAccessReviewFilters,
+  IAccessReviewPrintout,
   IAccessReviewRow,
   IReviewLoginAttempt,
   IReviewSession,
@@ -33,9 +34,16 @@ export const accessReviewRowSchema = z.object({
   assignedByName: z.string().nullable(),
   assignedAt: z.string().nullable(),
   notes: z.array(z.enum(EAttentionNote)),
+  // A backend from before the field does not say it.
+  isRoleWithoutScreen: z.boolean().default(false),
 }) satisfies z.ZodType<IAccessReviewRow>;
 
 export const accessReviewPageSchema = paginatedSchema(accessReviewRowSchema);
+
+export const accessReviewPrintoutSchema = z.object({
+  printedAt: z.string(),
+  rows: z.array(accessReviewRowSchema),
+}) satisfies z.ZodType<IAccessReviewPrintout>;
 
 export const accessReviewFiltersSchema = z.object({
   companies: z.array(z.object({ id: z.string(), name: z.string() })),

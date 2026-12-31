@@ -1,6 +1,7 @@
 import {
   ADMIN_LIST_PAGE_SIZE,
   ECompanyRole,
+  EMAIL_MAX_LENGTH,
   ELoginAttemptResult,
   ELoginMethod,
   EReviewAccountStatus,
@@ -24,7 +25,7 @@ import {
   Min,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { parseBooleanFlag } from '../../../common/dto/transforms';
+import { parseBooleanFlag, trimText } from '../../../common/dto/transforms';
 
 /** Every long list of FIN-01 shows 50 rows a page. */
 class ReviewPageQueryDto extends PaginationQueryDto {
@@ -41,8 +42,18 @@ class ReviewPageQueryDto extends PaginationQueryDto {
   override limit: number = ADMIN_LIST_PAGE_SIZE;
 }
 
-/** The filters of "Rà soát quyền" (UC 4.12, step 2). */
+/** The search and the filters of "Rà soát quyền" (UC 4.12, step 2). */
 export class AccessReviewQueryDto extends ReviewPageQueryDto implements IAccessReviewQuery {
+  @ApiPropertyOptional({
+    maxLength: EMAIL_MAX_LENGTH,
+    description: 'Part of the name, accents and case ignored, or part of the email.',
+  })
+  @IsOptional()
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(EMAIL_MAX_LENGTH)
+  q?: string;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()

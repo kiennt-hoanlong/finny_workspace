@@ -17,6 +17,8 @@ interface IPartnerCodeChangeWithdrawDialogProps {
   oldCode: string;
   /** The code the request asked for. */
   newCode: string;
+  /** The company of the request, as a refusal names it. */
+  companyName: string;
   /** The withdrawal is on its way. */
   isPending: boolean;
   /** Why the last try failed, if it did. */
@@ -34,6 +36,7 @@ interface IPartnerCodeChangeWithdrawDialogProps {
 export const PartnerCodeChangeWithdrawDialog = ({
   oldCode,
   newCode,
+  companyName,
   isPending,
   error,
   onConfirm,
@@ -48,7 +51,7 @@ export const PartnerCodeChangeWithdrawDialog = ({
         <DialogDescription>{t('codeChange.withdraw.description', { oldCode })}</DialogDescription>
       </DialogHeader>
       {error ? (
-        <Callout title={getCodeChangeCommandErrorText(error, t)} tone="destructive" />
+        <Callout title={getCodeChangeCommandErrorText(error, companyName, t)} tone="destructive" />
       ) : null}
       <DialogFooter>
         <Button onClick={onDismiss} variant="outline">

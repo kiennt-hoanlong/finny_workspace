@@ -3,7 +3,7 @@ import { ECompanyRole } from './permission';
 
 /** The notes of "Rà soát quyền" that mark a row for attention (FIN-01 UC 4.12, step 3). */
 export const EAttentionNote = {
-  /** The account holds a role and is linked to no employee record (QT-02 c). */
+  /** An account not locked holds a role and is linked to no employee record (QT-02 c). */
   NoEmployeeRecord: 'NO_EMPLOYEE_RECORD',
   /** Dual roles allowed with no evidence file, or the newest one older than 12 months (QT-36c). */
   DualRoleNotReviewed: 'DUAL_ROLE_NOT_REVIEWED',
@@ -52,15 +52,28 @@ export interface IAccessReviewRow {
   assignedByName: string | null;
   assignedAt: string | null;
   notes: EAttentionNote[];
+  /**
+   * Said beside `INACTIVE_90_DAYS`: no role held has a cell of the matrix, as the cashier's
+   * (QT-46.6 d). Not a note of its own: a frontend from before refuses a note it does not know.
+   */
+  isRoleWithoutScreen: boolean;
 }
 
 export interface IAccessReviewQuery {
+  /** Part of a name, accents and case ignored, or part of an email. */
+  q?: string;
   companyId?: string;
   role?: ECompanyRole;
   accountStatus?: EReviewAccountStatus;
   onlyAttention?: boolean;
   page?: number;
   limit?: number;
+}
+
+/** "In" (UC 4.12, step 5): every row the search and the filters keep, read at one moment. */
+export interface IAccessReviewPrintout {
+  printedAt: string;
+  rows: IAccessReviewRow[];
 }
 
 export interface IAccessReviewFilters {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -61,7 +61,9 @@ export const SubItemFormDialog = ({
   // Read while rendering, so the form tracks them.
   const { errors, isDirty } = form.formState;
 
+  const refusal = serverField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
   const errorOf = (field: keyof ISubItemFormValues): string | undefined => {
     const message = errors[field]?.message;
     if (message) return t(message);
@@ -70,7 +72,13 @@ export const SubItemFormDialog = ({
   };
   const handleSave = (input: ISaveProjectSubItemInput): void => {
     setSentValues(form.getValues());
-    if (subItem) update.mutate({ projectId: project.id, subItemId: subItem.id, input });
+    // The version the form was opened on: the project may be read again behind it.
+    if (subItem)
+      update.mutate({
+        projectId: project.id,
+        subItemId: subItem.id,
+        input: { ...input, expectedUpdatedAt: subItem.updatedAt },
+      });
     else create.mutate({ projectId: project.id, input });
   };
 
@@ -95,9 +103,7 @@ export const SubItemFormDialog = ({
               subItem={subItem}
             />
             <ChoiceReadNotice describeError={errorText} reads={[options]} />
-            {save.error && serverField === null ? (
-              <Callout title={errorText(save.error)} tone="destructive" />
-            ) : null}
+            {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           </div>
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">

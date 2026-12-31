@@ -1,7 +1,14 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { getLostFile } from '@/features/stored-file';
-import { getErrorTextKey, getFieldErrors, hasErrorCode, pickDrawnFieldErrors } from '@/lib';
+import {
+  getErrorTextKey,
+  getFieldErrors,
+  hasErrorCode,
+  isSaveLost,
+  pickDrawnFieldErrors,
+} from '@/lib';
+import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { ICodedRef, ICompanyDetail, IUpdateCompanyInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -17,6 +24,10 @@ import type {
 
 /** A ratio of the API (`92.00`) as the screen writes it: `92,00`. */
 export const formatOwnershipRatio = (ratio: string): string => ratio.replace('.', ',');
+
+/** Periods of the API (`2027-07`) as a sentence lists them: `07/2027, 08/2027`. */
+export const formatPeriods = (periods: readonly string[]): string =>
+  periods.map((period) => period.split('-').reverse().join('/')).join(', ');
 
 /** A company in a list or a select: `HL · Hoàn Long`. */
 export const formatCompanyRef = ({ code, name }: ICodedRef): string => `${code} · ${name}`;
@@ -54,33 +65,41 @@ export const toUpdateCompanyInput = (
 
 type TCompanyFormField = keyof TCreateCompanyFormInput | keyof TEditCompanyFormInput;
 
-const USER_LOCKED = { [EApiErrorCode.UserLocked]: 'form.error.userLocked' };
+const PERSON_REFUSED = {
+  [EApiErrorCode.UserLocked]: 'form.error.userLocked',
+  [EApiErrorCode.PersonHasResignation]: 'form.error.personLeaving',
+};
 
 /**
  * The sentence under each field of "Thêm pháp nhân" and "Sửa pháp nhân" for a refusal of the
- * backend, as UC 4.6 words it (4a to 4d, S1b to S1d). Figma draws 4a, 4b, 4d and S1b;
+ * backend, as UC 4.6 words it (4a to 4d, S1b to S1d, QT-43.7 b). Figma draws 4a, 4b, 4d and S1b;
  * the others take the same place and look.
  */
 const COMPANY_FIELD_ERRORS = {
   code: {
     [EApiErrorCode.FieldRequired]: 'form.error.required',
     [EApiErrorCode.CompanyCodeTaken]: 'form.error.codeTaken',
+    [EApiErrorCode.CompanyCodeInvalid]: 'form.error.codeInvalid',
   },
   name: { [EApiErrorCode.FieldRequired]: 'form.error.required' },
   taxCode: {
     [EApiErrorCode.CompanyTaxCodeInvalid]: 'form.error.taxCodeInvalid',
     [EApiErrorCode.CompanyTaxCodeTaken]: 'form.error.taxCodeTaken',
   },
+  address: { [EApiErrorCode.CompanyAddressTooLong]: 'form.error.addressTooLong' },
   parentId: {
     [EApiErrorCode.CompanyParentRequired]: 'form.error.parentRequired',
     [EApiErrorCode.CompanyParentCycle]: 'form.error.parentCycle',
   },
-  ownershipRatio: { [EApiErrorCode.OwnershipRatioInvalid]: 'form.error.ratioInvalid' },
+  ownershipRatio: {
+    [EApiErrorCode.OwnershipRatioInvalid]: 'form.error.ratioInvalid',
+    [EApiErrorCode.OwnershipRatioTooLow]: 'form.error.ratioTooLow',
+  },
   chiefAccountantId: {
     [EApiErrorCode.ChiefAccountantRoleMissing]: 'form.error.chiefAccountantRoleMissing',
-    ...USER_LOCKED,
+    ...PERSON_REFUSED,
   },
-  legalRepresentativeId: USER_LOCKED,
+  legalRepresentativeId: PERSON_REFUSED,
   isDualRoleAllowed: {
     [EApiErrorCode.DualRoleHoldersRemain]: 'form.error.dualRoleHoldersRemain',
     // FIN-02 QT-80 d: one entry per cash source kept by an accountant, each with its name.
@@ -96,7 +115,8 @@ export const EDIT_COMPANY_DRAWN_ERRORS: TDrawnFieldErrors<keyof TEditCompanyForm
 
 /**
  * The sentence under `field`: `message` is the key set on the form, `label` names the field in
- * 4a, and the refusal's `mentions` (a person, a company code) fill the rest.
+ * 4a, and the refusal's `mentions` (a person, a company code) fill the rest. Someone who is leaving
+ * is named with their last working day and the company.
  */
 export const composeCompanyFieldErrorText = (
   t: TFunction<'company'>,
@@ -116,7 +136,14 @@ export const composeCompanyFieldErrorText = (
   const mentions = getFieldErrors(error)
     .filter((entry) => entry.field === field)
     .flatMap((entry) => entry.mentions);
-  return t(message, { field: label, name: mentions.join(', ') });
+  const [person, day = '', company] = mentions;
+  return t(message, {
+    field: label,
+    name: mentions.join(', '),
+    person,
+    date: formatIsoAsVnDate(day),
+    company,
+  });
 };
 
 /** What S1f says of an evidence file the backend refused. */
@@ -149,7 +176,7 @@ export const getCompanySaveErrorKey = (error: unknown): string | undefined => {
       : 'common:error.unexpected';
   }
   if (hasErrorCode(error, EApiErrorCode.CompanyChanged)) return 'common:error.changedSinceRead';
-  return `common:${getErrorTextKey(error)}`;
+  return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };
 
 /** A refused deactivation (N1a, N1c) or reactivation (N3a, N3b), as UC 4.6 words it. */

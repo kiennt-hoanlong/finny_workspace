@@ -55,11 +55,13 @@ export const assignRoles = async (
   });
 
 export const removeRole = async (
-  { userId, companyId, role }: IRemoveRoleVariables,
+  { userId, companyId, role, isDepartmentHeadConfirmed }: IRemoveRoleVariables,
   password: string,
 ): Promise<void> =>
   apiClient(
-    `${companyRolesPath(userId, companyId)}/${encodeURIComponent(role)}`,
+    `${companyRolesPath(userId, companyId)}/${encodeURIComponent(role)}${
+      isDepartmentHeadConfirmed ? '?isDepartmentHeadConfirmed=true' : ''
+    }`,
     emptyResponseSchema,
     { method: 'DELETE', ...withPassword(password) },
   );

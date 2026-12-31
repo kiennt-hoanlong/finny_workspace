@@ -1,4 +1,4 @@
-import { cloneElement, useId, useState } from 'react';
+import { cloneElement, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { cn } from '../../utils';
 import styles from './tooltip.module.css';
@@ -32,6 +32,8 @@ interface ITooltipProps {
    * buttons that have no other name; the name is then not read a second time as a description.
    */
   as?: 'description' | 'label';
+  /** For sentences rather than a hint: takes several lines, and stays inside the window. */
+  isWrapped?: boolean;
   /** One focusable element, e.g. an IconButton. */
   children: ReactElement<ITooltipTriggerProps>;
 }
@@ -47,15 +49,44 @@ const getAnchor = (trigger: HTMLElement, side: 'top' | 'right'): CSSProperties =
     : { top: rect.top, left: rect.left + rect.width / 2 };
 };
 
+/** The least room between a tooltip of several lines and the edge of the window, in px. */
+const WINDOW_GAP = 8;
+
+/** How far to move a tooltip sideways for it to stay inside the window. */
+const getWindowShift = ({ left, right }: DOMRect): number => {
+  if (left < WINDOW_GAP) return WINDOW_GAP - left;
+  return Math.min(0, document.documentElement.clientWidth - WINDOW_GAP - right);
+};
+
 /** Figma "Tooltip": short hint above its trigger, on hover or keyboard focus. Esc hides it. */
-export const Tooltip = ({ content, side = 'top', as = 'description', children }: ITooltipProps) => {
+export const Tooltip = ({
+  content,
+  side = 'top',
+  as = 'description',
+  isWrapped = false,
+  children,
+}: ITooltipProps) => {
   const id = useId();
   const [anchor, setAnchor] = useState<CSSProperties | null>(null);
+  const tooltipRef = useRef<HTMLSpanElement>(null);
   const trigger = children.props;
   // Joined with the ids the trigger already points to, so its own label or hint stays.
   const relation = as === 'label' ? 'aria-labelledby' : 'aria-describedby';
   const show = (element: HTMLElement) => setAnchor(getAnchor(element, side));
   const hide = () => setAnchor(null);
+
+  // Its width is known only once it shows.
+  useLayoutEffect(() => {
+    const tooltip = tooltipRef.current;
+    if (!tooltip || !anchor || !isWrapped) return;
+    tooltip.style.margin = '0';
+    const rect = tooltip.getBoundingClientRect();
+    tooltip.style.marginLeft = `${getWindowShift(rect)}px`;
+    const below = tooltip.previousElementSibling?.getBoundingClientRect();
+    // No room above: under its trigger.
+    const isCut = below !== undefined && rect.top < WINDOW_GAP;
+    tooltip.style.marginTop = isCut ? `${below.bottom + WINDOW_GAP - rect.top}px` : '0';
+  }, [anchor, isWrapped]);
 
   return (
     <span className={styles.root}>
@@ -83,7 +114,8 @@ export const Tooltip = ({ content, side = 'top', as = 'description', children }:
         },
       })}
       <span
-        className={cn(styles.tooltip, styles[side])}
+        ref={tooltipRef}
+        className={cn(styles.tooltip, styles[side], isWrapped && styles.wrapped)}
         hidden={!anchor}
         id={id}
         role="tooltip"

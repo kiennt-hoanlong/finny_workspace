@@ -4,7 +4,7 @@ export interface IAssignRolesVariables {
   userId: string;
   companyId: string;
   roles: ECompanyRole[];
-  /** The caller answered "Vẫn gán" to the dual-role question (3d). */
+  /** The caller answered "Vẫn gán" to the dual-role question (3d, 3g). */
   isDualRoleConfirmed?: boolean;
 }
 
@@ -12,6 +12,8 @@ export interface IRemoveRoleVariables {
   userId: string;
   companyId: string;
   role: ECompanyRole;
+  /** The caller answered "Vẫn gỡ" to the question about a department head (G2d). */
+  isDepartmentHeadConfirmed?: boolean;
 }
 
 export interface IUpdateRoleVariables {
@@ -23,8 +25,10 @@ export interface IUpdateRoleVariables {
 export interface IRoleNotice {
   tone: 'success' | 'destructive';
   text: string;
-  detail?: string;
 }
+
+/** Why a click on a cell changes nothing, a key of `matrix.refusal` (UC 4.11, 4a and 4f). */
+export type TCellRefusal = 'viewRequired' | 'ownRole';
 
 /** `module.action`: one cell of the matrix. */
 export type TCellKey = string;

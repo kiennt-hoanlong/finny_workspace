@@ -37,6 +37,7 @@ import {
   AppLayout,
   CashFlowPage,
   CatalogsPage,
+  CeoApprovalsPage,
   ChangePasswordPage,
   EditJournalEntryPage,
   EditPartnerPage,
@@ -49,6 +50,7 @@ import {
   LarkLinkPage,
   LarkLinkReturnPage,
   LarkOpenPage,
+  LeaveGuard,
   LoginPage,
   NewJournalEntryPage,
   NewPartnerPage,
@@ -72,8 +74,8 @@ import {
   TrialBalancePage,
 } from '@/pages';
 
-import { catalogRoutes } from './catalog-routes';
-import { systemRoutes } from './system-routes';
+import { catalogPages } from './catalog-routes';
+import { systemPages } from './system-routes';
 
 import type { RouteObject } from 'react-router';
 
@@ -114,7 +116,13 @@ export const routes: RouteObject[] = [
           {
             element: <SessionGate renderError={renderCheckError} />,
             errorElement: <RouteError />,
-            children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
+            children: [
+              {
+                // Its own: the guard of the frame is not above it, and never beside it.
+                element: <LeaveGuard />,
+                children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
+              },
+            ],
           },
           {
             element: <AppLayout />,
@@ -125,10 +133,30 @@ export const routes: RouteObject[] = [
                 // Inside the frame: a failing page keeps the side menu and the header.
                 errorElement: <RouteError />,
                 children: [
-                  { index: true, element: <HomePage /> },
-                  { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
-                  // FIN-02: the catalogue screens.
-                  ...catalogRoutes,
+                  {
+                    // One question for every way out of a form (mục 6 dòng 19 g). A new page goes here.
+                    element: <LeaveGuard />,
+                    children: [
+                      { index: true, element: <HomePage /> },
+                      { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
+                      // FIN-02: the catalogue screens.
+                      ...catalogPages,
+                      // FIN-01, FIN-04: the screens of "Hệ thống".
+                      ...systemPages,
+                      // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
+                      { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
+                      // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
+                      { path: PROFILE_PATH, element: <ProfilePage /> },
+                      // FIN-04 UC-03: one's own Lark account, and where Lark sends the person back.
+                      { path: LARK_LINK_PATH, element: <LarkLinkPage /> },
+                      { path: LARK_LINK_RETURN_PATH, element: <LarkLinkReturnPage /> },
+                      // FIN-04 UC-04: where a button of a Lark message leads, on to its record.
+                      { path: NOTICE_OPEN_ROUTE, element: <LarkOpenPage /> },
+                      { path: '*', element: <NotFoundPage /> },
+                    ],
+                  },
+                  // FIN-03 and FIN-13, out of `LeaveGuard`: their forms do not call `release` yet
+                  // before a save leads to another page.
                   {
                     path: PARTNERS_PATH,
                     children: [
@@ -180,16 +208,6 @@ export const routes: RouteObject[] = [
                   { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
                   // "Dòng tiền" (FIN-13 UC 4.14).
                   { path: CASH_FLOW_PATH, element: <CashFlowPage /> },
-                  // "Hệ thống": the overview and the administration screens.
-                  ...systemRoutes,
-                  // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
-                  { path: PROFILE_PATH, element: <ProfilePage /> },
-                  // FIN-04 UC-03: one's own Lark account, and where Lark sends the person back.
-                  { path: LARK_LINK_PATH, element: <LarkLinkPage /> },
-                  { path: LARK_LINK_RETURN_PATH, element: <LarkLinkReturnPage /> },
-                  // FIN-04 UC-04: where a button of a Lark message leads, on to its record.
-                  { path: NOTICE_OPEN_ROUTE, element: <LarkOpenPage /> },
-                  { path: '*', element: <NotFoundPage /> },
                 ],
               },
             ],

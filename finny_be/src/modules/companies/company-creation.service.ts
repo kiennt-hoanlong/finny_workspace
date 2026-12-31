@@ -72,7 +72,7 @@ export class CompanyCreationService {
     const saved = await orCompanyTaken(
       this.prisma,
       () => this.prisma.serializable((tx) => this.createIn(tx, dto, writer)),
-      dto.taxCode,
+      dto,
     );
     this.notifications.dispatchAll(saved.noticeIds);
     return this.directory.findOne(user, saved.id);
@@ -96,7 +96,7 @@ export class CompanyCreationService {
       errors.push(...(await checkParent(tx, null, dto.parentId)));
     }
     if (dto.legalRepresentativeId !== null) {
-      errors.push(...(await checkLegalRepresentative(tx, dto.legalRepresentativeId)));
+      errors.push(...(await checkLegalRepresentative(tx, null, dto.legalRepresentativeId)));
     }
     if (errors.length > 0) {
       throw fieldsRejected(sortByField(errors));

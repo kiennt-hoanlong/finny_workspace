@@ -6,7 +6,6 @@ import { NOTICES_PATH } from '@/features/notice';
 import { USERS_PATH } from '@/features/user';
 import {
   AccessReviewPage,
-  CeoApprovalsPage,
   CompaniesPage,
   CompanyDetailPage,
   DepartmentsPage,
@@ -23,8 +22,8 @@ import {
 
 import type { RouteObject } from 'react-router';
 
-/** The pages under "Hệ thống" (Quản trị), each under the path of that module of the side menu. */
-export const systemRoutes: RouteObject[] = [
+/** The screens of "Hệ thống" (FIN-01, FIN-04), inside the frame of the app and its `LeaveGuard` (`router.tsx`). */
+export const systemPages: RouteObject[] = [
   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
   { path: APP_PATHS.system, element: <SystemPage /> },
   {
@@ -52,6 +51,4 @@ export const systemRoutes: RouteObject[] = [
   { path: APP_PATHS.sessions, element: <SessionsPage /> },
   // FIN-04 UC-02: "Quản trị › Kết nối › Thông báo đã gửi".
   { path: NOTICES_PATH, element: <SentNoticesPage /> },
-  // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
-  { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
 ];

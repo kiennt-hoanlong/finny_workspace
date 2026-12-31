@@ -6,7 +6,13 @@ import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useCurrencyListQuery } from '@/features/currency';
 import { useBanksQuery } from '@/features/partner';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { getFieldErrors, useFormLeave, useKeptRead } from '@/lib';
+import {
+  getFieldErrors,
+  getStandingRefusal,
+  useFocusAfterSend,
+  useFormLeave,
+  useKeptRead,
+} from '@/lib';
 import {
   Button,
   Callout,
@@ -70,7 +76,10 @@ export const CashSourceFormShell = ({
   const errorOf = useCashSourceFieldErrors(form, error, sentValues, t);
   // Said at the file: one refused for itself, or whose upload got no answer.
   const isAboutFile = isRefusedForItself(error) || getLostFile(error) !== null;
-  const refusal = error && !isAboutFile && getFieldErrors(error).length === 0 ? error : null;
+  const refusal =
+    !isAboutFile && getFieldErrors(error).length === 0
+      ? getStandingRefusal(form.formState, error)
+      : null;
   const lists = {
     banks: useKeptRead(useBanksQuery(), { isKeptWhenRefused: true }),
     currencies: useKeptRead(useCurrencyListQuery(), { isKeptWhenRefused: true }),
@@ -81,6 +90,7 @@ export const CashSourceFormShell = ({
     setSentValues(form.getValues());
     onSave(values);
   };
+  useFocusAfterSend(isPending);
 
   return (
     <>

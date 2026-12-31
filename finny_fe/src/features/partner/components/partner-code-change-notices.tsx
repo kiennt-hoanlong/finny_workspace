@@ -12,7 +12,11 @@ import { usePermission } from '@/features/access';
 import { hasErrorCode } from '@/lib';
 import { Callout } from '@mindra-ui';
 
-import { formatCodeChangeStepActor, getCodeChangeCommandErrorText } from '../code-change-format';
+import {
+  formatCodeChangeStepActor,
+  formatCompanyInactive,
+  getCodeChangeCommandErrorText,
+} from '../code-change-format';
 import { getPartnerPath } from '../config';
 import styles from './partner-merged-notice.module.css';
 import { showOnScreen } from './show-on-screen';
@@ -24,7 +28,10 @@ interface IPartnerCodeChangeNoticeProps {
 }
 
 /** Why the viewer's withdrawal, approval or rejection was not carried out. */
-const PartnerCodeChangeCommandError = ({ error }: { error: unknown }) => {
+const PartnerCodeChangeCommandError = ({
+  error,
+  companyName,
+}: Pick<IPartnerCodeChangeNoticesProps, 'error' | 'companyName'>) => {
   const { t } = useTranslation('partner');
 
   // Someone else decided the request first: it was read again and shows as it stands.
@@ -37,7 +44,7 @@ const PartnerCodeChangeCommandError = ({ error }: { error: unknown }) => {
   }
   return (
     <Callout ref={showOnScreen} title={t('codeChange.notice.failed')} tone="destructive">
-      {getCodeChangeCommandErrorText(error, t)}
+      {getCodeChangeCommandErrorText(error, companyName, t)}
     </Callout>
   );
 };
@@ -101,6 +108,8 @@ const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) =
 };
 
 interface IPartnerCodeChangeNoticesProps extends IPartnerCodeChangeNoticeProps {
+  /** The company of the request, as the sentences name it. */
+  companyName: string;
   /** Nobody acts on the request while its company is inactive (UC 4.10 4f). */
   isFrozen: boolean;
   /** The request as the viewer's approval of its last step left it, else `null`. */
@@ -111,10 +120,12 @@ interface IPartnerCodeChangeNoticesProps extends IPartnerCodeChangeNoticeProps {
 
 /**
  * What the request page of design 4.10 tells above its cards. The design draws none of these
- * notices: the words of the reminder and of the inactive company are those of UC 4.10.
+ * notices: the words of the reminder are those of UC 4.10, those of an inactive company
+ * MSG-CHUNG-08 (issue #119).
  */
 export const PartnerCodeChangeNotices = ({
   change,
+  companyName,
   isFrozen,
   approved,
   error,
@@ -123,11 +134,11 @@ export const PartnerCodeChangeNotices = ({
 
   return (
     <>
-      {error ? <PartnerCodeChangeCommandError error={error} /> : null}
+      {error ? <PartnerCodeChangeCommandError companyName={companyName} error={error} /> : null}
       {approved && approved.misaCompanies.length > 0 ? (
         <PartnerCodeChangeMisaReminder change={approved} />
       ) : null}
-      {isFrozen ? <Callout title={t('codeChange.notice.companyInactive')} tone="warning" /> : null}
+      {isFrozen ? <Callout title={formatCompanyInactive(companyName, t)} tone="warning" /> : null}
       {change.status === EPartnerCodeChangeStatus.Rejected ? (
         <PartnerCodeChangeRejection change={change} />
       ) : null}

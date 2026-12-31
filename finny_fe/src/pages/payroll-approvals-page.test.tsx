@@ -1,4 +1,4 @@
-import { EPartnerCodeChangeStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerCodeChangeStatus } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,7 +29,7 @@ const LIST = '/system/payroll-approvals';
 const PAYROLL_API = '*/api/backend/payroll-requests/pending-for-me';
 const CODE_CHANGE_API = '*/api/backend/partner-code-changes/waiting-for-me';
 const EMPTY = 'Không có đề nghị nào chờ bạn duyệt';
-const NO_MATCH = 'Không có dòng nào khớp điều kiện tìm, lọc';
+const NO_MATCH = 'Không tìm thấy kết quả phù hợp';
 const CODE_CHANGES_FAILED = 'Chưa tải được yêu cầu đổi mã đối tác';
 const PAYROLL_FAILED = 'Chưa tải được đề nghị đổi tài khoản nhận lương';
 const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
@@ -39,11 +39,15 @@ const CODE_KIND = 'Đổi mã đối tác';
 const at = (day: number, minute = 0): string =>
   new Date(Date.UTC(2027, 0, day, 2, minute)).toISOString();
 
+const MINDRA = { id: mindraFixture.id, code: 'MDR', name: 'Mindra', isActive: true };
+const HOAN_LONG = { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long', isActive: true };
+const STOPPED_MINDRA = { ...MINDRA, isActive: false };
+
 const makePayroll = (id: string, submittedAt: string): IPendingApprovalRow => ({
   ...pendingApprovalFixture,
   id,
   submittedAt,
-  company: { id: mindraFixture.id, code: mindraFixture.code, name: mindraFixture.name },
+  company: MINDRA,
   employee: { ...pendingApprovalFixture.employee, code: `NV-${id}` },
 });
 
@@ -200,7 +204,7 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
         ),
       );
       answerPayroll([
-        { ...makePayroll('p1', at(4)), company: { ...company, name: company.shortName } },
+        { ...makePayroll('p1', at(4)), company: { ...MINDRA, name: company.shortName } },
       ]);
       answerCodeChanges([{ ...makeCodeChange('c1', at(5)), company }]);
       renderApp();
@@ -493,6 +497,31 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       expect(await readRows()).toHaveLength(50);
     });
 
+    it('marks and filters the payroll requests without a bank document (TASK-1489, H134)', async () => {
+      answerPayroll([
+        { ...makePayroll('p1', at(4)), isMissingFile: true },
+        makePayroll('p2', at(8)),
+      ]);
+      answerCodeChanges(THREE_CODE_CHANGES);
+      const { router } = renderApp(`${LIST}?page=2`);
+
+      expect((await readRows()).map((cells) => cells.at(-1))[0]).toBe(
+        'NV-p1 Đặng Thu TrangThiếu tệp',
+      );
+      const box = screen.getByRole('checkbox', { name: 'Thiếu tệp' });
+      await userEvent.click(box);
+      await waitFor(async () => expect(await readRows()).toHaveLength(1));
+      expect((await readRows())[0]?.at(-1)).toMatch(/^NV-p1 /);
+      expect(screen.getByText('5 đề nghị')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(LIST);
+
+      await choose('Loại', CODE_KIND);
+      expect(await screen.findByText(NO_MATCH)).toBeInTheDocument();
+      await choose('Loại', 'Tất cả');
+      await userEvent.click(box);
+      await waitFor(async () => expect(await readRows()).toHaveLength(5));
+    });
+
     it('says no row matches a filter, and keeps the count (E08)', async () => {
       answerCodeChanges(THREE_CODE_CHANGES);
       renderApp();
@@ -543,6 +572,284 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       expect(await readRows()).toHaveLength(3);
       expect(screen.getByRole('combobox', { name: 'Loại' })).toHaveTextContent('Tất cả');
       expect(screen.getByRole('combobox', { name: 'Pháp nhân' })).toHaveTextContent('Tất cả');
+    });
+  });
+
+  describe('requests of a company that stopped (TASK-1334, issue #119)', () => {
+    const INACTIVE = 'Đang ngừng hoạt động';
+    const NOTICE = 'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại';
+    const COMPANY_INACTIVE = { code: EApiErrorCode.CompanyInactive, message: '' };
+
+    const readCompanies = async (): Promise<(string | null | undefined)[]> =>
+      (await readRows()).map((cells) => cells[1]);
+
+    const goToList = async (): Promise<void> => {
+      await userEvent.click(within(await openMenu()).getByText(/^Đề nghị chờ tôi duyệt/));
+    };
+
+    /** BA's example: one code change of Mindra, sent first, and two of Hoàn Long. */
+    const codeChangeOf = (company: IPartnerCodeChange['company']): IPartnerCodeChange => ({
+      ...partnerCodeChangeAtChiefAccountantFixture,
+      submittedAt: at(4),
+      company,
+      viewer: {
+        ...partnerCodeChangeAtChiefAccountantFixture.viewer,
+        decidableRole: company.isActive
+          ? partnerCodeChangeAtChiefAccountantFixture.viewer.decidableRole
+          : null,
+      },
+    });
+    const TWO_OF_HOAN_LONG = [makeCodeChange('c2', at(6)), makeCodeChange('c3', at(7))];
+    /** The backend, whose request of Mindra stands as `company` does. */
+    const answerExample = (company: IPartnerCodeChange['company']): void => {
+      const change = codeChangeOf(company);
+      server.use(http.get('*/partner-code-changes/:id', () => HttpResponse.json(change)));
+      // After `:id`, which would answer this path too.
+      answerCodeChanges([change, ...TWO_OF_HOAN_LONG]);
+    };
+
+    /** Two kinds at two companies, Mindra stopped (E17). */
+    const answerFour = (): void => {
+      answerPayroll([
+        { ...makePayroll('p-mdr', at(4)), company: STOPPED_MINDRA },
+        { ...makePayroll('p-hl', at(6)), company: HOAN_LONG },
+      ]);
+      answerCodeChanges([
+        { ...makeCodeChange('c-mdr', at(5)), company: STOPPED_MINDRA },
+        { ...makeCodeChange('c-hl', at(7)), company: HOAN_LONG },
+      ]);
+    };
+
+    it('are listed oldest first with a label at the company, and none for the others (H11)', async () => {
+      answerExample(STOPPED_MINDRA);
+      renderApp();
+
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, 'Hoàn Long', 'Hoàn Long']);
+      expect(screen.getByText('3 đề nghị')).toBeInTheDocument();
+    });
+
+    it('are counted on the button, the menu item and the tile, which opens the list (H12)', async () => {
+      answerExample(STOPPED_MINDRA);
+      renderApp('/');
+
+      expect(await accountButtonOf(3)).toBeInTheDocument();
+      expect(
+        within(await openMenu()).getByRole('menuitem', { name: 'Đề nghị chờ tôi duyệt (3)' }),
+      ).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(await screen.findByRole('link', { name: 'Đề nghị chờ tôi duyệt (3)' }));
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, 'Hoàn Long', 'Hoàn Long']);
+    });
+
+    it('open to be looked at only, whatever company is worked at (H13)', async () => {
+      answerExample(STOPPED_MINDRA);
+      renderApp();
+
+      await userEvent.click(await screen.findByRole('link', { name: /^DT00127 → DT00210/ }));
+
+      expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Từ chối' })).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Các bước duyệt' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /HL · Hoàn Long$/ })).toBeInTheDocument();
+    });
+
+    it('have the label for payroll requests too, counted as the others (H14)', async () => {
+      answerPayroll([
+        { ...makePayroll('p1', at(4)), company: STOPPED_MINDRA },
+        { ...makePayroll('p2', at(5)), company: HOAN_LONG },
+      ]);
+      renderApp('/');
+
+      expect(await accountButtonOf(2)).toBeInTheDocument();
+      expect(
+        within(await openMenu()).getByRole('menuitem', { name: 'Đề nghị chờ tôi duyệt (2)' }),
+      ).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(await screen.findByRole('link', { name: 'Đề nghị chờ tôi duyệt (2)' }));
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, 'Hoàn Long']);
+    });
+
+    it('open the dialog of a payroll request as before: deciding says why not, no password asked (H15, D3c)', async () => {
+      answerPayroll([
+        { ...pendingApprovalFixture, company: STOPPED_MINDRA },
+        { ...makePayroll('p2', at(12)), company: HOAN_LONG },
+      ]);
+      const refuse = () => HttpResponse.json(COMPANY_INACTIVE, { status: 409 });
+      server.use(
+        http.post('*/api/backend/payroll-requests/:id/approve/checks', refuse),
+        http.post('*/api/backend/payroll-requests/:id/reject', refuse),
+      );
+      renderApp();
+      await userEvent.click(await screen.findByRole('button', { name: 'NV012 Đặng Thu Trang' }));
+      const dialog = within(await screen.findByRole('dialog'));
+
+      await userEvent.click(await dialog.findByRole('button', { name: 'Xác nhận' }));
+      expect(await dialog.findByText(NOTICE)).toBeInTheDocument();
+      expect(screen.queryByLabelText('Mật khẩu hiện tại')).not.toBeInTheDocument();
+      await userEvent.type(dialog.getByLabelText('Lý do'), 'Sai tên');
+      await userEvent.click(dialog.getByRole('button', { name: 'Từ chối' }));
+      expect(await dialog.findByText(NOTICE)).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole('button', { name: 'Không' }));
+
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, 'Hoàn Long']);
+      expect(await accountButtonOf(2)).toBeInTheDocument();
+    });
+
+    it('lose the label and are decided as usual once the company is active again (H16)', async () => {
+      answerExample(STOPPED_MINDRA);
+      renderApp();
+      await userEvent.click(await screen.findByRole('link', { name: /^DT00127 → DT00210/ }));
+      expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+
+      answerExample(MINDRA);
+      server.use(
+        http.post('*/partner-code-changes/:id/approve', () => {
+          answerCodeChanges(TWO_OF_HOAN_LONG);
+          return HttpResponse.json({
+            ...codeChangeOf(MINDRA),
+            status: EPartnerCodeChangeStatus.Approved,
+            viewer: { canWithdraw: false, decidableRole: null },
+          });
+        }),
+      );
+      await goToList();
+      await waitFor(async () =>
+        expect(await readCompanies()).toEqual(['Mindra', 'Hoàn Long', 'Hoàn Long']),
+      );
+      expect(await accountButtonOf(3)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('link', { name: /^DT00127 → DT00210/ }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+
+      expect(await accountButtonOf(2)).toBeInTheDocument();
+      expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+    });
+
+    it('let a payroll request be confirmed once the company is active again (H17)', async () => {
+      const ofHoanLong = { ...makePayroll('p2', at(12)), company: HOAN_LONG };
+      answerPayroll([{ ...pendingApprovalFixture, company: STOPPED_MINDRA }, ofHoanLong]);
+      const noContent = () => new HttpResponse(null, { status: 204 });
+      server.use(
+        http.post('*/api/backend/payroll-requests/:id/approve/checks', noContent),
+        http.post('*/api/backend/payroll-requests/:id/approve', () => {
+          answerPayroll([ofHoanLong]);
+          return noContent();
+        }),
+      );
+      renderApp('/');
+      expect(await accountButtonOf(2)).toBeInTheDocument();
+
+      answerPayroll([{ ...pendingApprovalFixture, company: MINDRA }, ofHoanLong]);
+      await goToList();
+      await waitFor(async () => expect(await readCompanies()).toEqual(['Mindra', 'Hoàn Long']));
+      await userEvent.click(screen.getByRole('button', { name: 'NV012 Đặng Thu Trang' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }));
+      await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'Passw0rd!');
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: 'Xác nhận bằng mật khẩu' })).getByRole('button', {
+          name: 'Xác nhận',
+        }),
+      );
+
+      expect(await accountButtonOf(1)).toBeInTheDocument();
+      expect(await readCompanies()).toEqual(['Hoàn Long']);
+    });
+
+    it('are labelled in both kinds, and in no row of another company (E17)', async () => {
+      answerFour();
+      renderApp();
+
+      expect((await readRows()).map(([kind, company]) => [kind, company])).toEqual([
+        [PAYROLL_KIND, `Mindra${INACTIVE}`],
+        [CODE_KIND, `Mindra${INACTIVE}`],
+        [PAYROLL_KIND, 'Hoàn Long'],
+        [CODE_KIND, 'Hoàn Long'],
+      ]);
+      expect(await accountButtonOf(4)).toBeInTheDocument();
+    });
+
+    it('are found by the company filter, whose choices have no label (E18)', async () => {
+      answerFour();
+      renderApp();
+
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Pháp nhân' }));
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Tất cả',
+        'Mindra',
+        'Hoàn Long',
+      ]);
+      await userEvent.click(screen.getByRole('option', { name: 'Mindra' }));
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, `Mindra${INACTIVE}`]);
+      await choose('Pháp nhân', 'Hoàn Long');
+      expect(await readCompanies()).toEqual(['Hoàn Long', 'Hoàn Long']);
+      expect(screen.getByText('4 đề nghị')).toBeInTheDocument();
+    });
+
+    it('keep the label under the kind filter (E19)', async () => {
+      answerFour();
+      renderApp();
+
+      await choose('Loại', CODE_KIND);
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, 'Hoàn Long']);
+      await choose('Loại', PAYROLL_KIND);
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, 'Hoàn Long']);
+      expect(await accountButtonOf(4)).toBeInTheDocument();
+    });
+
+    it('are not nothing: the only request waiting is shown and counted (E20)', async () => {
+      answerCodeChanges([codeChangeOf(STOPPED_MINDRA)]);
+      renderApp('/');
+
+      await userEvent.click(await screen.findByRole('link', { name: 'Đề nghị chờ tôi duyệt (1)' }));
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`]);
+      expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
+      expect(await accountButtonOf(1)).toBeInTheDocument();
+    });
+
+    it('show as they stand when the company stopped while the list was open (E24)', async () => {
+      answerExample(MINDRA);
+      renderApp();
+      const link = await screen.findByRole('link', { name: /^DT00127 → DT00210/ });
+      expect(await readCompanies()).toEqual(['Mindra', 'Hoàn Long', 'Hoàn Long']);
+
+      answerExample(STOPPED_MINDRA);
+      await userEvent.click(link);
+      expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
+      await goToList();
+
+      await waitFor(async () =>
+        expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`, 'Hoàn Long', 'Hoàn Long']),
+      );
+      expect(await accountButtonOf(3)).toBeInTheDocument();
+    });
+
+    it('have the label on page 2 (E29)', async () => {
+      answerPayroll(
+        Array.from({ length: 50 }, (_, index) => ({
+          ...makePayroll(`p${index}`, at(5, index)),
+          company: HOAN_LONG,
+        })),
+      );
+      answerCodeChanges([{ ...makeCodeChange('newest', at(6)), company: STOPPED_MINDRA }]);
+      renderApp(`${LIST}?page=2`);
+
+      expect(await readCompanies()).toEqual([`Mindra${INACTIVE}`]);
+      expect(await accountButtonOf(51)).toBeInTheDocument();
+    });
+
+    it('never show without it: an answer that leaves it out is a failed read (R15)', async () => {
+      const { isActive: _missing, ...company } = MINDRA;
+      server.use(
+        http.get(PAYROLL_API, () => HttpResponse.json([{ ...makePayroll('p1', at(4)), company }])),
+      );
+      answerCodeChanges(THREE_CODE_CHANGES.slice(0, 2));
+      renderApp();
+
+      expect(await readKinds()).toEqual([CODE_KIND, CODE_KIND]);
+      expect(screen.getByText(PAYROLL_FAILED)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Thử lại' })).toBeEnabled());
+      await expectNoNumber();
     });
   });
 

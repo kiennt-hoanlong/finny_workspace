@@ -9,7 +9,7 @@
 | 5 | Thêm, sửa trong một giao dịch: hồ sơ thay cả bộ, khóa mã khi đã dùng, `expectedUpdatedAt`, unique `code`/`nameFold` đổi thành câu 5b, 5b1; nhật ký trước, sau | H02–H08, H15, H17, H21, E01–E03, E05–E11, E19, E20, R01–R22, R29–R31, R46–R48 | `expense-item-writes.service.ts`, `dto/create-expense-item.dto.ts`, `dto/update-expense-item.dto.ts` |
 | 6 | Kích hoạt, ngừng dùng, dùng lại, xóa bằng `prisma.serializable`; xóa chặn theo bút toán, nghiệp vụ mẫu, danh mục khác và nhóm còn hạng mục | H09–H14, E21, E22, R23–R28, R32–R45 | `expense-item-status.service.ts` |
 | 7 | Controller, module, `@RequirePermission` FIN-02 theo QT-63, `@ApiEnvelope`, `@ApiErrors`; e2e cho luật, quyền và bốn case đồng thời | E18–E22, R50–R53 | `expense-items.controller.ts`, `expense-items.module.ts`, `app.module.ts`, `finny_be/test/expense-items.e2e-spec.ts` |
-| 8 | UC 4.2 1c: tài khoản là tài khoản gợi ý của hạng mục Đang dùng thì không ngừng dùng; xóa bị chặn như tài khoản đã dùng | H20, E23, R54, R55 | `finny_be/src/modules/accounts/account-expense-use.rules.ts` (+ spec), `account-status.service.ts`; e2e nằm trong `finny_be/test/expense-items.e2e-spec.ts` |
+| 8 | UC 4.2 1c: tài khoản là tài khoản gợi ý của hạng mục Đang dùng thì không ngừng dùng; xóa bị chặn như tài khoản đã dùng | H20, E23, R54, R55 | `finny_be/src/modules/accounts/account-expense-use.rules.ts` (+ spec; từ TASK-1342 nằm trong `account-catalog-use.rules.ts`), `account-status.service.ts`; e2e nằm trong `finny_be/test/expense-items.e2e-spec.ts` |
 | 9 | Frontend feature: schema zod, api, queries, hooks, câu báo theo mã lỗi, locale vi, en | — | `finny_fe/src/features/expense-item/*`, `finny_fe/src/i18n/locales/{vi,en}/expense-item.json` |
 | 10 | Trang cây: bộ lọc, tìm, trạng thái trống, nhãn Cố định, nút theo quyền, mục ở trang Lối vào Danh mục, đường dẫn | H01, H18, E12–E18, R50 | `finny_fe/src/pages/expense-items-page.tsx`, `features/expense-item/components/expense-item-tree.tsx`, `constants/catalog-entries.ts`, `constants/paths.ts`, `router.tsx` |
 | 11 | Biểu mẫu Thêm, Sửa: dòng hồ sơ Thêm dòng, Xóa dòng, ô Cần có lúc, đổi nhãn Lý do không được trừ, gợi ý 621/622/627, ô mã lọc ký tự, Hủy hỏi Ở lại | H02–H08, H17, E01–E06, R01–R22, R29–R31 | `features/expense-item/components/expense-item-form-dialog.tsx`, `use-expense-item-form.ts`, `schemas.ts` |
@@ -36,7 +36,7 @@
 - Giữ khác Figma vì đặc tả: nút Ngừng dùng ở hộp hỏi không đỏ (QT-93 d), dùng lại không hỏi (issue #42), ba bộ lọc.
 - Cập nhật theo đặc tả bản fe3109e (22/12/2026): nhóm CP, NS có mã lỗi riêng để câu 2c nêu tên nhóm. `expense-item-changes.service.ts` đọc nhật ký để biết hạng mục vừa bị ai sửa hay xóa (MSG-CHUNG-02, 03, 10).
 - Sau khi đổi trạng thái hoặc xóa, `composeExpensePlace` tính bộ lọc và dòng được chọn (QT-93 a, b); trang chi tiết về cây với cùng kết quả đó qua địa chỉ trang.
-- Nhật ký không ghi vai trò dùng lúc lưu, nên câu báo chỉ nêu vai trò khi người đó giữ đúng một vai ở pháp nhân, như các danh mục khác.
+- Nhật ký không ghi vai trò dùng lúc lưu; câu báo tìm lại vai trò đó từ các dòng gán, gỡ vai trò và đổi ma trận quyền, như các danh mục khác (`access-control/role-at-save.ts`).
 
 ## TASK-1247 (23/12/2026)
 
@@ -45,3 +45,10 @@ Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch ch
 ## TASK-1247, phần 2 (24/12/2026)
 
 Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 38 (câu "Còn thiếu lý do không được trừ" ở 4.9 ngoại lệ 2a và Dùng lại 3a; case R61, R62, R63, E30).
+
+## TASK-1392 (29/12/2026)
+
+Theo đặc tả v0.4.0 (bảng thay đổi ở issue #79, Phần 2), chỉ đổi frontend:
+
+- Dòng 34: nhóm CP luôn đứng đầu cây, các nhóm khác sắp theo mã (`expense-item-view.ts`; case H38, E45). Tệp Excel theo thứ tự của cây.
+- Dòng 41, 42: "do Finny quản lý" thành "do hệ thống quản lý" ở ba câu (case R60, R73, R74). Thay chữ đã đổi ở TASK-1247.

@@ -4,7 +4,7 @@ import { ENumberResetCycle } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { ConfirmQuestionDialog, LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -67,6 +67,8 @@ export const NumberingRuleDialog = ({
       : t(`dialog.changeDescriptionIssued.${cycle}`, { number: row.lastIssuedNumber });
 
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
+  useFocusAfterSend(write.isPending);
+  const refusal = getStandingRefusal(form.formState, write.refusal);
   const handleSave = form.handleSubmit((values) => {
     const input = composeInput(values);
     if (isChange) write.check(input, () => setAsking(input));
@@ -96,7 +98,7 @@ export const NumberingRuleDialog = ({
             ruleForm={ruleForm}
             typeName={typeName === null ? null : sentenceName}
           />
-          {write.refusal ? <Callout title={write.refusal} tone="destructive" /> : null}
+          {refusal ? <Callout title={refusal} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}

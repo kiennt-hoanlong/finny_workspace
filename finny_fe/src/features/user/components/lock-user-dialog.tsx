@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   Button,
+  Callout,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -21,7 +22,10 @@ interface ILockUserDialogProps {
   onConfirm: () => void;
 }
 
-/** FIN-01 UC 4.5, step 3 of "lock": says how many open sessions will end (Figma 736:330307). */
+/**
+ * FIN-01 UC 4.5, step 3 of "lock": says how many open sessions will end (Figma 736:330307), and
+ * reminds of the report viewer role nothing takes away by itself (QT-02 e).
+ */
 export const LockUserDialog = ({
   user,
   isOpen,
@@ -39,6 +43,13 @@ export const LockUserDialog = ({
           {t('lock.confirm', { name: user.name, sessions: user.openSessionCount })}
         </DialogDescription>
       </DialogHeader>
+      {user.isReportViewerWithoutEmployee ? (
+        <Callout
+          className={styles.wrapCallout}
+          title={t('lock.reportViewerReminder')}
+          tone="warning"
+        />
+      ) : null}
       <DialogFooter>
         <Button onClick={onCancel} variant="outline">
           {t('action.cancel')}

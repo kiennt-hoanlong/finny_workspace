@@ -39,7 +39,7 @@ export class EmployeeFormChecksService {
 
   /**
    * Maps what a unique index refused to the field of the form (5b, 5c, 5d, E03, E04). `code` is the
-   * one a new record is saved under.
+   * one the record is saved under.
    */
   async save<T>(
     { companyId, code: newCode }: { companyId: string; code?: string },
@@ -110,10 +110,10 @@ export class EmployeeFormChecksService {
       }
     }
     if (check.userId && refs.userId !== null) {
-      const account = await tx.user.findUnique({
-        where: { id: refs.userId },
-        select: { name: true },
-      });
+      // Held until the save is done: a new name given to the account meanwhile either waits and
+      // then reaches this record, or makes this save run again (`renameLinkedEmployees`).
+      const [account = null] = await tx.$queryRaw<{ name: string }[]>`
+        SELECT "name" FROM "users" WHERE "id" = ${refs.userId} FOR SHARE`;
       const isActive =
         account !== null &&
         (await tx.user.count({ where: { id: refs.userId, ...ACTIVE_USER_WHERE } })) > 0;

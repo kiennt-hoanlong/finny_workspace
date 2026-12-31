@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApprovalSendDialog, useSendSummary } from '@/features/approval';
 import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
+import { getStandingRefusal, useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -70,12 +71,14 @@ const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDi
       if (isFailedMidway(error)) onFailed(errorText(error));
     },
   );
+  useFocusAfterSend(reopen.dialog.isPending);
   // The password dialog shows its own refusals (wrong password, locked); the rest show here.
   const refusal = reopen.dialog.isOpen ? null : reopen.dialog.error;
   const form = useForm<TPeriodReasonValues>({
     resolver: zodResolver(periodReopenFormSchema),
     defaultValues: { reason: '' },
   });
+  const standing = getStandingRefusal(form.formState, refusal);
   const label = getPeriodLabel(period.startDate);
   const reasonError = form.formState.errors.reason?.message;
   const handleSubmit = form.handleSubmit(({ reason }) => {
@@ -85,6 +88,7 @@ const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDi
   if (isReopenBlocked(refusal)) {
     return <PeriodBlockedDialog onClose={onClose} period={label} reason={errorText(refusal)} />;
   }
+
   return (
     <>
       <ConfirmPasswordDialog {...reopen.dialog} description={t('periodReopen.password')} />
@@ -106,7 +110,7 @@ const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDi
           <Callout title={t('periodReopen.orderTitle')} tone="info">
             {t('periodReopen.orderNote')}
           </Callout>
-          {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
+          {standing ? <Callout title={errorText(standing)} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={onClose} type="button" variant="outline">
               {t('action.no')}

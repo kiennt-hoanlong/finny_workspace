@@ -33,6 +33,8 @@
       "lastLogin": "Last login",
       "status": "Status"
     },
+    "neverLoggedIn": "Never",
+    "temporaryPasswordUntil": "Temporary password expires at {{validUntil}}",
     "pagination": {
       "first": "First page",
       "previous": "Previous page",
@@ -64,11 +66,11 @@
     "emailChangeText": "The system sends a security email to both the old and the new address.",
     "saved": "Saved the details of {{name}}",
     "savedWithEmail": "Saved the details of {{name}}. This person has been signed out of every device and notified by email at both the old and the new address",
-    "created": "Created the account of {{name}}. The temporary password was sent to {{email}}, valid until {{validUntil}}",
-    "createdNotMailed": "Created the account of {{name}}. The temporary password email could not be sent to {{email}}. Use Issue temporary password",
+    "created": "Added the account of {{name}}. The temporary password was sent to {{email}}, valid until {{validUntil}}",
+    "createdNotMailed": "Added the account of {{name}}. The temporary password email could not be sent to {{email}}. Use Issue temporary password on their page",
     "error": {
-      "required": "{{field}} is missing. Fill in every required field",
-      "emailInvalid": "The email is not valid. Check it again",
+      "required": "{{field}} is missing. Enter it",
+      "emailInvalid": "The email is not in the right format. Enter it like ketoan@congty.vn",
       "emailTaken": "This email already has an account. Use that account",
       "emailLocked": "The email of a person holding this role only changes by a document signed by the CEO. Send the document to the development team",
       "nameTooLong": "The full name is longer than {{max}} characters. Shorten it",
@@ -76,7 +78,9 @@
       "changed": "Someone else has changed this data. Reload the page",
       "defaultCompanyNotAllowed": "The default company must be an active company where this person holds a role. Choose another company"
     },
-    "createdTitle": "Account created"
+    "createdTitle": "Account added",
+    "createdAssignRoles": "Assign roles",
+    "createdClose": "Close"
   },
   "detail": {
     "infoTitle": "Details",
@@ -102,7 +106,7 @@
     "unlock": "Unlock",
     "removeTempLock": "Remove temporary lock",
     "emergencyLock": "Emergency lock",
-    "cancel": "Cancel",
+    "cancel": "No",
     "stale": "The account has changed, so this could not be done. The page now shows the latest details",
     "removeLarkLink": "Remove Lark link"
   },
@@ -114,6 +118,7 @@
   "lock": {
     "title": "Lock account",
     "confirm": "Lock the account of {{name}}? {{sessions}} open sessions will be ended and the temporary lock removed. The owner will be notified by email.",
+    "reportViewerReminder": "This account still holds the Report viewer role. Remove it on the Assign roles screen if this person has finished their work",
     "submit": "Lock",
     "submitting": "Locking…",
     "done": "Locked the account of {{name}} and ended {{sessions}} sessions",

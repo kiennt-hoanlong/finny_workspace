@@ -429,6 +429,71 @@ describe('FIN-01 UC 4.7: departments', () => {
       expect(reply.status).toBe(200);
     });
 
+    describe('a head without the manager role, reported to the administrators (3e, Bảng 3.3c)', () => {
+      const adminRole = (userId: string) => ({
+        userId_companyId_role: {
+          userId,
+          companyId: group.mindra.id,
+          role: CompanyRole.COMPANY_ADMIN,
+        },
+      });
+      const makeAdmin = (userId: string) =>
+        app.prisma.userCompanyRole.upsert({
+          where: adminRole(userId),
+          create: adminRole(userId).userId_companyId_role,
+          update: {},
+        });
+      const roleMails = () => app.outbox.filter(({ text }) => text.includes('Hãy gán vai trò'));
+      const isReported = (reply: IReply): boolean | undefined =>
+        departmentSchema.parse(reply.data).isHeadWithoutRoleReported;
+
+      it('H74 tells them when such a head is set, by an add or an edit, and only then', async () => {
+        await makeAdmin(admin.id);
+        const directorId = (await employeeOf(group.mindra.id, director)).id;
+        const managerId = (await employeeOf(group.mindra.id, qc)).id;
+
+        const added = await create(
+          ns,
+          newDepartment({ name: 'Nhóm Thử', headEmployeeId: directorId }),
+        );
+        expect(isReported(added)).toBe(true);
+        const { id } = departmentSchema.parse(added.data);
+        const save = async (changes: object) =>
+          isReported(await edit(ns, id, await formOf(ns, id, changes)));
+        // The head stays: there is nothing new to tell.
+        expect(await save({ name: 'Nhóm Thử 2' })).toBe(false);
+        expect(await save({ headEmployeeId: managerId })).toBe(false);
+        expect(await save({ headEmployeeId: null })).toBe(false);
+        expect(await save({ headEmployeeId: directorId })).toBe(true);
+        await settled();
+
+        const sentence = (name: string) =>
+          `Trưởng bộ phận nhân sự vừa đặt ${director.name} làm trưởng phòng ${name} tại Mindra. Người này chưa giữ vai trò Quản lý. Hãy gán vai trò Quản lý nếu cần`;
+        expect(roleMails().map(({ to, text }) => [to, text])).toEqual([
+          [admin.email, expect.stringContaining(sentence('Nhóm Thử'))],
+          [admin.email, expect.stringContaining(sentence('Nhóm Thử 2'))],
+        ]);
+      });
+
+      it('E84 claims nothing without an active administrator; one who is the head is told too', async () => {
+        await app.prisma.userCompanyRole.deleteMany({
+          where: { companyId: group.mindra.id, role: CompanyRole.COMPANY_ADMIN },
+        });
+        const headEmployeeId = (await employeeOf(group.mindra.id, director)).id;
+
+        const first = await create(ns, newDepartment({ headEmployeeId }));
+        expect(isReported(first)).toBe(false);
+        await settled();
+        expect(roleMails()).toEqual([]);
+
+        await makeAdmin(director.id);
+        const second = await create(ns, newDepartment({ code: 'KT8', headEmployeeId }));
+        expect(isReported(second)).toBe(true);
+        await settled();
+        expect(roleMails().map(({ to }) => to)).toEqual([director.email]);
+      });
+    });
+
     it('H30 takes a code used in another company', async () => {
       const atHoanLong = await openSession(app, hr.email, {
         ip: HR_IP,
@@ -461,9 +526,31 @@ describe('FIN-01 UC 4.7: departments', () => {
       ]);
     });
 
+    it('US-07 R71 refuses a new code with other characters, among the other fields', async () => {
+      expect(fieldCodesOf(await create(ns, newDepartment({ code: 'KẾ TOÁN', name: '' })))).toEqual([
+        ['code', EApiErrorCode.DepartmentCodeInvalid],
+        ['name', EApiErrorCode.FieldRequired],
+      ]);
+      expect(await app.prisma.department.count({ where: { name: '' } })).toBe(0);
+      expect((await create(ns, newDepartment({ code: ' Kt-1_a.B ' }))).status).toBe(201);
+    });
+
+    it('US-07 E74 still edits a department whose old code has other characters', async () => {
+      const old = await app.prisma.department.create({
+        data: { companyId: group.mindra.id, code: 'KẾ TOÁN', name: 'Phòng Kế toán' },
+      });
+
+      const reply = await edit(ns, old.id, await formOf(ns, old.id, { name: 'Tên mới' }));
+
+      expect(departmentSchema.parse(reply.data)).toMatchObject({
+        code: 'KẾ TOÁN',
+        name: 'Tên mới',
+      });
+    });
+
     it('R25 refuses a code already used in the working company (3b)', async () => {
-      expect(fieldCodesOf(await create(ns, newDepartment({ code: 'QC' })))).toEqual([
-        ['code', EApiErrorCode.DepartmentCodeTaken],
+      expect(fieldErrorsOf(await create(ns, newDepartment({ code: ' QC ' })))).toEqual([
+        { field: 'code', code: EApiErrorCode.DepartmentCodeTaken, mentions: ['Mindra', 'QC'] },
       ]);
     });
 
@@ -531,6 +618,57 @@ describe('FIN-01 UC 4.7: departments', () => {
         ['headEmployeeId', EApiErrorCode.CannotActOnSelf],
       ]);
       expect((await optionsOf(ns)).heads.map(({ employeeId }) => employeeId)).not.toContain(own.id);
+    });
+
+    it('H120 R120 offers no one with a last working day as head, on Add and Edit, and refuses one by name (QT-43.7 b)', async () => {
+      const qcId = (await departmentOf(group.mindra.id, 'QC')).id;
+      const strategyId = (await departmentOf(group.mindra.id, 'CL')).id;
+      const leaving = await employeeOf(group.mindra.id, qc);
+      const offered = async (id?: string) =>
+        (await optionsOf(ns, id)).heads.map(({ employeeId }) => employeeId);
+      expect(await offered()).toContain(leaving.id);
+
+      await app.prisma.employee.update({
+        where: { id: leaving.id },
+        data: { resignationDate: new Date('2027-01-20') },
+      });
+
+      expect(await offered()).not.toContain(leaving.id);
+      expect(await offered(strategyId)).not.toContain(leaving.id);
+      const refusal = [
+        {
+          field: 'headEmployeeId',
+          code: EApiErrorCode.PersonHasResignation,
+          mentions: ['Trưởng bộ phận QC', '2027-01-20', 'Mindra'],
+        },
+      ];
+      expect(
+        fieldErrorsOf(await create(ns, newDepartment({ headEmployeeId: leaving.id }))),
+      ).toEqual(refusal);
+      expect(
+        fieldErrorsOf(
+          await edit(ns, strategyId, await formOf(ns, strategyId, { headEmployeeId: leaving.id })),
+        ),
+      ).toEqual(refusal);
+
+      // The department he heads now keeps him until someone else is chosen (QT-17 f).
+      expect(await offered(qcId)).toContain(leaving.id);
+      const kept = await edit(ns, qcId, await formOf(ns, qcId, { name: 'Bộ phận Kiểm thử' }));
+      expect(kept.status).toBe(200);
+    });
+
+    it('E120 offers the person again once the last working day is cancelled (QT-43.7 b)', async () => {
+      const leaving = await employeeOf(group.mindra.id, qc);
+      const resignation = (date: Date | null) =>
+        app.prisma.employee.update({ where: { id: leaving.id }, data: { resignationDate: date } });
+      await resignation(new Date('2027-01-20'));
+      await resignation(null);
+
+      const heads = (await optionsOf(ns)).heads.map(({ employeeId }) => employeeId);
+      const reply = await create(ns, newDepartment({ headEmployeeId: leaving.id }));
+
+      expect(heads).toContain(leaving.id);
+      expect(reply.status).toBe(201);
     });
 
     it('E16 still offers a head under a temporary lock', async () => {
@@ -610,8 +748,8 @@ describe('FIN-01 UC 4.7: departments', () => {
 
       expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
       const refused = replies.find(({ status }) => status === 400);
-      expect(refused && fieldCodesOf(refused)).toEqual([
-        ['code', EApiErrorCode.DepartmentCodeTaken],
+      expect(refused && fieldErrorsOf(refused)).toEqual([
+        { field: 'code', code: EApiErrorCode.DepartmentCodeTaken, mentions: ['Mindra', 'SAME'] },
       ]);
       expect(
         await app.prisma.department.count({ where: { companyId: group.mindra.id, code: 'SAME' } }),
@@ -659,9 +797,7 @@ describe('FIN-01 UC 4.7: departments', () => {
         { status: 'INACTIVE' },
         { status: 'ACTIVE' },
       ]);
-      expect((await deactivate(ns, (await departmentOf(group.mindra.id, 'BGD')).id)).status).toBe(
-        200,
-      );
+      expect((await deactivate(ns, await created(ns, { code: 'KT2' }))).status).toBe(200);
       expect((await reactivate(ns, leaf)).code).toBe(EApiErrorCode.DepartmentChanged);
     });
 
@@ -679,6 +815,47 @@ describe('FIN-01 UC 4.7: departments', () => {
       ).toBe(1);
     });
 
+    it('R72 names who deleted a department meanwhile to whoever opens, saves, stops, uses again or deletes it (MSG-CHUNG-10)', async () => {
+      const id = await created(ns, { code: 'KT9' });
+      const form = await formOf(ns, id);
+      expect((await remove(ns, id)).status).toBe(204);
+
+      for (const reply of [
+        await app.api.get(`/departments/${id}/form-options`, { token: ns.token }),
+        await edit(ns, id, form),
+        await app.api.post(`/departments/${id}/deactivate/checks`, { ...ns, ip: HR_IP }),
+        await deactivate(ns, id),
+        await reactivate(ns, id),
+        await remove(ns, id),
+      ]) {
+        expect(reply.status).toBe(409);
+        expect(mentionsSchema.parse(reply.body)).toMatchObject({
+          code: EApiErrorCode.DepartmentRemoved,
+          mentions: ['KT9', 'Trưởng bộ phận nhân sự', 'HR', expect.any(String)],
+        });
+      }
+    });
+
+    it('R73 finds nothing for a department of another company, there or deleted, or that never was', async () => {
+      const id = await created(ns, { code: 'KT9' });
+      const atHoanLong = await openSession(app, group.people.hrHead.email, {
+        ip: HR_IP,
+        companyId: group.hoanLong.id,
+      });
+      expect((await remove(atHoanLong, id)).status).toBe(404);
+      expect((await remove(ns, id)).status).toBe(204);
+      expect((await remove(atHoanLong, id)).status).toBe(404);
+      expect((await remove(ns, randomUUID())).status).toBe(404);
+      // Someone who may only look at departments is not told who deleted one.
+      const ktt = await openSession(app, chief.email, {
+        ip: USER_IP,
+        companyId: group.mindra.id,
+      });
+      expect(
+        (await app.api.get(`/departments/${id}/form-options`, { token: ktt.token })).status,
+      ).toBe(404);
+    });
+
     it('R29 refuses to deactivate a department with an active child (5a)', async () => {
       const parent = (await departmentOf(group.mindra.id, 'PT')).id;
       await created(ns, { parentId: parent });
@@ -690,7 +867,7 @@ describe('FIN-01 UC 4.7: departments', () => {
     });
 
     it('R30 refuses to reactivate a child under an inactive parent, naming the parent (5b)', async () => {
-      const parent = (await departmentOf(group.mindra.id, 'PT')).id;
+      const parent = await created(ns, { code: 'KT2' });
       const child = await created(ns, { parentId: parent });
       await deactivate(ns, child);
       await deactivate(ns, parent);
@@ -699,7 +876,7 @@ describe('FIN-01 UC 4.7: departments', () => {
 
       expect(mentionsSchema.parse(reply.body)).toMatchObject({
         code: EApiErrorCode.DepartmentParentInactive,
-        mentions: ['PT'],
+        mentions: ['KT2'],
       });
       expect((await app.prisma.department.findUniqueOrThrow({ where: { id: child } })).status).toBe(
         EDepartmentStatus.Inactive,

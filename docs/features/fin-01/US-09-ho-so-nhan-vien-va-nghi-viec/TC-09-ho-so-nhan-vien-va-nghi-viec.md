@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81). Trước đó: 2026-12-26
-Last synced: 2026-12-28
+Last run: 2026-12-30 (email ghi nhận nghỉ việc và khóa do nghỉ việc, TASK-1551: H167). Trước đó: 2026-12-30 (ô Tài khoản người dùng, TASK-1531: H166). Trước đó: 2026-12-30 (lưu ý đổi email của người gửi, TASK-1532: H163, E165, E166). Trước đó: 2026-12-30 (nút của câu hỏi xác nhận nghỉ việc, TASK-1533: H164, H165, E164). Trước đó: 2026-12-29 (H145: chữ mặc định của ô Phòng ban); 2026-12-29 (H146 đến H149, E147 đến E151 của TASK-1480, 1481 và phần không có task); 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28; R126, R127, E127 của TASK-1482); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-08, system-jobs; sequences.md#9-đề-nghị-và-duyệt-đổi-tài-khoản-nhận-lương, #10-nghỉ-việc, #16-thêm-và-sửa-hồ-sơ-nhân-viên, #17-làm-việc-lại-và-xóa-hồ-sơ, #21-xóa-dữ-liệu-hết-hạn-và-báo-cáo-cuối-tháng -->
@@ -31,7 +31,7 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | Danh sách | Bảng 3.8: tìm theo mã, họ tên không dấu; lọc phòng ban, trạng thái và ba bộ lọc; sắp theo mã; rỗng; trang 50 dòng | Đủ; biên 50, 51 | H50, E30, E31, E35 |
 | Nhánh biểu đồ | #9, #10, #16, #17, #21 trong phạm vi | Đủ | Cột Nhánh |
 | Error guessing | Thẻ HTML trong dữ liệu đưa vào email | 1/1 | E33 |
-| Ngoài phạm vi | #9 opt nhắc lại 08:00 (QT-44.7); #10 opt còn tạm ứng (QT-23.3), opt đang là trưởng phòng (tin Lark); X1a | — | `out_of_scope` của story |
+| Ngoài phạm vi | #9 opt nhắc lại 08:00 (QT-44.7); #10 opt còn tạm ứng (QT-23.3), opt đang là trưởng phòng (tin Lark) | — | `out_of_scope` của story |
 | Câu hỏi mở | Không còn (câu 7, 9 đã chốt 2026-12-11; câu 8 có ở Bảng 3.8) | — | — |
 
 Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 đến R58): luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8). "Hồ sơ loại này" là hồ sơ thêm theo luồng đó. "Hồ sơ L" là hồ sơ NV0019 ở MDR thêm theo luồng đó: có họ tên, phòng ban đang dùng, ngày nghỉ việc 30/11/2026, không có số CCCD, không nối tài khoản. "Ba chỗ thiếu CCCD" là bộ lọc "Thiếu số CCCD" của danh sách Nhân viên, dòng "Hồ sơ thiếu số CCCD" của Rà soát quyền và dòng cần chú ý của báo cáo ngoại lệ hằng tháng. Case việc 00:00, việc 02:00 và báo cáo gọi thẳng việc với ngày giả lập như các case cũ.
@@ -70,8 +70,22 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | Ngoài phạm vi | Kiểm thêm dòng 25 và chữ xám dưới mục Tài khoản nhận lương (TASK-1353); tệp lương, tệp bút toán, số dư tạm ứng của FIN-13; quy tắc ký tự của ô mã ở hồ sơ thường (TASK-1288 ô 31); QT-43.7 g cho hồ sơ thường; tin Lark | — | `out_of_scope` của story |
 | Câu hỏi mở | Câu 10: ngày vào làm sau ngày nghỉ việc ở luồng này. Câu 11: miễn số CCCD sau khi nghỉ lại | — | Câu 10 chưa có case; E44 viết theo best guess của câu 11 |
 | Rà soát 28/12/2026 | Ô ngày gõ ngày không có thật ở hồ sơ nhân viên, nghỉ việc, làm việc lại; phần chung ở FIN-02 US-02 | 2/2 | R80, R81 |
+| Đồng thời | Hai người cùng sửa một hồ sơ nhân viên | 1/1 biểu mẫu | E78 |
+| Đồng thời | Hồ sơ vừa bị người khác xóa: Sửa, ghi nhận và hủy nghỉ việc, làm việc lại và hủy, Xóa; của pháp nhân khác hoặc chưa từng có | 8/8 | R82, R83 |
+| Bảng quyết định (TASK-1458) | Số điện thoại: hồ sơ nối tài khoản có số, nối tài khoản không có số, chưa nối × trang chi tiết, biểu mẫu Sửa; đổi ô Tài khoản người dùng trong biểu mẫu; biểu mẫu Thêm không có ô; máy chủ nhận số gửi kèm | 6/6 | H89, H90, E87, R88 |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 3/3 | R84, R86, R87 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 3/3 | H88, H86, H87 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E79, E80 |
+| Bảng quyết định (TASK-1459) | Khoảng ngày ngược của lịch sử hồ sơ sau khi đã lọc một ô; phần chung ở US-06 R29, E89, E90 | 1/1 | E88 |
 
 ## Case
+
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -81,7 +95,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | H04 | Chính 2, 5 | NS thêm hồ sơ NV020 ở MDR, không nối tài khoản, không nhập tài khoản nhận lương | Lưu; câu báo Bảng 3.6; hồ sơ Đang làm việc trong danh sách; một dòng nhật ký FIN-01-HR | PASS |
 | H05 | Chính 3, QT-21l, QT-19 | NS thêm hồ sơ ở MDR, chọn tài khoản một người dùng chưa có hồ sơ ở MDR | Họ và tên lấy từ tài khoản, ô chỉ xem; phòng ban của người dùng tại MDR là phòng ban của hồ sơ | PASS |
 | H06 | Chính 4, QT-44.2 | NS thêm hồ sơ kèm ngân hàng, số tài khoản, tên chủ tài khoản và tệp PDF | Hỏi lại mật khẩu; hồ sơ lưu với ba ô tài khoản nhận lương trống; có một đề nghị Nhập Chờ duyệt, vai trò duyệt Kế toán trưởng | BYPASS |
-| H07 | Sửa 1, QT-22 | Gọi API: NS sửa chức danh của NV012 | Lưu ngay, mã nhân viên không đổi được; một dòng nhật ký với giá trị trước và sau | PASS |
+| H07 | Sửa 1, QT-22 | Gọi API: NS sửa chức danh của NV012 | Lưu ngay, mã nhân viên giữ nguyên khi không sửa ô mã (sửa mã: H103); một dòng nhật ký với giá trị trước và sau | PASS |
 | H08 | QT-21 c, d | Gọi API: NS sửa chức danh của một hồ sơ nạp sẵn còn trống CCCD, lần đầu không gửi CCCD, lần sau gửi CCCD hợp lệ | Lần đầu báo 5a ở ô CCCD, không lưu; lần sau lưu | PASS |
 | H09 | Kiểm 1, 2 | NS thêm hồ sơ mã NV012 ở HL, nối qc@mindra.vn | Lưu được: mã và tài khoản nối chỉ duy nhất trong từng pháp nhân | PASS |
 | H10 | Gửi 1, 2 | NS mở NV012 (không có đề nghị chờ), bấm Đề nghị đổi, chọn Techcombank, số 1903456789012, tên chủ, lý do, tệp PDF, nhập lại mật khẩu, Gửi đề nghị | Đề nghị Đổi Chờ duyệt, chụp tài khoản đang dùng, vai trò duyệt Kế toán trưởng; câu báo Bảng 3.6; hồ sơ hiện dòng "Chờ duyệt" và nút Rút đề nghị; một dòng nhật ký | BYPASS |
@@ -220,7 +234,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R23 | Đ3a | Gọi API: NS rút đề nghị vừa được duyệt | Câu Đ3a, không đổi gì | BYPASS |
 | R24 | N1a | Ghi ngày nghỉ trước ngày vào làm | Câu N1a, không lưu | PASS |
 | R25 | L1a | Gọi API: ngày làm việc lại bằng ngày nghỉ việc; khi sửa ngày làm việc lại cũng vậy | Câu L1a, không lưu | PASS |
-| R26 | X1b đến X1e | Gọi API: xóa hồ sơ vừa có tài khoản nhận lương, đề nghị, là quản lý trực tiếp và trưởng phòng | Hiện mọi câu vướng, mỗi câu một dòng theo thứ tự X1b đến X1e, không xóa | PASS |
+| R26 | X1b đến X1e | Gọi API: xóa hồ sơ vừa có tài khoản nhận lương, đề nghị, là quản lý trực tiếp và trưởng phòng | Hiện mọi câu vướng, mỗi câu một dòng theo thứ tự X1b đến X1e, không xóa; từ TASK-1288 ô 28 có thêm câu X1f vì trưởng phòng luôn nối tài khoản (R127) | PASS |
 | R27 | X1b | NS bấm Xóa ở NV012 (có tài khoản nhận lương) | Màn hình báo xóa bị chặn với câu X1b, không xóa | PASS |
 | R28 | QT-21a g | Gọi API: QTV gọi xem đủ số CCCD của NV012 | Bị từ chối; dòng nhật ký Bị từ chối | PASS |
 | R29 | Ma trận hồ sơ | Gọi API trên hồ sơ Đang làm việc chưa có ngày nghỉ: sửa ngày nghỉ, hủy nghỉ việc, làm việc lại, sửa ngày nghỉ ghi nhầm, sửa ngày làm việc lại, hủy làm việc lại | Mỗi lần bị từ chối; hồ sơ không đổi, không gửi email | PASS |
@@ -242,7 +256,7 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R45 | 5g | TASK-1359. Thêm hồ sơ loại này, mỗi lần một số sai định dạng: số CCCD 11 chữ số; mã số thuế 11 chữ số; số sổ BHXH 9 chữ số | Mỗi lần câu 5g của ô đó; không lưu | PASS |
 | R46 | 5f | TASK-1359. Gọi API thêm hồ sơ loại này, mỗi lần một ô: phòng ban Ngừng dùng; phòng ban của HL; quản lý trực tiếp Đã nghỉ việc; quản lý trực tiếp của HL | Mỗi lần câu 5f theo nguyên nhân; không lưu | PASS |
 | R47 | Luồng QT-43.8 bước 1, QT-43.8 a | TASK-1359. Gọi API thêm hồ sơ loại này kèm id một tài khoản đang hoạt động; lần khác kèm ba thông tin tài khoản nhận lương | Cả hai lần bị từ chối; không có hồ sơ, không có đề nghị nào được tạo | PASS |
-| R48 | QT-43.8 a, 5i | TASK-1359. NS sửa hồ sơ L, chọn một tài khoản đang hoạt động, bấm Lưu; lần khác gọi thẳng API | Cả hai lần nhận câu 5i lý do 2 của bản BA ở ô Tài khoản người dùng; hồ sơ vẫn chưa nối tài khoản | PASS |
+| R48 | QT-43.8 a, 5i | TASK-1359, sửa theo TASK-1471. NS sửa hồ sơ L; lần khác gọi thẳng API để nối tài khoản | Biểu mẫu không có ô Tài khoản người dùng (H124); gọi thẳng API nhận mã của câu 5i lý do 2; hồ sơ vẫn chưa nối tài khoản | PASS |
 | R49 | 2a, QT-23.1, QT-31.6 | TASK-1359. Gọi API thêm hồ sơ loại này ở MDR, mỗi lần một người: KTT; kế toán được bật ô Thêm ở hàng FIN-01-HR; QTV; người không có quyền Xem ở hàng FIN-01-HR | Mỗi lần bị từ chối vì không có quyền, có dòng nhật ký Bị từ chối; không lưu | PASS |
 | R50 | QT-16.2 | TASK-1359. MDR đang ngừng hoạt động; NS mở danh sách Nhân viên, rồi gọi API thêm hồ sơ loại này | Không có nút Thêm nhân viên; API từ chối; không lưu | PASS |
 | R51 | Bảng 4.8 | TASK-1359. Gọi API thêm hồ sơ loại này với ngày nghỉ việc viết "30/11/2026"; lần khác với ngày không có thật 31/11/2026 | Cả hai lần bị từ chối vì dữ liệu sai dạng; không lưu | PASS |
@@ -255,14 +269,52 @@ Coverage của phần bổ sung TASK-1359 (H52 đến H60, E36 đến E60, R38 �
 | R58 | 5l, N1a, issue #127 | TASK-1359. Thêm hồ sơ loại này với ngày vào làm 05/02/2027 và ngày nghỉ việc 15/01/2027 | Chỉ câu 5l ở ô Ngày nghỉ việc, không có câu N1a; không lưu | PASS |
 | H84 | QT-34 e, issue #129 | TASK-1358. NV012 có 45 mốc lịch sử; NS mở tab Lịch sử thay đổi, bấm "Xem thêm" tới hết. Kiểm: e2e, test frontend, app thật | Thẻ "Lịch sử thay đổi" như khung 739:103059, dòng "45 mốc, mới nhất ở trên"; hiện 20, rồi 40, rồi 45 mốc, mốc cũ nối xuống dưới; nút ở ngay dưới dòng cuối và ẩn khi đủ 45; số CCCD, mã số thuế, BHXH, tài khoản nhận lương đều che | PASS |
 | H85 | L-004, QT-34 e | TASK-1358. NS để mở tab Lịch sử thay đổi của NV012, bấm Ghi nhận nghỉ việc, lưu; chuyển qua lại hai tab. Kiểm: test frontend, app thật | Lịch sử có dòng "Ngày nghỉ việc" ở trên cùng, không phải tải lại trang; mỗi lúc chỉ một tab hiện nội dung | PASS |
+| H86 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Thêm, Sửa nhân viên: nhập rồi Hủy, Esc, Back; Lưu. Kiểm: test frontend, app thật (`fin02-forms.test.tsx`, `fin02-leave.test.tsx`) | Hỏi; lưu xong mở hồ sơ, không hỏi | PASS, `artifacts/H86-buoc-1-back-hoi.png`, `artifacts/H86-buoc-2-luu-xong.png` |
+| H87 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ghi nhận nghỉ việc, Làm việc lại: đổi ngày rồi Hủy, Esc. Kiểm: test frontend (`fin02-forms.test.tsx`, `fin01-leave.test.tsx`) | Hỏi; "Sửa lại" không hỏi | PASS |
+| H88 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Đề nghị tài khoản lương: gõ số; làm lại chỉ với tệp; Hủy, Esc, Back. Kiểm: test frontend, app thật (`fin01-late-saves.test.tsx`, `fin02-forms.test.tsx`) | Hỏi cả hai lần; gửi xong không hỏi | PASS, `artifacts/H88-buoc-1-back-hoi.png`, `artifacts/H88-buoc-2-gui-xong.png` |
+| H89 | Bảng 3.0, Bảng 4.8 dòng 7a | TASK-1458. NS mở trang chi tiết của: NV004 ở HL nối tài khoản có số 0912 345 678; một hồ sơ nối tài khoản không có số; RUNTEST2 chưa nối tài khoản. Kiểm: unit test, e2e, test frontend, app thật | Thẻ Thông tin nhân viên có dòng Số điện thoại ở cả ba: "0912 345 678"; để trống; để trống | PASS |
+| H90 | Bảng 3.0, Bảng 4.8 dòng 7a | TASK-1458. NS bấm Sửa ở NV004, gõ vào ô Số điện thoại rồi bấm Lưu; mở Sửa của hồ sơ chưa nối; mở Thêm nhân viên. Kiểm: test frontend, app thật (ô chỉ xem) | Ô Số điện thoại hiện số của tài khoản đang nối, chỉ xem, gõ không vào; yêu cầu lưu không kèm số điện thoại; hồ sơ chưa nối thì ô trống; biểu mẫu Thêm không có ô này | PASS |
 | E74 | Biên, issue #129 | TASK-1358. Hồ sơ có đúng 20 mốc; rồi thêm một mốc (21). Kiểm: test frontend | 20 mốc: không có nút "Xem thêm"; 21 mốc: hiện 20 mốc mới nhất, bấm một lần thêm 1 mốc cũ nhất rồi nút ẩn | PASS |
 | E75 | Issue #129 | TASK-1358. 45 mốc, đã bấm "Xem thêm" (đang hiện 40); nhập Từ ngày rồi Enter. Kiểm: test frontend | Danh sách về 20 mốc mới nhất trong khoảng ngày; còn mốc cũ hơn thì có lại nút | PASS |
 | E76 | Đồng thời, FIN-21 UC-03 A1 | TASK-1358. 45 mốc, NS đang ở 20 mốc đầu; người khác sửa hồ sơ; NS bấm "Xem thêm" hai lần, rồi mở lại tab. Kiểm: e2e | Hai lần thêm ra 20 và 5 mốc, không mốc nào lặp hay sót, tổng vẫn 45; mở lại thì mốc mới ở trên cùng | PASS |
 | E77 | Bảng 3.8 | TASK-1358. Hồ sơ không có mốc nào; rồi nhập một khoảng ngày không có thay đổi. Kiểm: test frontend | Lần đầu "Chưa có thay đổi nào"; lần sau "Không có thay đổi nào trong khoảng ngày đã chọn"; không có bảng, không có nút "Xem thêm" | PASS |
-| R78 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
+| E78 | Đồng thời, mất dữ liệu | Hai người cùng sửa một hồ sơ nhân viên: A mở "Sửa hồ sơ <mã>" và gõ vào ô Chức danh, B lưu một thay đổi khác, màn của A đọc lại dữ liệu khi biểu mẫu còn mở, A bấm Lưu. Kiểm: test frontend, e2e | Yêu cầu của A mang phiên bản lúc A mở biểu mẫu, không mang phiên bản vừa đọc lại, nên máy chủ từ chối và thay đổi của B không bị ghi đè | PASS |
+| E79 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Gửi đề nghị chậm, đóng, mở hộp khác, câu trả lời về. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp sau còn; trang báo đã gửi | PASS |
+| E80 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Hủy nghỉ việc, Hủy ngày làm việc lại chậm, đóng, mở Sửa và gõ. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp Sửa còn nguyên | PASS |
+| E81 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Hai hồ sơ đã xem: mở Ghi nhận nghỉ việc, Sửa, hoặc bấm Hiện ở hồ sơ này rồi Back về hồ sơ kia. Kiểm: test frontend (`employee-pages.test.tsx`), app thật. Chặn hồi quy, không phải sửa lỗi | Không hộp nào, không số nào của hồ sơ trước; không lệnh ghi | PASS, `artifacts/E81-buoc-1-ve-ho-so-kia.png` |
+| E82 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Thêm nhân viên, Lưu chậm: như TC-06 E62. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Như TC-06 E62 | PASS |
+| E83 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Gửi đề nghị tài khoản lương, bước kiểm chậm; Hủy; bước kiểm xong khi đang hỏi. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Chỉ một hộp trả lời được; "Ở lại" giữ chữ và tệp; "Vẫn rời đi" không gửi gì | PASS |
+| E84 | Mục 6 dòng 19 f, MSG-CHUNG-41 (finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0); rà soát đủ trường hợp 29/12/2026 | Đang hiện cảnh báo ngày nghỉ xa, hoặc số tài khoản trùng: Esc, rồi Esc lần nữa. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Lần đầu như "Sửa lại", không hỏi; lần sau hỏi MSG-CHUNG-37 | PASS |
+| E85 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Bấm Xóa, bước kiểm chậm; mở Sửa và gõ; câu hỏi xóa về. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Câu hỏi không đè lên biểu mẫu; chữ còn; không xóa | PASS |
+| E86 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Đề nghị tài khoản lương: "Gửi đề nghị", rồi "Vẫn gửi" ở cảnh báo, máy chủ chậm. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Nút vừa bấm khóa, giữ nguyên chữ và có dấu chờ bên cạnh | PASS, `artifacts/E86-buoc-1-dau-cho-khi-gui.png` |
+| E88 | Bảng 3.8, FIN-21 UC-03 bước 2 | TASK-1459. Lịch sử của RUNTEST2 có 5 mốc; nhập Đến ngày 23/12/2026 rồi Từ ngày 28/12/2026. Kiểm: test frontend, app thật | Sau ô thứ nhất không còn mốc nào; sau ô thứ hai hiện câu khoảng ngày ngược và đủ 5 mốc | PASS |
+| E87 | Bảng 4.8 dòng 7a | TASK-1458. Trong biểu mẫu Sửa của NV004, đổi ô Tài khoản người dùng sang "Không nối tài khoản", rồi chọn lại tài khoản cũ. Kiểm: test frontend, app thật (bước đầu) | Ô Số điện thoại trống khi tài khoản đang chọn không phải tài khoản đang nối; chọn lại thì hiện lại số | PASS |
+| R78 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; khoảng ngược thì bỏ lọc theo ngày, hiện đủ mọi mốc (TASK-1459); ngày sai thì danh sách giữ nguyên, không gọi API | PASS |
 | R79 | MSG-CHUNG-35 | TASK-1358. API lịch sử của hồ sơ trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 | R80 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Sửa hồ sơ nhân viên có Ngày vào làm 05/01/2027: gõ 31/06/2027, Lưu | Bị từ chối, tên ô Ngày vào làm; mở lại vẫn 05/01/2027 | PASS |
 | R81 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Ghi nhận nghỉ việc; Làm việc lại; Thêm hồ sơ nghỉ trước 2027: gõ ô ngày 31/06/2027, Lưu | Cả ba bị từ chối với tên ô Ngày nghỉ việc, Ngày làm việc lại, Ngày nghỉ việc; không phải câu chưa nhập hay câu chung | PASS |
+| R82 | MSG-CHUNG-10, mục 6 dòng 7 | Người khác xóa hồ sơ NV020 sau khi mình mở trang; mình bấm Lưu ở "Sửa", ghi nhận và hủy nghỉ việc, làm việc lại và hủy làm việc lại, Xóa. Làm lại khi hồ sơ bị xóa giữa lúc kiểm và lúc ghi; khi người xóa không còn vai trò tại pháp nhân (phần này chỉ kiểm ở test frontend). Kiểm: e2e (`employees.e2e-spec.ts`), test frontend (`employee-pages.test.tsx`) | Không lưu gì; "Hồ sơ nhân viên NV020 đã được <họ tên>, <vai trò>, xóa lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang", không có vai trò thì bỏ phần vai trò; hộp Sửa giữ nguyên chữ đã gõ; Xóa thì câu hiện ngay trên trang | PASS |
+| R83 | MSG-CHUNG-10, phân quyền | Xóa hồ sơ của pháp nhân khác, đang có rồi đã xóa; xóa mã định danh chưa từng có. Kiểm: e2e (`employees.e2e-spec.ts`) | Không tìm thấy; không lộ là hồ sơ từng tồn tại | PASS |
+| R84 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử nhân viên đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Như TC-06 R53 | PASS |
+| R85 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Danh sách đề nghị lương của hồ sơ đọc lỗi 500, mất mạng, trình duyệt ngoại tuyến. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Nói không đọc được kèm "Tải lại", không nói "Hồ sơ chưa có đề nghị nào" | PASS |
+| R86 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách và trang nhân viên đọc lại lỗi khi hộp đang nhập; 404. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Còn cả hộp; 404 thì không tìm thấy trang | PASS; ca 404 kiểm bằng test frontend, `artifacts/R86-buoc-2-mat-mang.png` |
+| R87 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách chọn của form nhân viên lỗi lần đầu; đọc lại lỗi, 403. Kiểm: test frontend (`fin02-openers.test.tsx`, `fin02-reads.test.tsx`) | Như TC-07 R44 | PASS |
+| R88 | Bảng 3.0 | TASK-1458. Gửi thẳng yêu cầu sửa hồ sơ kèm trường `phone`. Kiểm: e2e (`employees.e2e-spec.ts`) | Bị từ chối (400), hồ sơ không đổi | PASS |
+
+## Ảnh chụp của phần TASK-1458, chạy 2026-12-29
+
+- artifacts/H89-buoc-1-so-cua-tai-khoan.png, artifacts/H89-buoc-2-chua-noi-de-trong.png, artifacts/H89-kich-thuoc-390.png: H89, hồ sơ đã nối, hồ sơ chưa nối, và khung điện thoại.
+- artifacts/H90-buoc-1-chi-xem.png: H90, ô chỉ xem trong biểu mẫu Sửa.
+- artifacts/E87-buoc-1-chon-khong-noi.png: E87, ô trống khi chọn "Không nối tài khoản".
+
+## Ảnh chụp của phần TASK-1459, chạy 2026-12-29
+
+- artifacts/E88-buoc-1-loc-mot-dau.png, artifacts/E88-buoc-2-khoang-nguoc-hien-du.png: E88, lọc theo một ô không còn mốc nào, rồi khoảng ngược thì hiện đủ 5 mốc.
+
+## Ảnh chụp của phần MSG-CHUNG-10, chạy 2026-12-29
+
+- artifacts/R82-buoc-1-luu-ho-so-da-bi-xoa.png: R82, bấm Lưu khi người khác vừa xóa hồ sơ; chức danh đang gõ còn nguyên.
+- artifacts/R82-buoc-2-bam-xoa.png: R82, bấm Xóa, câu báo hiện ngay trên trang.
 
 ## Ảnh chụp của phần TASK-1358, chạy 2026-12-25
 
@@ -361,7 +413,7 @@ Ngày 2026-12-26 chạy lại H54 và E50, chụp lại ảnh, sau khi sửa d�
 | R40 | artifacts/R40-buoc-1-nam-ngay-nghi.png, artifacts/R40-buoc-2-nam-ngay-vao-lam.png |
 | R41 | artifacts/R41-buoc-1-bon-o-bat-buoc.png |
 | R43 | artifacts/R43-buoc-1-trung-ma.png |
-| R48 | artifacts/R48-buoc-1-chan-noi-tai-khoan.png |
+| R48 | artifacts/H124-buoc-1-khong-co-o-tai-khoan.png |
 | R54 | artifacts/R54-buoc-1-hai-cau-bao.png |
 | R55 | artifacts/R55-buoc-1-dan-ma-sai.png |
 | R56 | artifacts/R56-buoc-1-doi-cccd.png |
@@ -443,7 +495,7 @@ Route mới: `POST /me/payroll-documents`, `POST /me/payroll-requests/checks` (k
 | H74 | Migration | Database ở bản ngay trước, có Bộ phận Nhân sự của HL, một đề nghị chờ vai trò Tổng giám đốc và một đề nghị chờ vai trò Kế toán trưởng; chạy migration; rồi chèn một đề nghị như bản backend trước vẫn chèn | Migration không đặt dấu cho phòng nào (quyết định 3 của chủ dự án, 2026-12-25: dấu của HL do bước seed-update đặt, xem H83); đề nghị thứ nhất có vai trò xác nhận Tổng giám đốc, đề nghị thứ hai để trống; cột vai trò duyệt cũ còn nguyên giá trị; lần chèn kiểu cũ thành công | PASS |  |
 | H75 | 4.2 Mô tả ngắn | KTT, TGĐ HL và NS lần lượt mở menu tài khoản | Cả ba thấy mục Đề nghị chờ tôi duyệt, kèm số khi có đề nghị chờ | PASS | artifacts/H75-buoc-1-menu-truong-bo-phan-nhan-su.png, artifacts/H75-buoc-2-menu-tong-giam-doc.png, artifacts/H75-buoc-3-menu-ke-toan-truong.png |
 | H76 | 4.2 Mô tả ngắn | QC, không giữ vai trò Kế toán trưởng, Tổng giám đốc và không là trưởng phòng mang dấu, mở menu tài khoản | Không có mục Đề nghị chờ tôi duyệt; các mục khác như cũ | PASS | artifacts/H76-buoc-1-menu-qc-khong-co-muc.png |
-| H77 | 5i lý do (8), QT-43.7 c | Người giữ vai trò Nhân sự khác bỏ nối, rồi đổi tài khoản nối của hồ sơ NV003 (đang nối với tài khoản của NS, trưởng phòng mang dấu); sau đó đổi tài khoản nối của hồ sơ NV002 của KTT | Hai lần đầu: câu 5i với lý do Trưởng bộ phận nhân sự, không lưu. Hồ sơ của KTT không còn bị chặn vì lý do Kế toán trưởng | PASS | artifacts/H77-buoc-1-bo-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-2-doi-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-3-ho-so-ke-toan-truong.png |
+| H77 | 5i lý do (8), QT-43.7 c | Người giữ vai trò Nhân sự khác bỏ nối, rồi đổi tài khoản nối của hồ sơ NV003 (đang nối với tài khoản của NS, trưởng phòng mang dấu, NS còn một hồ sơ Đang làm việc khác ở MDR); sau đó đổi tài khoản nối của hồ sơ NV002 của KTT; bước 4 (TASK-1470): NS chỉ có hồ sơ NV003 | Hai lần đầu: câu 5i với lý do Trưởng bộ phận nhân sự, không lưu. Hồ sơ của KTT bị chặn bằng lý do (7), vì là hồ sơ Đang làm việc cuối cùng của người giữ Kế toán, Kế toán trưởng (TASK-1470). Bước 4: lý do (7) đứng trước lý do (8) nên câu nêu vai trò Nhân sự | PASS | artifacts/H77-buoc-1-bo-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-2-doi-noi-ho-so-truong-bo-phan-nhan-su.png, artifacts/H77-buoc-3-ho-so-ke-toan-truong.png, artifacts/H77-buoc-4-con-mot-ho-so-thi-ly-do-7.png |
 | H78 | Bảng 3.3b, QT-17 h | Trong tháng có: gửi, xác nhận, mở giấy tờ của một đề nghị; đặt dấu, bỏ dấu và đổi tên một phòng ban; chạy việc báo cáo đầu tháng sau | Email báo cáo của pháp nhân có dòng cho từng việc, chữ "xác nhận" thay "duyệt", số tài khoản chỉ 4 số cuối | PASS |  |
 | H79 | QT-44.9 a, b | Đề nghị của KTT chốt Trưởng bộ phận nhân sự của HL; người giữ vai trò Nhân sự khác đổi trưởng phòng của phòng mang dấu sang Y (hợp lệ) | Đề nghị vẫn Chờ xác nhận; Y thấy và xác nhận được; NS mở thì nhận câu D1a | PASS | artifacts/H79-buoc-1-truong-phong-moi-xac-nhan-duoc.png |
 | H80 | QT-44.8 a, b; kiểm 3 | qc@mindra.vn đã dùng hai địa chỉ email trong 90 ngày; NS xác nhận đề nghị của NV012 | Mỗi địa chỉ một email bảo mật, số tài khoản chỉ 4 số cuối | PASS |  |
@@ -557,3 +609,330 @@ Hướng dẫn kiểm cho QC: người xác nhận phải giữ ít nhất một
 - Test frontend (Vitest, MSW): H52 đến H58, H64 đến H69, H75, H76; E43, E46, E51, E52, E54, E56, E57, E60, E61, E68; R42 đến R45, R47 đến R51, R53, R54, R56, R58 đến R61, R63, R66.
 - Chỉ kiểm được trên trình duyệt ở `/release`: E49 (tệp 20 MB thật), E55 (Back, Forward), H56 và H66 phần tệp mở trong Finny, H78 (email báo cáo), H80, H81, E69 đến E71, R69, R70, và mọi case trên đây chạy lại trên hệ thống thật.
 - Lúc `/work` chưa kiểm được: E59 vế đã nghỉ ở mọi pháp nhân và E67 (khi đó chờ mở `ResignedGuard`; đã mở ngày 2026-12-26, xem ghi chú kết quả ở trên); E44 vế phòng Ngừng dùng chờ issue #125 ở finny-tai-lieu-ba.
+
+## Case bổ sung của TASK-1460 đến TASK-1467 (bug, 2026-12-29)
+
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e: mục 4.8 (luồng chính, luồng sửa bước 1, ngoại lệ 2d, 5b, 5c, 5f, 5g, 5m), Bảng 4.8, Bảng 3.3b, QT-21 a h k l, QT-21a, mục 6 dòng 8 và 22 c, MSG-CHUNG-19, 20, 24. Số case bắt đầu từ 100 để không trùng các phiên sửa cùng tệp.
+
+### Coverage
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Bảng quyết định | Bấm Thêm nhân viên: không có phòng ban đang dùng, vừa có lại, không đọc được danh sách | 3/3 | R100, E110, R109 |
+| Phân vùng | Ô Tài khoản người dùng: chưa nối, nối ở pháp nhân này, chỉ nối ở pháp nhân khác, của chính hồ sơ | 4/4 | H101, E100 |
+| Phân vùng | Ô Quản lý trực tiếp: người khác, chính hồ sơ (gửi thẳng máy chủ: R09) | 2/2 | H102 |
+| Phân vùng | Mã mới: hợp lệ, trống, ký tự lạ, đã có (khác hoa thường), chỉ khác hoa thường với chính nó, đã có ở pháp nhân khác, không gửi | 7/7 | H103, R101, R102, R103, E101, E102 |
+| Đồng thời | Hai hồ sơ cùng nhận một mã; hai người sửa một hồ sơ (E78 cũ) | 1/1 | E103 |
+| Trạng thái × thao tác | Ô số đã có: che, hiện đủ, nhập lại × Hiện, Ẩn, Nhập lại, Lưu, Hủy, mở lại | Đủ | H105, H107, H108, H109, E104, E109 |
+| Phân quyền | Có quyền và không có quyền bấm Hiện | 2/2 | H107, R105 |
+| Biên | Độ dài dán: mã 30/31, họ tên 200/201, chức danh 100/101 | 4/4 | E106 |
+| Biên | Ngày vào làm so với ngày nghỉ việc: sau một ngày, bằng; hồ sơ thường và hồ sơ nghỉ trước 2027 | 4/4 | R107, E107, R108, E108 |
+| Nhật ký và dấu vết | Sửa mã: một dòng nhật ký, lịch sử, dòng báo cáo tháng; mỗi lần Hiện một dòng (H03) | 4/4 | H103, H110, H107 |
+| Tương tác với phần khác | Bút toán và sổ chi tiết của FIN-13 hiện mã mới | 2/2 | H104 |
+| Phụ thuộc lỗi | Bấm Hiện mà máy chủ lỗi | 1/1 | R106 |
+| Bàn phím và tiêu điểm | Bấm Nhập lại thì tiêu điểm vào ô; gõ chữ giữa ô số thì con trỏ đứng yên; Enter, Esc không đổi | 2/2 | H108, R104 |
+| Kích thước màn hình, ngôn ngữ | 390 và 1440 px; tiếng Anh | 3/3 | E111, E112 |
+| Dữ liệu cũ | Biểu mẫu của bản trước không gửi mã; hồ sơ có mã sai ký tự từ trước vẫn lưu được khi không sửa mã (QT-22) | 2/2 | E101, E113 |
+| Dữ liệu đang nhập dở | Đang Nhập lại hoặc đang Hiện rồi Hủy, mở lại (có hỏi trước khi rời) | 1/1 | E114 |
+| Mạng chậm, mất mạng | Bấm Thêm khi danh sách đọc chậm, bỏ giữa chừng; câu trả lời của Hiện về sau khi lưu; mất mạng khi Lưu không đổi | 3/3 | E115, E109, R109 |
+| Điều hướng | Trang tự chuyển, mở thẳng, Back không đổi (H53, E54 của TASK-1359); đổi hồ sơ hay rời trang thì số đang hiện bị che | 1/1 | E81 |
+| Nhiều tab, nhiều thiết bị | Hai người sửa một hồ sơ: không đổi; hai người lấy một mã | 2/2 | E78, E103 |
+| Bảo mật ở đầu vào | Gửi thẳng mã sai ký tự, mã trùng, ngày sai; hồ sơ của pháp nhân khác không đổi (R34) | 3/3 | R101, R102, R107 |
+| Khả năng tiếp cận | Nhãn của ô trong hộp trỏ đúng ô trong hộp, không trỏ ô cùng tên ở trang phía sau | 1/1 | E109 |
+| Không có | Thư, việc theo giờ, migration, tệp, tải lớn: diff không chạm tới. Trình duyệt: dự án chỉ cam kết Chrome | — | — |
+| Ngoài phạm vi | Quy tắc ký tự của ô mã khi thêm hồ sơ thường (TASK-1288); màn của FIN-13; dòng "Đổi số CCCD, mã số thuế cá nhân, số sổ BHXH" của Bảng 3.3b, báo cáo tháng đang ghi "sửa hồ sơ nhân viên": có từ trước, chưa đạt đặc tả, chưa có task, đã báo điều phối | — | — |
+
+### Đối chiếu từng câu của đặc tả
+
+| Câu của đặc tả | Case |
+| --- | --- |
+| 2d: hiện "Mindra chưa có phòng ban nào đang dùng. Hãy thêm phòng ban ở màn hình Phòng ban trước", không mở biểu mẫu | R100 |
+| Bảng 4.8 dòng 5: "Danh sách trống thì hiện..." cùng câu 2d | R100 |
+| Bảng 4.8 dòng 5: khi sửa, chữ xám "Đổi phòng ban có hiệu lực từ lúc lưu. Hãy lưu đúng ngày nhân viên chuyển" | H106 |
+| QT-21 h: một tài khoản nối nhiều nhất một hồ sơ ở mỗi pháp nhân | H101 |
+| 5f: quản lý trực tiếp là chính nhân viên thì không có trong danh sách chọn | H102 |
+| QT-21 a: sửa được mã khi mã mới chưa có trong pháp nhân | H103, R101, E102 |
+| QT-21 a: chứng từ cũ hiện theo mã mới | H104 |
+| QT-21 a, Bảng 3.3b: lần sửa mã vào báo cáo ngoại lệ hằng tháng | H110 |
+| 5b: gõ ký tự ngoài danh sách thì ô không nhận; dán thì ô đỏ, không lưu | H103, R102 |
+| QT-21a i: ba ô hiện bản che và không sửa tại chỗ; bấm "Nhập lại" thì ô trống | H105, H108 |
+| QT-21a i: "Nhập lại" mà để trống khi lưu thì giữ số cũ | E104 |
+| QT-21a i: bấm "Hủy" ở biểu mẫu sửa thì mọi ô về lại bản che | E114 |
+| QT-21a h: ô "Nhập lại" hiện đủ số khi đang gõ, không có nút "Ẩn", lưu xong về bản che | H108, E109 |
+| QT-21a j: số hiện đủ chỉ ở ô đó, tới khi bấm "Ẩn" hoặc rời trang; mở lại thì luôn che | H107, H109; rời trang, mở lại: E81, E114 |
+| Mục 6 dòng 8, 22 d: dán dài quá thì cắt bớt và hiện MSG-CHUNG-20 dưới ô | E106 |
+| Mục 6 dòng 22 c: ô số chỉ nhận chữ số | R104 |
+| 5m: "Ngày vào làm sau ngày nghỉ việc 20/01/2027. Hãy nhập lại ngày vào làm", không lưu; hai ngày bằng nhau thì lưu được | R107, E107, R108, E108 |
+
+### Case
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
+| --- | --- | --- | --- | --- |
+| H101 | QT-21 h, 5c | TASK-1461. NS ở MDR bấm Thêm nhân viên, mở ô Tài khoản người dùng. Kiểm: e2e, app thật | Không có tài khoản đã nối hồ sơ ở MDR (qc@mindra.vn); có tài khoản chỉ nối hồ sơ ở HL | PASS |
+| H102 | 5f, QT-22 | TASK-1462. NS mở Sửa của NV015, mở ô Quản lý trực tiếp. Kiểm: test frontend, app thật | Không có NV015; có các hồ sơ Đang làm việc khác | PASS |
+| H103 | QT-21 a | TASK-1463. NS mở Sửa của NV015, gõ mã "NV 9đ9", bấm Lưu; mở thẻ Lịch sử thay đổi. Kiểm: e2e, test frontend, app thật | Ô nhận "NV99"; "Đã lưu hồ sơ nhân viên NV99"; một dòng nhật ký; lịch sử có dòng Mã nhân viên từ NV015 thành NV99 | PASS |
+| H104 | QT-21 a | TASK-1463. Bút toán đã ghi sổ có nhân viên; sửa mã của người đó thành NV99; đọc lại bút toán và sổ chi tiết. Kiểm: e2e (`employee-names.e2e-spec.ts`) | Cả hai hiện mã NV99, họ tên lúc ghi giữ nguyên | PASS |
+| H105 | QT-21a i | TASK-1464. NS mở Sửa của hồ sơ có đủ ba số. Kiểm: test frontend, app thật | Ba ô hiện bản che, đủ 4 số cuối, chỉ đọc, có Hiện và Nhập lại, không có Ẩn; không có yêu cầu xem số đủ nào gửi đi | PASS |
+| H106 | Bảng 4.8 dòng 5 | TASK-1465. NS mở Sửa. Kiểm: test frontend, app thật | Chữ xám dưới ô Phòng ban hiện suốt lúc sửa | PASS |
+| H107 | QT-21a d j | TASK-1464. Trong Sửa, bấm Hiện ở Mã số thuế cá nhân, rồi Ẩn. Kiểm: test frontend, app thật | Hiện đủ ở riêng ô đó, nút thành Ẩn; bấm Ẩn thì che lại; mỗi lần Hiện một dòng nhật ký | PASS |
+| H108 | QT-21a h i | TASK-1464. Trong Sửa, bấm Nhập lại ở Số CCCD, gõ số mới, Lưu, mở lại Sửa. Kiểm: test frontend, app thật | Ô trống và có tiêu điểm, số đang gõ hiện đủ, không có nút nào; lưu số mới; mở lại thì che, 4 số cuối là của số mới | PASS |
+| H109 | QT-21a j | TASK-1464. Ở trang chi tiết bấm Hiện ở Số CCCD và Số tài khoản, rồi Ẩn từng ô. Kiểm: test frontend, app thật (Số CCCD) | Ẩn ô nào che ô đó | PASS |
+| H110 | Bảng 3.3b | TASK-1463. Dòng báo cáo tháng của lần sửa mã. Kiểm: unit test (`report-change.rules.spec.ts`) | "sửa mã nhân viên" | PASS |
+| E100 | QT-21 l | TASK-1461. Sửa hồ sơ đã nối; chọn tài khoản khác rồi chọn lại tài khoản cũ. Kiểm: test frontend | Tài khoản đang nối vẫn có trong danh sách; họ tên theo tài khoản đang chọn | PASS |
+| E101 | QT-21 a | TASK-1463. Yêu cầu sửa không có mã, như biểu mẫu của bản trước; biểu mẫu mới chỉ gửi mã khi mã đổi. Kiểm: e2e, test frontend | Lưu được, mã giữ nguyên | PASS |
+| E102 | QT-21 a | TASK-1463. Đổi NV020 thành nv020; đổi sang mã đang dùng ở HL. Kiểm: e2e | Cả hai lưu được | PASS |
+| E103 | QT-21 a | TASK-1463. Hai hồ sơ cùng lúc nhận mã NV99. Kiểm: e2e | Một lưu được, một bị báo trùng mã | PASS |
+| E104 | QT-21a i | TASK-1464. Bấm Nhập lại, để trống, Lưu. Kiểm: test frontend | Dưới ô có "Để trống thì giữ số đang lưu"; số cũ giữ nguyên | PASS |
+| E105 | Bảng 4.8 | TASK-1464. Sửa hồ sơ chưa có mã số thuế. Kiểm: test frontend | Ô trống nhập thẳng được, không có nút | PASS |
+| E106 | Mục 6 dòng 8, MSG-CHUNG-20 | TASK-1466. Dán 31, 201, 101 ký tự vào Mã nhân viên, Họ và tên, Chức danh; dán đúng 100 vào Chức danh. Kiểm: test frontend, app thật | Ô giữ 30, 200, 100 ký tự đầu, dưới ô có câu "... phần thừa đã bị cắt. Hãy kiểm tra lại"; dán đúng 100 thì không có câu | PASS |
+| E107 | 5m | TASK-1467. Hồ sơ thường có ngày nghỉ 20/01/2027, đổi ngày vào làm thành 20/01/2027. Kiểm: e2e, app thật | Lưu được | PASS |
+| E108 | 5m | TASK-1467. Hồ sơ nghỉ trước 2027, đổi ngày vào làm bằng ngày nghỉ. Kiểm: e2e | Lưu được | PASS |
+| E109 | QT-21a h | TASK-1464. Trang chi tiết đang hiện đủ Số CCCD, bấm Sửa, lưu số mới; làm lại khi câu trả lời của Hiện về sau khi lưu. Kiểm: test frontend | Trang chi tiết về bản che của số mới, không còn số cũ | PASS |
+| E110 | 2d | TASK-1460. Sau R100, phòng ban được dùng lại ở nơi khác, bấm Thêm nhân viên lần nữa mà không tải lại trang. Kiểm: test frontend, app thật | Câu báo mất, biểu mẫu mở | PASS |
+| E111 | Kích thước | TASK-1464. Mở Sửa ở 390 px. Kiểm: app thật | Hộp không tràn ngang, thấy đủ 4 số cuối | PASS |
+| E112 | Ngôn ngữ | Mở Sửa ở giao diện tiếng Anh. Kiểm: app thật, test frontend | Nhãn, nút và chữ xám bằng tiếng Anh | PASS |
+| E113 | QT-22 | TASK-1463. Hồ sơ có mã "NV 20/A" từ trước, sửa chức danh, giữ mã. Kiểm: e2e | Lưu được, mã giữ nguyên | PASS |
+| E114 | QT-21a i j | TASK-1464. Trong Sửa, Nhập lại một ô, Hiện một ô, bấm Hủy, mở lại Sửa. Kiểm: test frontend | Mọi ô về bản che | PASS |
+| E115 | Mục 6 dòng 17 | TASK-1460. Bấm Thêm nhân viên khi máy chủ trả lời chậm; bấm Hủy lúc đang chờ. Kiểm: test frontend | Hộp có dấu chờ hiện ngay; Hủy rồi thì không có gì mở ra | PASS |
+| R100 | 2d, Bảng 4.8 dòng 5 | TASK-1460. Mọi phòng ban của MDR ngừng dùng, NS bấm Thêm nhân viên. Phòng ban cuối ngừng khi biểu mẫu đang đọc lại danh sách. Kiểm: test frontend, app thật (vế đầu) | Câu 2d, không mở biểu mẫu; vế sau: cùng câu dưới ô Phòng ban | PASS |
+| R101 | 5b, MSG-CHUNG-24 | TASK-1463. Sửa mã thành mã đã có, khác hoa thường. Kiểm: e2e, test frontend, app thật | "Mã nhân viên nv012 đã có ở Mindra. Hãy nhập mã nhân viên khác", không lưu | PASS |
+| R102 | 5b, MSG-CHUNG-19 | TASK-1463. Dán "NV 12" vào ô mã, Lưu. Kiểm: e2e, app thật | "Mã nhân viên chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại", không lưu | PASS |
+| R103 | 5a | TASK-1463. Xóa trắng mã, Lưu. Kiểm: e2e | Báo thiếu Mã nhân viên, không lưu | PASS |
+| R104 | Mục 6 dòng 22 c | TASK-1466. Gõ và dán chữ, dấu cách, gạch vào ba ô số; dán 12 chữ số có dấu cách giữa từng số; gõ chữ vào giữa ô. Kiểm: test frontend, app thật | Chỉ còn chữ số, không mất chữ số nào; con trỏ không nhảy | PASS |
+| R105 | QT-21a d | TASK-1464. Người mở Sửa không có quyền xem số đủ. Kiểm: test frontend | Không có nút Hiện, vẫn có Nhập lại | PASS |
+| R106 | Phụ thuộc lỗi | TASK-1464. Bấm Hiện, máy chủ trả lỗi. Kiểm: test frontend | Báo lỗi dưới ô, ô vẫn che | PASS |
+| R107 | 5m | TASK-1467. Hồ sơ thường có ngày nghỉ 20/01/2027, đổi ngày vào làm thành 21/01/2027. Kiểm: unit test, e2e, app thật | "Ngày vào làm sau ngày nghỉ việc 20/01/2027. Hãy nhập lại ngày vào làm", không lưu, không còn lỗi 500 | PASS |
+| R108 | 5m | TASK-1467. NVRQ2 nghỉ 30/11/2026, đổi ngày vào làm thành 01/12/2026. Kiểm: e2e, app thật | "Ngày vào làm sau ngày nghỉ việc 30/11/2026. Hãy nhập lại ngày vào làm", không lưu | PASS |
+| R109 | 2d, mục 6 dòng 17 | TASK-1460. Bấm Thêm nhân viên khi không đọc được danh sách phòng ban. Kiểm: test frontend | Hộp Thêm nhân viên mở, không nói là chưa có phòng ban | PASS |
+
+### Ảnh chụp, chạy 2026-12-29
+
+- H101: artifacts/H101-buoc-1-tai-khoan-chua-noi.png. H102: artifacts/H102-buoc-1-khong-co-chinh-ho-so.png.
+- H103: artifacts/H103-buoc-1-da-luu-ma-moi.png, artifacts/H103-buoc-2-lich-su-doi-ma.png.
+- H105, H106: artifacts/H105-buoc-1-ba-so-dang-che.png. H107: artifacts/H107-buoc-1-hien-du.png.
+- H108: artifacts/H108-buoc-1-nhap-lai.png, artifacts/H108-buoc-2-mo-lai-van-che.png.
+- H109: artifacts/H109-buoc-1-trang-chi-tiet-co-nut-an.png, artifacts/H109-buoc-2-da-che-lai.png.
+- E106: artifacts/E106-buoc-1-dan-qua-dai.png. E107: artifacts/E107-buoc-1-bang-ngay-nghi-luu-duoc.png. E110: artifacts/E110-buoc-1-co-phong-ban-thi-mo.png. E111: artifacts/E111-buoc-1-dien-thoai.png. E112: artifacts/E112-buoc-1-tieng-anh.png.
+- R100: artifacts/R100-buoc-1-chua-co-phong-ban.png. R101: artifacts/R101-buoc-1-ma-da-co.png. R102: artifacts/R102-buoc-1-ma-sai-ky-tu.png. R104: artifacts/R104-buoc-1-o-so-chi-nhan-chu-so.png. R107: artifacts/R107-buoc-1-ho-so-co-ngay-nghi.png. R108: artifacts/R108-buoc-1-ho-so-nghi-truoc-2027.png.
+
+## Case của TASK-1470: lý do và thứ tự của câu 5i (QT-43.7)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Bảng quyết định | Bốn vai trò cần hồ sơ, một vai trò không cần, nhiều vai trò; bỏ nối và đổi | 6/6 | H122, H123 |
+| Bảng quyết định | Tám lý do của 5i, từng lý do và thứ tự (1) đến (8); nối lần đầu, bỏ nối, đổi | 8/8 | H77, H122, H125, R122, R123, unit test `checkLinkChange` |
+| Phạm vi | Vai trò và hồ sơ tính ở mọi pháp nhân, chỉ hồ sơ Đang làm việc | 3/3 | E123 |
+| Đồng thời | Bỏ nối hai hồ sơ cuối ở hai pháp nhân cùng lúc | 1/1 | E124 |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H122 | 5i lý do 7, QT-43.7 h | NVBKT là hồ sơ Đang làm việc duy nhất của Test Kế toán, giữ vai trò Kế toán. NS bỏ nối, rồi đổi sang tài khoản khác, bấm Lưu; gán thêm vai trò Nhân sự rồi lưu lại. Kiểm: e2e (cả bốn vai trò), test frontend, app thật | Câu "Không đổi được tài khoản đăng nhập của hồ sơ này vì đây là hồ sơ Đang làm việc cuối cùng của tài khoản đang giữ vai trò Kế toán. Hãy giữ nguyên tài khoản đăng nhập"; hai vai trò thì ghi "Kế toán, Nhân sự"; hồ sơ vẫn nối tài khoản cũ | PASS | artifacts/H122-buoc-1-khong-bo-noi-duoc.png, artifacts/H122-buoc-2-khong-doi-duoc.png, artifacts/H122-buoc-3-nhieu-vai-tro.png, artifacts/H122-kich-thuoc-390.png |
+| H123 | QT-43.7 h | Gỡ các vai trò đó rồi bỏ nối; người chỉ giữ Người lập phiếu cũng bỏ nối được. Kiểm: e2e, app thật | Lưu được, hồ sơ không còn nối tài khoản | PASS | artifacts/H123-buoc-1-go-vai-tro-roi-bo-noi.png |
+| E123 | QT-43.7 h, QT-45.1 e | Vai trò ở HL, hồ sơ Đang làm việc ở MDR, hồ sơ ở HL Đã nghỉ việc; sau đó hồ sơ ở HL về Đang làm việc. Kiểm: e2e | Lần đầu bị chặn bằng lý do 7; lần sau bỏ nối hồ sơ MDR được, hồ sơ HL thành hồ sơ cuối nên bị chặn | PASS | |
+| E124 | QT-43.7 h, QT-11a | Hai hồ sơ Đang làm việc ở hai pháp nhân, hai người bỏ nối cùng lúc. Kiểm: e2e | Một lần lưu được, một lần bị chặn; còn một hồ sơ nối tài khoản | PASS | |
+| R122 | 5i lý do 1, 2; QT-43.7 a, g; Bảng 3.7b | Hồ sơ chưa nối tài khoản: gửi thẳng yêu cầu nối khi hồ sơ có ngày nghỉ việc; khi hồ sơ Đã nghỉ việc (hồ sơ thường). Kiểm: e2e | Lý do 1; lý do 2; hồ sơ vẫn chưa nối | PASS | |
+| R123 | 5i lý do 3, 4, 5; kiểm thêm dòng 48 | Hồ sơ Đã nghỉ việc, tài khoản còn mở, có tài khoản nhận lương, có đề nghị đã rút: bỏ nối; khóa tài khoản rồi thử lại; bỏ tài khoản nhận lương rồi thử lại. Kiểm: e2e, test frontend (câu lý do 5) | Lần lượt chỉ một câu: lý do 3, lý do 4, lý do 5 | PASS | |
+| H125 | 5i lý do 7 trước lý do 8 | TASK-1477. Trưởng phòng của phòng mang dấu Bộ phận Nhân sự giữ vai trò Nhân sự, chỉ có một hồ sơ Đang làm việc, không có ngày nghỉ việc, không có đề nghị chờ. NS bỏ nối tài khoản của hồ sơ đó, bấm Lưu. Kiểm: unit test, e2e (H77 trong `payroll-confirmers.e2e-spec.ts`), app thật | Chỉ hiện câu lý do 7, nêu vai trò Nhân sự, không hiện câu lý do 8; hồ sơ vẫn nối tài khoản | PASS | artifacts/H77-buoc-4-con-mot-ho-so-thi-ly-do-7.png |
+
+Phần còn thiếu lúc đó (xóa hồ sơ đang nối tài khoản, X1f) đã làm ở TASK-1288 ô 28, case H126.
+
+Điểm mở: bảng kiểm khi nghiệm thu dòng 33 của đặc tả mong câu lý do (8) cho hồ sơ NV003, trong khi theo thứ tự ở 5i thì lý do (7) đứng trước; làm theo 5i, đã báo session điều phối.
+
+## Case của TASK-1469: ngày trong câu báo (5i)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026. Đã rà mọi câu báo có ngày của màn Nhân viên: câu 5i, L1a, N1c, bước 3 của ghi nhận nghỉ việc, câu hỏi hủy và câu báo đã lưu; chỉ câu 5i do máy chủ trả hiện sai dạng. Câu 5m thêm ở TASK-1467 dùng chung chỗ định dạng này.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| R124 | 5i lý do 1 | Hồ sơ R66KTT đang nối tài khoản, có ngày nghỉ việc 05/01/2027. NS bấm Sửa, chọn tài khoản khác, bấm Lưu. Kiểm: test frontend, app thật | Câu 5i ghi "đã có ngày nghỉ việc 05/01/2027", dạng dd/mm/yyyy như trang chi tiết; hồ sơ vẫn nối tài khoản cũ | PASS | artifacts/R124-buoc-1-ngay-dd-mm-yyyy.png |
+
+## Case của TASK-1471: ô Tài khoản người dùng của hồ sơ Đã nghỉ việc (QT-43.7 g)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026. Đặc tả chỉ nói chặn khi lưu, không nói ẩn hay khóa ô; làm theo kết quả mong đợi của QC (không hiện ô), đã báo session điều phối.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H124 | QT-43.7 g | Hồ sơ NVQ333 Đã nghỉ việc, chưa nối tài khoản. NS bấm Sửa; sửa Chức danh rồi bấm Lưu. Kiểm: test frontend, app thật | Biểu mẫu không có ô Tài khoản người dùng; lưu được, hồ sơ vẫn chưa nối tài khoản | PASS | artifacts/H124-buoc-1-khong-co-o-tai-khoan.png, artifacts/H124-buoc-2-luu-duoc.png |
+| E125 | Bảng 3.7b | Mở Sửa của hồ sơ Đang làm việc chưa nối; hồ sơ có ngày nghỉ việc chưa nối; hồ sơ Đã nghỉ việc đang nối. Kiểm: test frontend, app thật (hồ sơ thứ nhất) | Cả ba vẫn có ô Tài khoản người dùng | PASS | artifacts/E125-buoc-1-dang-lam-viec-van-co-o.png |
+
+## Case bổ sung của TASK-1472, 1473, 1474, 1478, 1479 (bug, 2026-12-29)
+
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4dae: mục 4.8 (luồng ghi nhận nghỉ việc bước 1 đến 4, luồng làm việc lại bước 1 đến 3, ngoại lệ 5k, N1a, N1c, L1a), QT-10, QT-11, QT-23.4, QT-23.4a a, QT-43.2c, QT-43.5, mục 6 dòng 19 d f. Số case bắt đầu từ 140 để không trùng các phiên sửa cùng tệp.
+
+Chờ BA xác nhận:
+
+- Nút của hộp nhắc ở bước 2 khi chỉ có nhắc: làm theo cặp "Vẫn ghi nhận" và "Không" mà bước 2 ghi cho cảnh báo tạm ứng. MSG-CHUNG-41 ghi "Vẫn <việc>" và "Sửa lại".
+- Người cuối cùng giữ Quản trị hoặc Tổng giám đốc còn hồ sơ Đang làm việc ở pháp nhân khác: vẫn cảnh báo theo đúng chữ của bước 2, dù QT-43.2a giữ lại vai trò đó.
+- Người cuối cùng giữ vai trò mà tài khoản đã bị khóa từ trước: vẫn cảnh báo, dù lúc đó pháp nhân đã không còn ai đang hoạt động giữ vai trò.
+- Hai người cùng giữ Tổng giám đốc (hoặc Quản trị) cùng nghỉ một ngày: mỗi người vẫn đang hoạt động tới 00:00 nên cả hai lần ghi đều không cảnh báo. Làm theo định nghĩa đang hoạt động của QT-10.
+- Câu nhắc chọn trưởng phòng mới không còn hiện sau khi lưu: đặc tả đặt nó trước khi lưu, Bảng 3.6 không có.
+
+### Coverage
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Bảng quyết định | Cảnh báo bước 2: trưởng phòng, quản trị viên cuối, Tổng giám đốc cuối, hai cảnh báo cùng lúc, không vướng, chưa nối tài khoản | 6/6 | H140, H141, H142, E143, E144 |
+| Phân vùng | Người khác giữ cùng vai trò: không có, bị khóa, đã nghỉ việc, ở pháp nhân khác, đang hoạt động | 5/5 | E142 |
+| Thứ tự | 5k, N1a, N1c, bước 2, bước 3 | 5/5 | H142, R140 |
+| Trạng thái × thao tác | Ghi nhận và sửa ngày nghỉ việc; làm việc lại và sửa ngày làm việc lại | 4/4 | H142, E140, H143, E145 |
+| Thời gian | Ngày làm việc lại: hôm nay, đã qua, tương lai | 3/3 | H143, E141, E145 |
+| Bàn phím | Esc ở hộp nhắc | 1/1 | H142 |
+| Dữ liệu đang nhập dở | Đổi ngày khi cảnh báo của ngày cũ đang hiện | 1/1 | E146 |
+| Điểm vào | Hộp Làm việc lại mở từ hai nút | 2/2 | H144 |
+
+### Case
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
+| --- | --- | --- | --- | --- |
+| H140 | Nghỉ 2, QT-43.2c | TASK-1472. NS ở MDR ghi nhận nghỉ việc 30/12/2026 cho NV001, nối tài khoản duy nhất giữ Tổng giám đốc của Mindra; Lưu, rồi "Vẫn ghi nhận". Kiểm: unit test, e2e (`employee-warnings.e2e-spec.ts`), app thật | Trước khi lưu hiện "Mindra sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên", chưa lưu gì; "Vẫn ghi nhận" thì lưu | PASS |
+| H141 | Nghỉ 2, QT-43.2c | TASK-1473. Như H140 với NV004, quản trị viên duy nhất của Mindra và là trưởng phòng Bộ phận Phát triển. Kiểm: unit test, e2e, test frontend (mỗi câu một dòng), app thật | Một hộp hai câu, mỗi câu một dòng: nhắc chọn trưởng phòng mới; "Mindra sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc". Vẫn lưu được | PASS |
+| H142 | Nghỉ 2, 3, N1c | TASK-1474. Ghi ngày 15/09/2026 cho NV012, trưởng phòng Bộ phận QC: Lưu, "Vẫn lưu", "Vẫn ghi nhận", "Vẫn lưu". Lần khác: ở hộp nhắc bấm "Không" hoặc Esc. Kiểm: unit test, e2e, test frontend (`employee-pages.test.tsx`), app thật | Lần lượt: cảnh báo hơn 90 ngày; "Người này đang là trưởng phòng Bộ phận QC. Hãy chọn trưởng phòng mới"; câu hỏi xác nhận 00:00; rồi mới lưu. "Không" và Esc về ô ngày, ngày còn nguyên, không báo lỗi, không lưu | PASS |
+| H143 | Làm lại 2 | TASK-1478. NS cho NV002 nghỉ việc 22/12/2026 làm việc lại từ hôm nay: Lưu, "Không", Lưu, "Làm việc lại". Kiểm: unit test, e2e, test frontend, app thật | Hỏi "Cho NV002 làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay"; "Không" thì hồ sơ không đổi, hộp còn ngày đã nhập; "Làm việc lại" thì hồ sơ Đang làm việc, ngày vào làm là hôm nay, tài khoản vẫn Đã khóa | PASS |
+| H144 | Làm lại 1 | TASK-1479. Mở hộp từ "Sửa ngày nghỉ ghi nhầm"; mở từ "Làm việc lại". Kiểm: test frontend, app thật (nút thứ nhất) | Tiêu đề "Sửa ngày nghỉ ghi nhầm", ô Ghi nhầm ngày nghỉ việc đã chọn; mở từ "Làm việc lại" thì giữ tiêu đề cũ, ô chưa chọn | PASS |
+| E140 | Nghỉ 4, QT-43.5 | TASK-1474. Sửa ngày nghỉ việc đã ghi của một trưởng phòng. Kiểm: e2e | Hỏi lại cảnh báo bước 2 như lần ghi đầu | PASS |
+| E141 | Làm lại 2 | TASK-1478. Ngày làm việc lại đã qua, sau ngày nghỉ việc. Kiểm: unit test, e2e | Cùng câu hỏi như H143; đồng ý thì ngày vào làm là ngày đã nhập | PASS |
+| E142 | QT-10 b, QT-11 | TASK-1472. Mindra có thêm một Tổng giám đốc: bị khóa; đã nghỉ việc; đang hoạt động. Kiểm: e2e | Hai lần đầu vẫn cảnh báo, lần cuối không; Tổng giám đốc của Hoàn Long không tính | PASS |
+| E143 | Nghỉ 2 | TASK-1474. Người không là trưởng phòng, không giữ Quản trị hay Tổng giám đốc, ngày mai nghỉ. Kiểm: e2e | Lưu ngay, không hỏi | PASS |
+| E144 | Nghỉ 2 | TASK-1474. Hồ sơ chưa nối tài khoản, ngày mai nghỉ. Kiểm: e2e | Lưu ngay, không hỏi | PASS |
+| E145 | Làm lại 2, 3 | TASK-1478. Ngày làm việc lại là ngày mai, rồi sửa thành hôm nay. Kiểm: e2e | Lần đầu lưu không hỏi; lần sửa hỏi như H143, chưa đồng ý thì giữ ngày cũ | PASS |
+| E146 | Nghỉ 3, N1c | TASK-1474. Đang ở hộp nhắc bước 2 của ngày 15/09/2026, gõ đè 15/09/2025 rồi bấm "Vẫn ghi nhận". Kiểm: test frontend | Hỏi lại từ đầu cho ngày mới, bắt đầu bằng cảnh báo hơn 90 ngày; chưa lưu | PASS |
+| R140 | 5k, N1a, nghỉ 3 | TASK-1474. Trưởng phòng, ngày nghỉ việc năm 1999; rồi ngày trước ngày vào làm. Kiểm: unit test, e2e | Bị từ chối, lỗi gắn với ô ngày; không trả về cảnh báo hay câu hỏi nào | PASS |
+
+### Ảnh chụp, chạy 2026-12-29
+
+- H140: artifacts/H140-buoc-1-canh-bao-tong-giam-doc-cuoi.png, artifacts/H140-buoc-2-da-luu.png. H141: artifacts/H141-buoc-1-hai-cau-nhac.png, artifacts/H141-buoc-2-da-luu.png.
+- H142: artifacts/H142-buoc-1-canh-bao-90-ngay.png, artifacts/H142-buoc-2-nhac-truong-phong.png, artifacts/H142-buoc-3-cau-hoi-xac-nhan.png, artifacts/H142-buoc-4-da-luu.png, artifacts/H142-buoc-5-khong-ve-o-ngay.png.
+- H143: artifacts/H143-buoc-1-cau-hoi-lam-viec-lai.png, artifacts/H143-buoc-2-khong-giu-hop.png, artifacts/H143-buoc-3-da-lam-viec-lai.png. H144: artifacts/H144-buoc-1-tieu-de-hop.png.
+
+## Case của TASK-1288 ô 28: xóa hồ sơ đang nối tài khoản (X1f, QT-23.2 e)
+
+Nguồn: anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026 (nguyên văn do session điều phối gửi).
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Bảng quyết định | Đang nối, đã bỏ nối; trước và sau câu hỏi X1 | 4/4 | H126 |
+| Đồng thời | Nối tài khoản lúc đang xóa; nối khi hộp hỏi đang mở | 2/2 | E126, E128 |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H126 | X1f | Hồ sơ NVX1F đang nối tài khoản, không vướng gì khác. NS bấm Xóa; gửi thẳng yêu cầu xóa đã xác nhận. Lần khác: hồ sơ không nối tài khoản, bấm Xóa rồi xác nhận. Kiểm: unit test, e2e (`employee-deletion.e2e-spec.ts`), app thật | "Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa", không có hộp hỏi, không xóa; hồ sơ không nối thì xóa được | PASS | artifacts/H126-buoc-1-dang-noi-tai-khoan.png, artifacts/H126-buoc-2-khong-noi-thi-xoa-duoc.png, artifacts/H126-kich-thuoc-390.png |
+| E126 | X1f, QT-11a | Một người nối tài khoản, một người xóa hồ sơ đó cùng lúc. Kiểm: e2e | Nối được; lần xóa bị chặn bằng câu X1f, hồ sơ còn | PASS | |
+| E128 | X1f | Hộp hỏi xóa đang mở thì hồ sơ được nối tài khoản; NS bấm Xóa trong hộp. Kiểm: test frontend, app thật (nối bằng cách ghi thẳng vào cơ sở dữ liệu thử) | Hộp đóng, trang hiện câu X1f và đọc lại hồ sơ, không xóa | PASS | artifacts/E128-buoc-1-hop-hoi.png, artifacts/E128-buoc-2-noi-khi-hop-dang-mo.png |
+
+## Case của TASK-1482: xóa hồ sơ đã có bút toán, số dư (X1a, QT-23.2 a)
+
+Nguồn: như phần trên. Bút toán tính cả bản nháp và bút toán đã hủy, vì cơ sở dữ liệu không cho xóa hồ sơ còn được nhắc tới.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phân vùng | Dòng bút toán, bút toán của tệp lương, số dư, dòng chênh lệch của lần đối chiếu số dư | 4/4 | R126 |
+| Bảng quyết định | Nhiều lý do cùng lúc, thứ tự X1a đến X1f | 6/6 | R127, unit test `checkDeletion` |
+| Đồng thời | Lập bút toán, nạp tệp lương xong trước khi lần xóa kết thúc | 2/2 | E127 |
+| Đồng thời | Xóa xong trước khi bút toán đang lập được lưu: bút toán không lưu, dữ liệu đúng, nhưng câu trả lời là lỗi 500 của module kế toán | 0/1 | Có từ trước, ngoài phạm vi |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| R126 | X1a | Hồ sơ có một dòng bút toán; có bút toán của tệp lương; có số dư; có dòng chênh lệch số dư. NS bấm Xóa; gửi thẳng yêu cầu xóa đã xác nhận. Kiểm: e2e, app thật (bút toán đã ghi sổ) | "Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa, không còn lỗi 500 | PASS | artifacts/R126-buoc-1-da-co-but-toan.png |
+| R127 | X1a đến X1f | Hồ sơ vướng nhiều điều. Kiểm: unit test (đủ sáu), e2e (trừ X1c), test frontend (X1a, X1f), app thật (X1a, X1d, X1e, X1f) | Mỗi câu một dòng, đúng thứ tự X1a đến X1f, không xóa | PASS | artifacts/R127-buoc-1-moi-ly-do-mot-dong.png |
+| E127 | X1a | Một người lập bút toán (hoặc nạp tệp lương) có nhân viên, một người xóa hồ sơ đó cùng lúc. Kiểm: e2e | Bút toán lưu được; lần xóa bị chặn bằng câu X1a, hồ sơ còn | PASS | |
+
+Điểm mở, chờ BA: bút toán đã ghi sổ từng có nhân viên này, sau đó sửa thẳng sang người khác, thì chỉ còn trong lịch sử sửa; hồ sơ như vậy hiện vẫn xóa được.
+
+## Case của chữ mặc định ở ô Phòng ban (yêu cầu người dùng, không có task, 2026-12-29)
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H145 | 4.8 bước 3, 5a | Mở Thêm nhân viên, xem ô Phòng ban và danh sách; ở Sửa hồ sơ chọn "Chọn phòng ban" rồi Lưu. Kiểm: test frontend (`blank-choices.test.tsx`), app thật | Ô và dòng đầu danh sách ghi "Chọn phòng ban"; Lưu khi chưa chọn thì vẫn hiện câu 5a của ô Phòng ban, không lưu | PASS | artifacts/H145-buoc-1-them-nhan-vien-chua-chon-phong-ban.png, artifacts/H145-buoc-2-mo-danh-sach-phong-ban.png, artifacts/H145-buoc-3-sua-ho-so-bo-chon-cau-bao-5a.png |
+
+## Case bổ sung của hai hộp Ghi nhận nghỉ việc và Làm việc lại (TASK-1480, 1481 và phần không có task, 2026-12-29)
+
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4dae: mục 4.8 (luồng ghi nhận nghỉ việc bước 2, luồng làm việc lại bước 1), QT-23.3, QT-23.4a d e, QT-46.7, Bảng 3.3c, Bảng 3.6. Không có migration.
+
+Cách làm:
+
+- Số dư tạm ứng: tổng Nợ trừ tổng Có của hồ sơ trên tài khoản 141 và tài khoản con, mọi kỳ, đọc từ bảng số dư theo đối tượng của FIN-13, chỉ gồm bút toán đã ghi sổ. Lớn hơn 0 thì cảnh báo.
+- Tin ghi vào bảng thông báo chờ gửi trong cùng giao dịch, gửi bằng email như các dòng khác của Bảng 3.3c cho tới khi nối Lark (TASK-1149). Sửa ngày nghỉ việc sang ngày khác khi còn tạm ứng thì ghi tin mới với ngày mới.
+- Hồ sơ chưa nối tài khoản mà "Đưa về" thì không ghi tin cho quản trị viên, vì không có tài khoản để mở khóa. Đặc tả không nêu trường hợp này.
+- Câu "Tài khoản đăng nhập ... đang khóa" trong hộp Làm việc lại không có trong đặc tả; giữ lại vì giúp Nhân sự biết cần nhờ mở khóa, nhưng chỉ hiện khi tài khoản đang khóa.
+- "đã báo quản trị viên" chỉ hiện khi tin gửi được cho người giữ vai trò Quản trị. Không có ai mà Tổng giám đốc nhận thay thì câu dừng ở "Tài khoản vẫn khóa".
+
+Chưa làm, ngoài phạm vi: tin tạm ứng ở việc 00:00 (QT-23.3 d); tin cho quản trị viên khi làm việc lại theo ngày (Bảng 3.3c, câu thứ nhất của dòng làm việc lại).
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phân vùng | Số dư 141: còn, đã hết, ở tài khoản con, ở tài khoản khác, của người khác | 5/5 | H149, E147 |
+| Phân vùng | Người nhận tin tạm ứng: có Kế toán hoặc Kế toán trưởng; không có ai | 2/2 | H149, E148 |
+| Bảng quyết định | Câu sau khi lưu: khóa và đã báo quản trị viên, khóa và chưa báo, không khóa | 3/3 | H147, E149 |
+| Phân vùng | Dòng tài khoản đang khóa trong hộp: khóa, không khóa | 2/2 | H148 |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H149 | QT-23.3 a b c, nghỉ 2 | NV012 còn dư Nợ 141 và là trưởng phòng Bộ phận QC. NS ghi nhận nghỉ việc, bấm Lưu, rồi "Vẫn ghi nhận". Kiểm: unit test, e2e (`employee-warnings.e2e-spec.ts`), test frontend, app thật | Câu tạm ứng đứng đầu, không nêu số tiền, rồi tới câu trưởng phòng; chưa đồng ý thì chưa ghi tin; lưu xong có một tin cho Kế toán trưởng, đúng câu của Bảng 3.3c | PASS | artifacts/H149-buoc-1-canh-bao-tam-ung.png, artifacts/H149-buoc-2-da-luu.png |
+| H146 | QT-23.4a e, kiểm 41 | TASK-1480. Hồ sơ Đã nghỉ việc: "Sửa ngày nghỉ ghi nhầm", Lưu, "Không"; Lưu, "Đưa về". Kiểm: unit test, e2e, test frontend, app thật | Hỏi "Đưa hồ sơ NV002 về Đang làm việc? Ngày nghỉ việc 24/12/2026 sẽ bị xóa"; "Không" thì không đổi gì; "Đưa về" thì Đang làm việc, giữ ngày vào làm cũ, xóa ngày nghỉ việc | PASS | artifacts/H146-buoc-1-cau-hoi-dua-ve.png |
+| H147 | Bảng 3.6, QT-23.4a d | TASK-1481. Sau "Đưa về", tài khoản đang khóa, Mindra có quản trị viên. Kiểm: e2e, test frontend (cả tài khoản không khóa), app thật | "Đã đưa NV002 về Đang làm việc. Nếu người này vẫn nghỉ, hãy ghi nhận lại ngày nghỉ đúng. Tài khoản vẫn khóa, đã báo quản trị viên"; có một tin cho quản trị viên; tài khoản không khóa thì không có câu cuối | PASS | artifacts/H147-buoc-1-cau-sau-khi-luu.png |
+| H148 | Không có trong đặc tả | Mở hộp Làm việc lại của hồ sơ có tài khoản đang khóa; rồi của hồ sơ có tài khoản không khóa. Kiểm: unit test, test frontend, app thật | Lần đầu có dòng "Tài khoản đăng nhập ... đang khóa"; lần sau không có | PASS | artifacts/H148-buoc-1-tai-khoan-dang-khoa.png, artifacts/H148-buoc-2-tai-khoan-khong-khoa.png |
+| E147 | QT-23.3 a | Dư 141 bằng 0; còn dư ở 1388; người khác còn dư ở 1412. Kiểm: e2e | Không có câu tạm ứng, không ghi tin | PASS | |
+| E148 | QT-23.3 c, QT-46.7 b | Hồ sơ chưa nối tài khoản, còn tạm ứng; Mindra không có Kế toán, Kế toán trưởng. Kiểm: e2e | Vẫn lưu được; Tổng giám đốc của Mindra nhận tin thay | PASS | |
+| E149 | QT-46.7 a b, Bảng 3.6 | TASK-1481. "Đưa về" hồ sơ của chính quản trị viên duy nhất của Mindra. Kiểm: e2e, test frontend (câu hiện ra) | Tổng giám đốc nhận tin thay; câu sau khi lưu không nói đã báo quản trị viên | PASS | |
+| E150 | QT-23.3 c, QT-46.7 a | NV012 còn tạm ứng và giữ vai trò Kế toán; ghi ngày nghỉ việc rồi sửa sang ngày khác. Kiểm: e2e | Mỗi lần một tin với ngày vừa ghi, chỉ gửi Kế toán trưởng, không gửi NV012 | PASS | |
+| E151 | QT-23.4a d | TASK-1481. "Đưa về" hồ sơ chưa nối tài khoản. Kiểm: e2e | Hồ sơ về Đang làm việc, không ghi tin | PASS | |
+
+## Case của TASK-1483 đến TASK-1492: đề nghị tài khoản nhận lương (bug, 2026-12-29)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit 9fdb4da ngày 29/12/2026: 4.8 (Đ2a, Đ2b, Đ2h, Bảng 4.8b), QT-21a a, QT-44.1, QT-44.2 f, QT-44.7a a, Bảng 3.3b, Bảng 3.8, MSG-CHUNG-20, 27, 29, 35.
+
+Các case dưới thay phần đã đổi của R08, E12, R45 (số tài khoản 6 đến 20 chữ số) và R47 (buộc đính kèm giấy tờ).
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| R130 | Đ2b, QT-44.1 a | TASK-1483. Gửi với số 35 ký tự; MINHÂN6868; 1234#5678. Kiểm: unit test, test frontend, e2e, app thật | Mỗi lần câu "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại", không gửi | PASS | artifacts/R130-buoc-1-35-ky-tu.png, artifacts/R130-buoc-2-chu-co-dau.png, artifacts/R130-buoc-3-ky-tu-dac-biet.png |
+| E130 | QT-44.1 a, d | TASK-1483. Gửi với số 34 ký tự; số 1 ký tự; số 34 ký tự có dấu cách, dấu gạch. Kiểm: unit test, test frontend, e2e, app thật (34 ký tự) | Được nhận, sang bước hỏi mật khẩu | PASS | artifacts/E130-buoc-1-nhap-34-ky-tu.png, artifacts/E130-buoc-2-duoc-nhan-hoi-mat-khau.png |
+| E131 | QT-44.1 d, QT-21a a, QT-44.7b a | TASK-1483. Gửi với số minhan6868; hồ sơ khác đang dùng MINHAN6868. Kiểm: unit test, e2e, app thật (ảnh ở H133 và H132) | Lưu và hiện trong hộp xác nhận là MINHAN6868, ở danh sách là ******6868; có cảnh báo trùng. Số từ 4 ký tự trở xuống che hết bằng dấu sao | PASS |  |
+| H130 | Đ2h, QT-44.2 f | TASK-1485. Gửi đề nghị nhập, không đính kèm giấy tờ. Kiểm: test frontend, e2e, app thật | Gửi được, hỏi mật khẩu, đề nghị Chờ xác nhận; báo cáo ngoại lệ hằng tháng ghi "thiếu giấy tờ ngân hàng" (unit test). Chưa có phần tin Lark kèm nhãn "Thiếu tệp" của kiểm thêm dòng 34: Finny chưa gửi tin Lark cho đề nghị này, làm cùng FIN-04 | PASS | artifacts/H130-buoc-1-khong-dinh-kem-tep.png, artifacts/H130-buoc-2-hoi-mat-khau.png, artifacts/H130-buoc-3-da-gui-nhan-thieu-tep.png |
+| H131 | Đ2h, QT-44.2 h | TASK-1487. Gửi đề nghị bỏ, không đính kèm giấy tờ, rồi xác nhận. Kiểm: test frontend, e2e, app thật (gửi) | Gửi được; người xác nhận vẫn xác nhận được | PASS | artifacts/H131-buoc-1-gui-de-nghi-bo-khong-tep.png |
+| H132 | Bảng 3.8, QT-44.2 f | TASK-1489. Hồ sơ có một đề nghị có tệp, một đề nghị thiếu tệp; NS mở hồ sơ, chủ hồ sơ mở Hồ sơ của tôi; chọn lọc Thiếu tệp. Kiểm: test frontend, e2e, app thật | Dòng thiếu tệp có nhãn "Thiếu tệp", không có nút Mở; lọc chỉ còn dòng đó | PASS | artifacts/H132-buoc-1-danh-sach-cua-ho-so.png, artifacts/H132-buoc-2-loc-thieu-tep.png |
+| E135 | docs/operations.md | TASK-1489. Máy chủ bản trước trả đề nghị không có thông tin thiếu tệp. Kiểm: test frontend | Danh sách và hộp xác nhận vẫn đọc được, không hiện nhãn | PASS |  |
+| E132 | Bảng 3.8 | TASK-1489. Lọc Thiếu tệp cùng trạng thái Từ chối, không có dòng khớp; hồ sơ đã xóa trắng dữ liệu cá nhân (QT-21b d). Kiểm: test frontend, e2e, app thật (phần đầu) | Câu "Không tìm thấy kết quả phù hợp"; hồ sơ đã xóa trắng không mang nhãn vì giấy tờ đã xóa theo hạn lưu | PASS | artifacts/E132-buoc-1-khong-co-dong-khop.png |
+| H133 | QT-44.7a a | TASK-1489. Người xác nhận mở đề nghị thiếu tệp. Kiểm: test frontend, e2e, app thật | Hộp xác nhận có nhãn "Thiếu tệp", không có nút Mở, vẫn có nút Xác nhận | PASS | artifacts/H133-buoc-1-hop-xac-nhan-thieu-tep-so-chu-hoa.png |
+| H134 | Bảng 3.8 | TASK-1489. Đề nghị chờ tôi duyệt có một dòng thiếu tệp, một dòng có tệp; chọn lọc Thiếu tệp. Kiểm: test frontend, e2e, app thật | Nhãn hiện ở đúng dòng; lọc chỉ còn dòng đó, tổng số đề nghị không đổi | PASS | artifacts/H134-buoc-1-danh-sach-cho-duyet-co-nhan.png, artifacts/H134-buoc-2-hai-dong-mot-nhan.png, artifacts/H134-buoc-3-loc-thieu-tep.png, artifacts/H134-kich-thuoc-390.png |
+| H135 | Bảng 4.8b dòng 2, QT-21a b | TASK-1486. Hồ sơ có tài khoản nhận lương, bấm Đề nghị bỏ. Kiểm: test frontend, app thật | Phía trên biểu mẫu có ngân hàng, số đã che, tên chủ tài khoản, chỉ xem; ô nhập chỉ có Lý do và Chọn tệp | PASS | artifacts/H135-buoc-1-de-nghi-bo-co-tai-khoan-dang-dung.png, artifacts/H135-kich-thuoc-390.png |
+| E133 | MSG-CHUNG-20 | TASK-1488. Dán 256 ký tự vào Tên chủ tài khoản; dán đúng 255. Kiểm: test frontend, app thật (256) | Giữ 255 ký tự, dưới ô hiện câu MSG-CHUNG-20; đúng 255 thì không có câu | PASS | artifacts/E133-buoc-1-dan-ten-qua-dai.png |
+| H136 | QT-44.1 a | TASK-1491. Mở ô Ngân hàng. Kiểm: test frontend, app thật | Không có dòng "Ngân hàng nước ngoài" | PASS | artifacts/H136-buoc-1-khong-co-ngan-hang-nuoc-ngoai.png |
+| R131 | QT-44.1 a | TASK-1491. Gọi API gửi đề nghị với ngân hàng nước ngoài. Kiểm: e2e | Bị từ chối ở ô Ngân hàng với mã `BANK_NOT_IN_CATALOGUE`, không có đề nghị | PASS |  |
+| R132 | Đ2h, MSG-CHUNG-27 | TASK-1492. Đính kèm PDF đặt mật khẩu mở, bấm Gửi đề nghị. Kiểm: unit test, e2e, app thật | Câu "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác", không hỏi mật khẩu, không lưu tệp | PASS | artifacts/R132-buoc-1-pdf-dat-mat-khau-mo.png |
+| R133 | Đ2h, MSG-CHUNG-27 | TASK-1492. PDF hoặc ảnh bị cắt cụt. Kiểm: unit test, e2e | Như R132 | PASS |  |
+| E134 | Đ2h | TASK-1492. PDF chỉ đặt mật khẩu sửa, mở xem không cần mật khẩu. Kiểm: unit test, e2e | Được nhận | PASS |  |
+| R134 | Đ2h, MSG-CHUNG-29 | TASK-1484. Chọn tep.docx, rồi pdf-21MB.pdf. Kiểm: test frontend, app thật | Câu tệp giấy tờ ngân hàng không hợp lệ; câu "Tệp pdf-21MB.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác". Đã đúng đặc tả, không sửa code; QC mong câu khác nên đưa vào danh sách hỏi BA | PASS | artifacts/R134-buoc-1-tep-docx.png, artifacts/R134-buoc-2-tep-21-mb.png |
+| R135 | Đ2h, MSG-CHUNG-35 | TASK-1490. Ngắt mạng lúc tải giấy tờ (chặn lời gọi tải tệp trên trình duyệt), bấm Tải lại. Kiểm: test frontend, app thật | Câu "Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại" kèm nút Tải lại, dữ liệu đã nhập giữ nguyên. Đã đúng đặc tả, không sửa code; QC mong câu MSG-CHUNG-34 nên đưa vào danh sách hỏi BA | PASS | artifacts/R135-buoc-1-mat-mang-luc-tai-tep.png, artifacts/R135-buoc-2-sau-khi-bam-tai-lai.png |
+
+## Case của TASK-1493, TASK-1495 đến TASK-1498: đề nghị tài khoản nhận lương (bug, 2026-12-30)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit 9fdb4da ngày 29/12/2026: 4.8 (luồng xác nhận bước 2, D3c), QT-16.2 b, QT-44.7a a, QT-44.7b f, QT-44.8, Bảng 3.8, MSG-CHUNG-08. TASK-1494 nằm ở TC-14 (E34).
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H160 | Bảng 3.8 | TASK-1493. Hồ sơ chưa có đề nghị; NS mở trang hồ sơ, chủ hồ sơ mở Hồ sơ của tôi. Kiểm: test frontend, app thật | Mục Đề nghị đổi tài khoản nhận lương hiện "Hồ sơ chưa có đề nghị nào" ở cả hai trang | PASS | artifacts/H160-buoc-1-trang-ho-so.png, artifacts/H160-buoc-2-ho-so-cua-toi.png |
+| H161 | QT-44.7a a | TASK-1496. Tên chủ tài khoản mới là NGUYEN VAN KHAC, khác họ tên trên hồ sơ; mở hộp xác nhận. Kiểm: test frontend, app thật | Hiện "Lưu ý: tên chủ tài khoản khác họ tên nhân viên trên hồ sơ", vẫn có nút Xác nhận | PASS | artifacts/H161-buoc-1-luu-y-ten-chu-tai-khoan.png |
+| E160 | QT-44.7a a | TASK-1496. Tên chỉ khác dấu, chữ hoa, khoảng trắng thừa; đề nghị bỏ. Kiểm: test frontend | Không có dòng lưu ý về tên | PASS |  |
+| H162 | QT-44.7b f | TASK-1498. Hồ sơ đổi tài khoản nối hai lần trong 90 ngày; mở hộp xác nhận. Kiểm: e2e (hai lần đổi), test frontend, app thật (một lần đổi) | Đúng một dòng "Lưu ý: hồ sơ này vừa đổi tài khoản người dùng nối lúc hh:mm dd/mm/yyyy", giờ của lần gần nhất | PASS | artifacts/H162-buoc-1-luu-y-doi-tai-khoan-noi.png |
+| E161 | QT-44.7b f | TASK-1498. Chưa đổi lần nào; đổi quá 90 ngày; bỏ nối rồi nối người khác. Kiểm: unit test, e2e | Hai trường hợp đầu không có dòng; trường hợp sau ghi giờ bỏ nối | PASS |  |
+| E163 | docs/operations.md | TASK-1498. Máy chủ bản trước trả hộp xác nhận không có thời điểm đổi nối. Kiểm: test frontend | Hộp vẫn đọc được, không có dòng lưu ý | PASS |  |
+| R160 | D3c, QT-16.2 b, MSG-CHUNG-08 | TASK-1495. Pháp nhân ngừng hoạt động khi đề nghị đang chờ; người xác nhận bấm Xác nhận, chủ hồ sơ bấm Rút đề nghị. Kiểm: app thật | Hai lần đều hiện "Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại", đề nghị vẫn Chờ xác nhận. Đã đúng đặc tả, không sửa code; QC mong câu khác nên đưa vào danh sách hỏi BA | PASS | artifacts/R160-buoc-1-xac-nhan.png, artifacts/R160-buoc-2-rut-de-nghi.png |
+| E162 | QT-44.8 c (Sau Release 4) | TASK-1497. Hồ sơ đổi nối từ A sang B, B gửi đề nghị và được xác nhận. Kiểm: app thật (Mailpit) | Theo QT-44.8 c, A cũng nhận email. Hiện chỉ B nhận. Đặc tả ghi "Sau Release 4" và phần này chưa code nên chưa làm | BYPASS | artifacts/E162-buoc-1-mot-email.png |
+
+## Case của TASK-1531 đến TASK-1533, TASK-1551 (bug, 2026-12-30)
+
+Nguồn: `finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b`, đối chiếu theo trích dẫn của session điều phối.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H164 | Nghỉ 3, mục 6 dòng 19 d | TASK-1533. Ghi nhận nghỉ việc với ngày hiện tại, rồi với ngày cách đúng 90 ngày; bấm "Không". Kiểm: app thật (hai ngày này), test frontend (`employee-pages.test.tsx`: nút của câu hỏi, "Không" về ô ngày) | Câu hỏi "Hồ sơ ... sẽ chuyển Đã nghỉ việc lúc 00:00 ngày ..." có nút "Không" và "Vẫn lưu"; "Không" về ô ngày, ngày còn nguyên, không lưu | PASS | artifacts/H164-buoc-1-ngay-hien-tai.png, artifacts/H164-buoc-2-dung-90-ngay.png |
+| E164 | N1c, mục 6 dòng 19 d | TASK-1533. Ngày cách hơn 90 ngày. Kiểm: test frontend (`employee-pages.test.tsx`), app thật | Cảnh báo N1c vẫn có "Sửa lại" và "Vẫn lưu"; hộp nhắc ở bước 2 vẫn có "Không" và "Vẫn ghi nhận" | PASS | artifacts/E164-buoc-1-hon-90-ngay.png |
+| H165 | Mục 6 dòng 19 d | TASK-1533. Gỡ vai trò Quản lý; kết thúc phiên của người khác. Kiểm: test frontend (`session-list.test.tsx`), app thật. Chỉ đổi nhãn nút kết thúc phiên từ "Kết thúc phiên" thành "Kết thúc"; phần còn lại đã đúng từ trước (kết thúc phiên: TASK-1523) | Gỡ vai trò: "Không" và "Gỡ". Kết thúc phiên: hỏi trước, báo người đó phải đăng nhập lại, "Không" và "Kết thúc". Phiên đang dùng của chính mình vẫn theo K1c | PASS | artifacts/H165-buoc-1-go-vai-tro.png, artifacts/H165-buoc-2-ket-thuc-phien.png |
+| H163 | QT-44.7b e | TASK-1532. Quản trị viên đổi email tài khoản người gửi, rồi nhân viên gửi đề nghị; người xác nhận mở hộp. Kiểm: e2e (`payroll-requests.e2e-spec.ts`), test frontend (`payroll-confirmation.test.tsx`), app thật | Một dòng "Lưu ý: tài khoản của nhân viên vừa được quản trị viên đổi email lúc hh:mm dd/mm/yyyy", giờ của lần gần nhất trong 90 ngày trước lúc gửi; vẫn có nút Xác nhận | PASS | artifacts/H163-buoc-1-doi-email-truoc-luc-gui.png |
+| E165 | QT-44.7b e | TASK-1532. Đổi email sau lúc gửi; đổi quá 90 ngày trước lúc gửi; người gửi tự đổi; đổi cách nay 100 ngày với đề nghị gửi cách nay 20 ngày. Kiểm: e2e, app thật (trường hợp đầu) | Ba trường hợp đầu không có dòng; trường hợp cuối có dòng | PASS | artifacts/E165-buoc-1-doi-email-sau-luc-gui.png |
+| E166 | docs/operations.md | TASK-1532. Máy chủ bản trước trả hộp xác nhận không có thời điểm đổi email. Kiểm: test frontend (`payroll-schemas.test.ts`) | Hộp vẫn đọc được, không có dòng lưu ý | PASS |  |
+| H166 | QT-21, 5c | TASK-1531. Hồ sơ HY tại Hoàn Long chưa nối tài khoản; bấm Sửa, mở ô Tài khoản người dùng. Kiểm: app thật. Đã đúng từ TASK-1461, không sửa code | Không có tài khoản đã nối hồ sơ khác tại Hoàn Long, kể cả hồ sơ Đã nghỉ việc hoặc đã có ngày nghỉ việc; có tài khoản chỉ nối hồ sơ ở Mindra | PASS | artifacts/H166-buoc-1-o-tai-khoan-nguoi-dung.png |
+| H167 | Bảng 3.3d | TASK-1551. Ghi nhận nghỉ việc ngày 20/01/2027; lần khác việc 00:00 khóa tài khoản của người có ngày làm việc cuối cùng 29/12/2026. Kiểm: unit test (`employee-notice-templates.spec.ts`), app thật (Mailpit) | Hai email đúng câu của Bảng 3.3d, ghi "pháp nhân" và kết thúc bằng "Nếu không đúng, hãy báo ngay bộ phận Nhân sự"; email khóa tay và khóa khẩn vẫn là "Nếu bạn không biết lý do, hãy liên hệ quản trị viên" (`notification-templates.spec.ts`) | PASS | artifacts/H167-buoc-1-email-ghi-nhan.png, artifacts/H167-buoc-2-email-khoa.png |

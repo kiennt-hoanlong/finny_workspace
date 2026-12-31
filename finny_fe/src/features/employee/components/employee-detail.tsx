@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { Callout, Tabs, TabsContent, TabsList, TabsTrigger } from '@mindra-ui';
 
 import { ConfirmDialog } from './confirm-dialog';
@@ -33,12 +34,6 @@ interface IEmployeeDetailProps {
   initialNotice?: string;
 }
 
-/** A sentence of Bảng 3.6 once a step is saved, and the reminder of step 2. */
-interface INotice {
-  text: string;
-  headOf: string[];
-}
-
 /**
  * The record page (FIN-01 UC 4.8, Figma 736:295904): its buttons by state, the cards, the requests
  * and the history. A refused delete shows its reasons above the page (Figma 739:102867).
@@ -46,13 +41,15 @@ interface INotice {
 export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployeeDetailProps) => {
   const { t } = useTranslation('employee');
   const refusal = useRefusalText();
-  const [dialog, setDialog] = useState<TEmployeeDialog | null>(null);
-  const [notice, setNotice] = useState<INotice | null>(
-    initialNotice ? { text: initialNotice, headOf: [] } : null,
-  );
+  const { dialog, open, close, finish, isClear } = useOpenDialog<TEmployeeDialog>();
+  /** A sentence of Bảng 3.6 once a step is saved. */
+  const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [tab, setTab] = useState(GENERAL_TAB);
   const revealed = useRevealedNumbers(employee.id);
-  const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code));
+  const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code), isClear);
+  const deleteRefusal = refusal(deletion.error);
+  // The question shows a refusal of its own answer; without one, the page does.
+  const isRefusedAtOnce = deletion.question === null && deletion.blocked.length === 0;
 
   return (
     <>
@@ -67,7 +64,8 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
           onDelete={deletion.start}
           onOpen={(next) => {
             setNotice(null);
-            setDialog(next);
+            deletion.forget();
+            open(next);
           }}
         />
       </header>
@@ -80,13 +78,10 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
           </ul>
         </Callout>
       ) : null}
-      {notice ? (
-        <Callout title={notice.text} tone="success">
-          {notice.headOf.length > 0
-            ? t('resignation.headReminder', { departments: notice.headOf.join(', ') })
-            : null}
-        </Callout>
+      {deleteRefusal && isRefusedAtOnce ? (
+        <Callout title={deleteRefusal} tone="destructive" />
       ) : null}
+      {notice ? <Callout title={notice} tone="success" /> : null}
       <Tabs className={styles.column} defaultValue={GENERAL_TAB} onValueChange={setTab} value={tab}>
         <TabsList variant="line">
           <TabsTrigger value={GENERAL_TAB}>{t('tab.general')}</TabsTrigger>
@@ -111,16 +106,18 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
       <EmployeeDialogs
         dialog={dialog}
         employee={employee}
-        onClose={() => setDialog(null)}
-        onDone={(text, headOf = []) => {
-          setDialog(null);
-          setNotice({ text, headOf });
+        onClose={close}
+        onDone={(text) => {
+          // Saved once its dialog was left, it is told all the same, and closes no other.
+          finish();
+          revealed.hideAll();
+          setNotice(text);
         }}
       />
       <ConfirmDialog
         isDestructive
         confirmLabel={t('action.delete')}
-        error={refusal(deletion.error)}
+        error={deleteRefusal}
         isOpen={deletion.question !== null}
         isPending={deletion.isPending}
         message={deletion.question ?? ''}

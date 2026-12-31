@@ -5,12 +5,13 @@ import {
   ECompanyRole,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
 import {
+  mindraFixture,
   partnerCodeChangeApprovedFixture,
   partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
@@ -27,6 +28,10 @@ import { PartnerCodeChangePage } from './partner-code-change-page';
 import type { IPartnerCodeChange } from '@finny/shared';
 
 const REJECT_REASON = 'Mã DT00210 đã dành cho nhóm khách hàng xuất khẩu';
+const STOPPED_MINDRA = { id: mindraFixture.id, code: 'MDR', name: 'Mindra', isActive: false };
+/** MSG-CHUNG-08. */
+const MINDRA_INACTIVE =
+  'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại';
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 
 /**
@@ -42,12 +47,12 @@ const allowViewingPartners = (): void => {
 };
 
 /** The page on the path the router gives it, in the words of design 4.10. */
-const renderAt = (id: string) =>
+const renderAt = (id: string, locale: 'vi' | 'en' = 'vi') =>
   renderWithProviders(
     <Routes>
       <Route element={<PartnerCodeChangePage />} path="catalogs/partners/code-changes/:changeId" />
     </Routes>,
-    { locale: 'vi', route: `/catalogs/partners/code-changes/${id}` },
+    { locale, route: `/catalogs/partners/code-changes/${id}` },
   );
 
 const answerChange = (change: IPartnerCodeChange): void => {
@@ -416,15 +421,129 @@ describe('PartnerCodeChangePage', () => {
   it.each([
     ['its sender', partnerCodeChangeFixture],
     ['its approver', partnerCodeChangeAtChiefAccountantFixture],
-  ])('lets %s do nothing while the company is inactive (UC 4.10 4f)', async (_viewer, change) => {
-    answerChange({ ...change, company: { ...change.company, isActive: false } });
-    renderAt(change.id);
+  ])(
+    'lets %s do nothing while the company is inactive, which it names (UC 4.10 4f, TASK-1334 H13, E21)',
+    async (_viewer, change) => {
+      answerChange({ ...change, company: STOPPED_MINDRA });
+      renderAt(change.id);
+
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(MINDRA_INACTIVE));
+      expect(getStatus()).toHaveTextContent('Chờ duyệt');
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    },
+  );
+
+  it('names the inactive company as the list of requests does: by its short name (TASK-1334)', async () => {
+    server.use(
+      http.get('*/api/backend/auth/companies', () =>
+        HttpResponse.json([{ ...mindraFixture, name: 'Công ty CP Mindra', shortName: 'Mindra' }]),
+      ),
+    );
+    answerChange({
+      ...partnerCodeChangeFixture,
+      company: { ...STOPPED_MINDRA, name: 'Công ty CP Mindra' },
+    });
+    renderAt('pcc-1');
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(MINDRA_INACTIVE));
+  });
+
+  it('says it in English too (TASK-1334 E28)', async () => {
+    answerChange({ ...partnerCodeChangeFixture, company: STOPPED_MINDRA });
+    renderAt('pcc-1', 'en');
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại',
+      'Mindra is inactive, so it can only be viewed. Wait until the company is active again',
     );
-    expect(getStatus()).toHaveTextContent('Chờ duyệt');
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  describe('when the company stopped before "Duyệt" was pressed (TASK-1334 R16)', () => {
+    const waiting = {
+      ...partnerCodeChangeAtChiefAccountantFixture,
+      company: { ...STOPPED_MINDRA, isActive: true },
+    };
+    const stopped = { ...waiting, company: STOPPED_MINDRA };
+
+    /** Presses "Duyệt", which is refused with `code`; `readAgain` sets what the page reads then. */
+    const approveRefused = async (code: EApiErrorCode, readAgain: () => void) => {
+      answerChange(waiting);
+      server.use(
+        http.post('*/partner-code-changes/:id/approve', () => {
+          readAgain();
+          return HttpResponse.json({ code }, { status: 403 });
+        }),
+      );
+      const { queryClient } = renderAt('pcc-2');
+      await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+      return {
+        readOnceMore: async () => act(async () => queryClient.refetchQueries({ type: 'active' })),
+      };
+    };
+    const failRead = (): void =>
+      server.use(
+        http.get('*/partner-code-changes/:id', () => HttpResponse.json({}, { status: 500 })),
+      );
+
+    it('says why once, and offers nothing more', async () => {
+      await approveRefused(EApiErrorCode.CompanyInactive, () => answerChange(stopped));
+
+      await waitFor(() => expect(screen.queryByRole('button')).not.toBeInTheDocument());
+      expect(screen.getAllByText(MINDRA_INACTIVE)).toHaveLength(1);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    });
+
+    it('still says why when the request could not be read again, until it is', async () => {
+      const { readOnceMore } = await approveRefused(EApiErrorCode.CompanyInactive, failRead);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(MINDRA_INACTIVE);
+      await readOnceMore();
+      expect(screen.getByRole('alert')).toHaveTextContent(MINDRA_INACTIVE);
+
+      answerChange(waiting);
+      await readOnceMore();
+      await waitFor(() => expect(screen.queryByText(MINDRA_INACTIVE)).not.toBeInTheDocument());
+      expect(screen.getByRole('button', { name: 'Duyệt' })).toBeEnabled();
+    });
+
+    it('takes it back once the company is read as active again', async () => {
+      const { readOnceMore } = await approveRefused(EApiErrorCode.CompanyInactive, () =>
+        answerChange(stopped),
+      );
+      await screen.findByText(MINDRA_INACTIVE);
+
+      answerChange(waiting);
+      await readOnceMore();
+
+      expect(await screen.findByRole('button', { name: 'Duyệt' })).toBeEnabled();
+      expect(screen.queryByText(MINDRA_INACTIVE)).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('keeps any other failure, whatever is read after it', async () => {
+      const { readOnceMore } = await approveRefused(EApiErrorCode.PartnerCodeTaken, () => {});
+      await screen.findByRole('alert');
+
+      await readOnceMore();
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Mã mới đã được đối tác khác dùng');
+    });
+  });
+
+  it('says why "Rút yêu cầu" did nothing when the company stopped meanwhile (TASK-1334)', async () => {
+    answerChange({ ...partnerCodeChangeFixture, company: { ...STOPPED_MINDRA, isActive: true } });
+    server.use(
+      http.post('*/partner-code-changes/:id/withdraw', () =>
+        HttpResponse.json({ code: EApiErrorCode.CompanyInactive }, { status: 403 }),
+      ),
+    );
+    renderAt('pcc-1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Rút yêu cầu' }));
+
+    expect(await dialog.findByText(MINDRA_INACTIVE)).toBeInTheDocument();
   });
 
   it.each([

@@ -1,4 +1,4 @@
-import { ILarkApp, ITokenPair, IWorkingCompany } from '@finny/shared';
+import { ILarkApp, ISessionAccess, ITokenPair, IWorkingCompany } from '@finny/shared';
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -16,6 +16,7 @@ import {
   LarkAppResponseDto,
   LarkOpenResponseDto,
   LoginResultResponseDto,
+  SessionAccessResponseDto,
   SessionUserResponseDto,
   TokenPairResponseDto,
   WorkingCompanyResponseDto,
@@ -26,6 +27,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { SwitchCompanyDto } from './dto/switch-company.dto';
 import { LarkOpenService, TLarkOpenView } from './lark-open.service';
 import { PasswordChangeService } from './password-change.service';
+import { SESSION_CHECK_THROTTLE } from './session-check-throttle';
 
 @ApiTags('auth')
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.TOO_MANY_REQUESTS)
@@ -115,6 +117,21 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: IAuthUser): Promise<TSessionUserView> {
     return this.authService.me(user);
+  }
+
+  /**
+   * What the session may do now: a change of the matrix ends no session and applies from the next
+   * action (FIN-01 QT-33 d). The pages ask on every navigation, after `GET /auth/session`, so it has
+   * the same limit, counted for this route alone.
+   */
+  @ApiBearerAuth()
+  @AllowTemporaryPassword()
+  @Throttle(SESSION_CHECK_THROTTLE)
+  @ApiEnvelope(SessionAccessResponseDto)
+  @ApiErrors(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
+  @Get('access')
+  access(@CurrentUser() user: IAuthUser): Promise<ISessionAccess> {
+    return this.authService.findAccess(user);
   }
 
   @ApiBearerAuth()

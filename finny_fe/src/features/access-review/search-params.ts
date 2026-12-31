@@ -8,7 +8,7 @@ import {
 } from '@finny/shared';
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
-import { parseAsIsoDay } from '@/lib';
+import { isRangeBackwards, parseAsIsoDay } from '@/lib';
 
 import { SESSION_STATE_ALL, SESSIONS_TABS } from './config';
 
@@ -24,6 +24,7 @@ import type { inferParserType } from 'nuqs';
  * `companyId`, so the list opens filtered.
  */
 export const accessReviewSearchParams = {
+  q: parseAsString.withDefault(''),
   companyId: parseAsString,
   role: parseAsStringLiteral(Object.values(ECompanyRole)),
   accountStatus: parseAsStringLiteral(Object.values(EReviewAccountStatus)),
@@ -33,13 +34,15 @@ export const accessReviewSearchParams = {
 
 export type TAccessReviewParams = inferParserType<typeof accessReviewSearchParams>;
 
-/** The filters of the review, as the list asks for them and as "In" records them. */
+/** The search and the filters of the review, as the list asks for them and as "In" records them. */
 export const toAccessReviewFilter = ({
+  q,
   companyId,
   role,
   accountStatus,
   onlyAttention,
 }: TAccessReviewParams): IAccessReviewQuery => ({
+  q: q.trim() || undefined,
   companyId: companyId ?? undefined,
   role: role ?? undefined,
   accountStatus: accountStatus ?? undefined,
@@ -51,6 +54,22 @@ export const toAccessReviewQuery = (params: TAccessReviewParams): IAccessReviewQ
   page: params.page,
   limit: ADMIN_LIST_PAGE_SIZE,
 });
+
+/**
+ * What to say of a review without a row, a key of `accessReview` (Bảng 3.8; 3a). "Nothing needs
+ * attention" is no answer to a search: it would be said of a name nobody has.
+ */
+export const getEmptyReviewTextKey = ({
+  q,
+  onlyAttention,
+  companyId,
+  role,
+  accountStatus,
+}: IAccessReviewQuery) => {
+  if (q) return 'review.noMatch';
+  if (onlyAttention) return 'review.attention.empty';
+  return companyId || role || accountStatus ? 'review.noMatch' : 'review.empty';
+};
 
 /**
  * URL state of the "Phiên đăng nhập" page: the tab, the page of its list and the filters of
@@ -86,6 +105,7 @@ export const toSessionReviewQuery = (
 /** Days of the date range are whole days in Vietnam time (UTC+7), as the books keep them. */
 const VN_OFFSET = '+07:00';
 
+/** A date range that runs backwards filters nothing (Bảng 3.8). */
 export const toLoginAttemptQuery = ({
   from,
   to,
@@ -93,12 +113,15 @@ export const toLoginAttemptQuery = ({
   method,
   result,
   page,
-}: TSessionsParams): ILoginAttemptReviewQuery => ({
-  from: from ? `${from}T00:00:00.000${VN_OFFSET}` : undefined,
-  to: to ? `${to}T23:59:59.999${VN_OFFSET}` : undefined,
-  email: email.trim() || undefined,
-  method: method ?? undefined,
-  result: result ?? undefined,
-  page,
-  limit: ADMIN_LIST_PAGE_SIZE,
-});
+}: TSessionsParams): ILoginAttemptReviewQuery => {
+  const hasDays = !isRangeBackwards({ from, to });
+  return {
+    from: hasDays && from ? `${from}T00:00:00.000${VN_OFFSET}` : undefined,
+    to: hasDays && to ? `${to}T23:59:59.999${VN_OFFSET}` : undefined,
+    email: email.trim() || undefined,
+    method: method ?? undefined,
+    result: result ?? undefined,
+    page,
+    limit: ADMIN_LIST_PAGE_SIZE,
+  };
+};

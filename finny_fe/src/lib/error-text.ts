@@ -2,6 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { isApiError } from './api-error';
 import { NetworkError } from './network-error';
+import { findStaleRecordText } from './stale-record-text';
 
 import type { TFunction } from 'i18next';
 
@@ -68,6 +69,10 @@ export const isConnectionLost = (error: unknown): boolean =>
   error instanceof NetworkError ||
   (isApiError(error) && error.code === EApiErrorCode.UpstreamUnavailable);
 
+/** MSG-CHUNG-34: a "Lưu" got no answer. One that ran out of time may have been carried out. */
+export const isSaveLost = (error: unknown): boolean =>
+  isConnectionLost(error) && getErrorTextKey(error) !== 'error.timeout';
+
 export interface IErrorText {
   key: TErrorTextKey | 'error.unexpectedWithCode';
   /** With `error.unexpectedWithCode`: what the user quotes in a report. */
@@ -100,10 +105,9 @@ const hasWriteText = (code: EApiErrorCode): code is keyof typeof WRITE_TEXT_BY_C
  */
 export const getWriteErrorText = (error: unknown, tCommon: TFunction<'common'>): string => {
   const { key, code } = getErrorTextWithCode(error);
-  // A write that ran out of time may have been saved.
-  if (isConnectionLost(error) && key !== 'error.timeout') return tCommon('error.notSaved');
+  if (isSaveLost(error)) return tCommon('error.notSaved');
   if (isApiError(error) && hasWriteText(error.code)) return tCommon(WRITE_TEXT_BY_CODE[error.code]);
-  return tCommon(key, { code });
+  return findStaleRecordText(error, tCommon) ?? tCommon(key, { code });
 };
 
 /**

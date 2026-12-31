@@ -21,7 +21,7 @@ import type { TPendingApprovalKind } from './config';
 
 const makePayroll = (overrides: Partial<IPendingApprovalRow> = {}): IPendingApprovalRow => ({
   ...pendingApprovalFixture,
-  company: { id: mindraFixture.id, code: mindraFixture.code, name: mindraFixture.name },
+  company: { id: mindraFixture.id, code: 'MDR', name: mindraFixture.name, isActive: true },
   ...overrides,
 });
 
@@ -86,7 +86,11 @@ describe('mergePendingApprovals', () => {
   it('names a company the same way on both kinds, by its short name (E12)', () => {
     const company = { ...hoanLongFixture, name: 'Công ty CP Hoàn Long', shortName: 'Hoàn Long' };
     const rows = merge(
-      [makePayroll({ company: { id: company.id, code: 'HL', name: 'Hoàn Long' } })],
+      [
+        makePayroll({
+          company: { id: company.id, code: 'HL', name: 'Hoàn Long', isActive: true },
+        }),
+      ],
       [
         makeCodeChange({
           company: { id: company.id, code: 'HL', name: 'Công ty CP Hoàn Long', isActive: true },
@@ -96,20 +100,48 @@ describe('mergePendingApprovals', () => {
     );
 
     expect(rows.map((row) => row.company.name)).toEqual(['Hoàn Long', 'Hoàn Long']);
-    expect(getApprovalCompanies(rows)).toEqual([{ id: company.id, name: 'Hoàn Long' }]);
+    expect(getApprovalCompanies(rows)).toEqual([
+      { id: company.id, name: 'Hoàn Long', isActive: true },
+    ]);
   });
 
   it('keeps the name the API gives for a company outside the list of the header', () => {
     const [row] = merge([makePayroll()], [], [hoanLongFixture]);
 
-    expect(row?.company).toEqual({ id: mindraFixture.id, name: 'Mindra' });
+    expect(row?.company).toEqual({ id: mindraFixture.id, name: 'Mindra', isActive: true });
+  });
+
+  it('keeps whether the company of each request is active, named by the header or not (TASK-1334 E17)', () => {
+    const stopped = { id: mindraFixture.id, code: 'MDR', name: 'Mindra', isActive: false };
+    const active = { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long', isActive: true };
+    const payroll = [
+      makePayroll({ id: 'p-mdr', submittedAt: hour(5, 1), company: stopped }),
+      makePayroll({ id: 'p-hl', submittedAt: hour(5, 3), company: active }),
+    ];
+    const codeChanges = [
+      makeCodeChange({ id: 'c-mdr', submittedAt: hour(5, 2), company: stopped }),
+      makeCodeChange({ id: 'c-hl', submittedAt: hour(5, 4), company: active }),
+    ];
+
+    // The list of the header was read before Mindra stopped: the request says how it stands.
+    const lists = [[], [hoanLongFixture, mindraFixture]].map((companies) =>
+      merge(payroll, codeChanges, companies).map(({ id, company }) => [id, company.isActive]),
+    );
+
+    const expected = [
+      ['p-mdr', false],
+      ['c-mdr', false],
+      ['p-hl', true],
+      ['c-hl', true],
+    ];
+    expect(lists).toEqual([expected, expected]);
   });
 });
 
 describe('filterPendingApprovals', () => {
   const rows = merge([makePayroll({ id: 'pay-mdr' })], [makeCodeChange({ id: 'code-hl' })]);
   const shown = (kind: TPendingApprovalKind | null, companyId: string | null) =>
-    filterPendingApprovals(rows, { kind, companyId }).map(({ id }) => id);
+    filterPendingApprovals(rows, { kind, companyId, isMissingFile: false }).map(({ id }) => id);
 
   it('keeps every row without a filter', () => {
     expect(shown(null, null)).toEqual(['pay-mdr', 'code-hl']);
@@ -119,6 +151,16 @@ describe('filterPendingApprovals', () => {
     expect(shown(EPendingApprovalKind.PartnerCode, null)).toEqual(['code-hl']);
     expect(shown(null, mindraFixture.id)).toEqual(['pay-mdr']);
     expect(shown(EPendingApprovalKind.PartnerCode, mindraFixture.id)).toEqual([]);
+  });
+
+  it('keeps only the payroll requests without a document under "Thiếu tệp" (TASK-1489, H134)', () => {
+    const marked = merge(
+      [makePayroll({ id: 'pay-1', isMissingFile: true }), makePayroll({ id: 'pay-2' })],
+      [makeCodeChange()],
+    );
+    const filter = { kind: null, companyId: null, isMissingFile: true };
+
+    expect(filterPendingApprovals(marked, filter).map(({ id }) => id)).toEqual(['pay-1']);
   });
 });
 

@@ -10,11 +10,13 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
+import { RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { RegulationReadsService } from './regulation-reads.service';
 import { RegulationWritesService } from './regulation-writes.service';
 
 const day = (date: string): Date => new Date(`${date}T00:00:00Z`);
+const READ_AT = '2027-01-12T03:05:00.000Z';
 const user = { id: 'ktt', activeCompanyId: 'hl' } as IAuthUser;
 const context = {} as IAuditContext;
 const input: IRegulationInput = {
@@ -34,6 +36,7 @@ const row = {
   topic: ERegulationTopic.Account,
   content: 'Mở tài khoản chi tiết 64171',
   signedFileId: 'f-old',
+  updatedAt: new Date(READ_AT),
 };
 
 describe('RegulationWritesService', () => {
@@ -47,12 +50,14 @@ describe('RegulationWritesService', () => {
   };
   const files = { attach: jest.fn() };
   const auditLog = { record: jest.fn() };
-  const reads = { findRow: jest.fn(), findReferences: jest.fn(), findView: jest.fn() };
+  const versions = { assertFresh: jest.fn(), settleMissing: jest.fn() };
+  const reads = { findRowIfAny: jest.fn(), findReferences: jest.fn(), findView: jest.fn() };
   const service = new RegulationWritesService(
     prisma as unknown as PrismaService,
     files as unknown as UploadedFilesService,
     auditLog as unknown as AuditLogService,
     reads as unknown as RegulationReadsService,
+    versions as unknown as RecordVersionsService,
   );
   const failureOf = async (promise: Promise<unknown>): Promise<AppException | undefined> => {
     try {
@@ -71,7 +76,8 @@ describe('RegulationWritesService', () => {
     jest.clearAllMocks();
     prisma.company.findUniqueOrThrow.mockResolvedValue({ name: 'Hoàn Long' });
     files.attach.mockResolvedValue(true);
-    reads.findRow.mockResolvedValue(row);
+    versions.assertFresh.mockResolvedValue('write');
+    reads.findRowIfAny.mockResolvedValue(row);
     reads.findReferences.mockResolvedValue(noReferences);
     reads.findView.mockResolvedValue({ id: 'qc-1' });
     tx.accountingRegulation.create.mockResolvedValue({ ...row, signedFileId: null });
@@ -144,7 +150,7 @@ describe('RegulationWritesService', () => {
       await service.update(
         user,
         'qc-1',
-        { ...input, content: 'Nội dung mới', signedFileId: 'f-new' },
+        { ...input, content: 'Nội dung mới', signedFileId: 'f-new', expectedUpdatedAt: READ_AT },
         context,
       );
 
@@ -156,7 +162,12 @@ describe('RegulationWritesService', () => {
     });
 
     it('H04: an unreferenced regulation keeping its file writes no replaced file', async () => {
-      await service.update(user, 'qc-1', { ...input, signedFileId: 'f-old' }, context);
+      await service.update(
+        user,
+        'qc-1',
+        { ...input, signedFileId: 'f-old', expectedUpdatedAt: READ_AT },
+        context,
+      );
 
       expect(files.attach).not.toHaveBeenCalled();
       expect(tx.replacedFile.create).not.toHaveBeenCalled();
@@ -167,7 +178,12 @@ describe('RegulationWritesService', () => {
       reads.findReferences.mockResolvedValue({ policyCount: 0, accountCodes: ['4132'] });
 
       const failure = await failureOf(
-        service.update(user, 'qc-1', { ...input, documentNo: '02/2027/QC-HL' }, context),
+        service.update(
+          user,
+          'qc-1',
+          { ...input, documentNo: '02/2027/QC-HL', expectedUpdatedAt: READ_AT },
+          context,
+        ),
       );
 
       expect(failure?.code).toBe(EApiErrorCode.RegulationFieldLocked);
@@ -177,7 +193,7 @@ describe('RegulationWritesService', () => {
 
   describe('remove', () => {
     it('H06: deletes an unreferenced regulation and logs it', async () => {
-      await service.remove(user, 'qc-1', context);
+      await service.remove(user, 'qc-1', READ_AT, context);
 
       expect(tx.accountingRegulation.delete).toHaveBeenCalledWith({ where: { id: 'qc-1' } });
       expect(auditLog.record).toHaveBeenCalledTimes(1);
@@ -186,7 +202,7 @@ describe('RegulationWritesService', () => {
     it('R09 (issue #27): an unlocked account keeps it', async () => {
       reads.findReferences.mockResolvedValue({ policyCount: 0, accountCodes: ['4132'] });
 
-      const failure = await failureOf(service.remove(user, 'qc-1', context));
+      const failure = await failureOf(service.remove(user, 'qc-1', READ_AT, context));
 
       expect(failure?.code).toBe(EApiErrorCode.RegulationReferencedByAccount);
       expect(failure?.mentions).toEqual(['01/2027/QC-HL', '4132']);

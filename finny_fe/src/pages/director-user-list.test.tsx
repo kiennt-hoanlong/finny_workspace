@@ -59,6 +59,7 @@ const administrator: IUserListItem = {
   departmentName: null,
   roles: [],
   lastLoginAt: null,
+  temporaryPasswordUntil: null,
   status: EUserAccountStatus.Active,
 };
 const NARROW_FILTERS: IUserListFilters = {
@@ -260,6 +261,7 @@ describe('the list of users for a director without the View cell (FIN-01 QT-10a 
       // of the backend asks for the same ones as such a director (H46).
       expect([...new Set(calls)].sort()).toEqual([
         'GET /approvals/access',
+        'GET /auth/access',
         'GET /auth/companies',
         'GET /auth/me',
         'GET /auth/session',

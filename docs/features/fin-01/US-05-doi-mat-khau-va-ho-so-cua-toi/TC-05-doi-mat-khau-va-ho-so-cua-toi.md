@@ -1,5 +1,5 @@
-Last run: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; chạy H19 đến H21, E13 đến E15 của TASK-1369 ngày 2026-12-27; các case khác giữ kết quả ngày 2026-12-10)
-Last synced: 2026-12-26
+Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E19, E20, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; chạy H19 đến H21, E13 đến E15 của TASK-1369 ngày 2026-12-27; các case khác giữ kết quả ngày 2026-12-10)
+Last synced: 2026-12-29. Trước đó: 2026-12-26
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-02-doi-mat-khau-va-xem-ho-so-cua-minh.md, docs/product/release-0/fin-01/sequences.md#3-đổi-mật-khẩu, #11-hồ-sơ-của-tôi -->
@@ -53,6 +53,16 @@ Coverage của phần bổ sung TASK-1369 (H19 đến H21, E13 đến E15): ô P
 | Ngoài phạm vi | Ô cùng tên ở biểu mẫu Sửa người dùng; câu báo H3b; gọi thẳng máy chủ với chuỗi rỗng thay cho giá trị trống (máy chủ không đổi, màn hình luôn gửi giá trị trống, kiểm ở H20); người đã nghỉ việc (trang chỉ xem, TC-02 H51) | — | Story, `out_of_scope` |
 | Chữ hiện ra | Lựa chọn trống hiện chữ xám "Chọn pháp nhân" ở cả danh sách và ô, theo quyết định của chủ dự án ngày 2026-12-27 | 1/1 | H19, H20, E13 đến E15 |
 
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 1/1 | R20 |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 3/3 | H22, E16, E17 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 1/1 | E18 |
+
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E19, E20 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
+
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
 | H01 | Chính | TASK-1349, sửa lời 2026-12-26. A có hai phiên đang mở; ở phiên 1 mở modal Đổi mật khẩu từ Hồ sơ của tôi, nhập đúng mật khẩu hiện tại và một mật khẩu mới hợp lệ, bấm Lưu | Mật khẩu mới đăng nhập được, mật khẩu cũ thì không; cả hai phiên bị từ chối với lý do đổi mật khẩu; có dòng nhật ký không chứa mật khẩu; A nhận email "Finny: mật khẩu đã đổi" đúng mẫu; màn hình về trang đăng nhập với câu báo ở bước 4 | PASS |
@@ -62,7 +72,7 @@ Coverage của phần bổ sung TASK-1369 (H19 đến H21, E13 đến E15): ô P
 | H05 | Biểu đồ 11 | A đã đăng nhập thành công một lần trước lần này; C đăng nhập lần đầu | Hồ sơ của A hiện đúng thời điểm lần đăng nhập trước; hồ sơ của C hiện "Chưa có" | PASS |
 | H06 | Biểu đồ 11 | Người giữ vai trò Xem báo cáo mở hồ sơ | Dòng vai trò đó có ghi chú "Xem báo cáo: toàn bộ pháp nhân" | PASS |
 | H07 | Bước 3 | A sửa số điện thoại thành `0912 345 678` và chọn pháp nhân mặc định, bấm Lưu | Được lưu; hiện "Đã lưu thông tin của bạn"; có dòng nhật ký ghi giá trị trước và sau | PASS |
-| H08 | Bước 4 | A có hai phiên; ở phiên 1 bấm Kết thúc ở phiên 2 rồi xác nhận | Câu hỏi nêu thiết bị và IP của phiên 2; phiên 2 bị từ chối từ yêu cầu kế tiếp với lý do tự kết thúc; phiên 1 vẫn dùng được; có dòng nhật ký; hiện câu báo ở bước 4 | PASS |
+| H08 | Bước 4 | A có hai phiên; ở phiên 1 bấm Kết thúc ở phiên 2 rồi xác nhận | Câu hỏi nêu thiết bị và IP của phiên 2, hai nút "Kết thúc phiên" và "Không"; phiên 2 bị từ chối từ yêu cầu kế tiếp với lý do tự kết thúc; phiên 1 vẫn dùng được; có dòng nhật ký; hiện câu báo ở bước 4 | PASS |
 | H09 | QT-33 | TASK-1349, sửa lời 2026-12-26. Người không có ô quyền nào mở Hồ sơ của tôi, mở modal Đổi mật khẩu và đổi mật khẩu | Cả hai đều làm được | PASS |
 | E01 | QT-03 a | Mật khẩu mới dài đúng 8 ký tự và đúng 128 ký tự, có chữ và số | Cả hai được chấp nhận | PASS |
 | E02 | QT-07 c | Hai yêu cầu đổi mật khẩu của A gửi cùng lúc với hai mật khẩu mới khác nhau | Chỉ một yêu cầu thành công; mật khẩu sau cùng là của yêu cầu đó | PASS |
@@ -104,12 +114,20 @@ Coverage của phần bổ sung TASK-1369 (H19 đến H21, E13 đến E15): ô P
 | R17 | Dòng 14, 19 c | TASK-1349. Trong modal A nhập ba ô hợp lệ, bấm Lưu đúng lúc máy chủ trả lỗi bất ngờ; rồi bấm Lưu lần nữa khi máy chủ chạy lại | Lần một: câu lỗi chung có mã tra cứu hiện trong modal, modal giữ mở cùng dữ liệu, mật khẩu không đổi, yêu cầu không tự gửi lại. Lần hai: đổi được mật khẩu | PASS |
 | R18 | QT-43.4 e | TASK-1349. N mở Hồ sơ của tôi rồi gõ thẳng /change-password | Trang không có nút Đổi mật khẩu; địa chỉ đưa về /profile, không có modal, không có màn hình đổi mật khẩu; chỉ có câu 5c | PASS |
 | R19 | 6a | TASK-1349. A mở modal, nhập ba ô hợp lệ; phiên của A bị kết thúc từ thiết bị khác; bấm Lưu; ở trang đăng nhập bấm Back | Về trang đăng nhập kèm câu 6a, không có câu "Đã đổi mật khẩu"; mật khẩu không đổi; Back không hiện lại Hồ sơ của tôi hay modal | PASS |
+| R20 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Hồ sơ đọc lại lỗi khi đang gõ điện thoại; khi hộp đề nghị lương đang nhập. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Form, hộp và chữ còn; có khung báo | PASS, `artifacts/R20-buoc-1-mat-mang.png`, `artifacts/R20-buoc-2-hop-de-nghi-luong.png` |
 | H19 | Bước 2 | TASK-1369. A bấm chuột mở ô Pháp nhân mặc định. Kiểm: test frontend, app thật (danh sách pháp nhân do máy chủ trả đã có test e2e ở H04) | Dòng đầu là lựa chọn trống, chữ "Chọn pháp nhân", tiếp theo là Hoàn Long rồi Mindra theo mã; không có pháp nhân đang ngừng hoạt động và pháp nhân A không có vai trò; Mindra đang được đánh dấu chọn | PASS |
 | H20 | Bước 2, bước 3 | TASK-1369. Tiếp H19: A bấm chọn lựa chọn trống rồi bấm Lưu. Kiểm: test frontend, test e2e, app thật | Được lưu, pháp nhân mặc định của A thành trống và ô hiện chữ xám "Chọn pháp nhân"; chỉ hiện câu lưu thành công của Bảng 3.6, không có câu nào khác; nhật ký ghi trước là Mindra, sau là trống; pháp nhân đang làm việc của phiên không đổi | PASS |
 | H21 | QT-08 b | TASK-1369. Tiếp H20: A đăng xuất rồi đăng nhập lại. Kiểm: test e2e, app thật | A vào Hoàn Long, là pháp nhân đang hoạt động đầu tiên theo mã mà A có vai trò; không vào pháp nhân đang ngừng hoạt động dù mã đứng trước; không hiện câu nào về pháp nhân mặc định | PASS |
+| H22 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hồ sơ: sửa số điện thoại; menu, Back, F5; rồi Lưu và Back. Kiểm: test frontend, app thật (`fin01-leave.test.tsx`) | Hỏi, F5 hiện hộp của trình duyệt; đã lưu thì rời ngay | PASS, `artifacts/H22-buoc-1-menu-hoi.png` |
+| H31 | TASK-1428. Mục 6 dòng 22 f, QT-03b | QT đổi một ô của ma trận quyền, bấm Lưu; ở hộp hỏi lại mật khẩu gõ mật khẩu, bấm Hiện mật khẩu, rồi Ẩn mật khẩu. Lặp lại ở ô mật khẩu của Sửa người dùng khi đổi email. Kiểm: test frontend, app thật (ma trận quyền) | Ô che dạng dấu chấm và có nút Hiện mật khẩu; bấm thì hiện chữ, nút đổi thành Ẩn mật khẩu; bấm lại thì che. Không gửi gì; Enter trong ô vẫn xác nhận. Mọi hộp hỏi lại mật khẩu dùng chung ô này | PASS, `artifacts/H31-buoc-1-hien-mat-khau.png` |
 | E13 | Bước 2 | TASK-1369. A chỉ dùng bàn phím: Tab tới ô Pháp nhân mặc định, Enter để mở, Home, Enter để chọn, rồi Tab tới nút Lưu và Enter. Kiểm: test frontend, app thật | Danh sách mở ở dòng Mindra; Home đưa tới lựa chọn trống; chọn xong ô hiện "Chọn pháp nhân", tiêu điểm vẫn ở ô; lưu được giá trị trống và hiện câu lưu thành công | PASS |
 | E14 | Bước 2 | TASK-1369. Pháp nhân mặc định của A đang trống (sau H20); A mở ô, chọn Mindra, bấm Lưu, rồi đăng nhập lại. Kiểm: test frontend, app thật | Lúc mở, lựa chọn trống đứng đầu và đang được đánh dấu chọn; lưu được Mindra; lần đăng nhập sau A vào Mindra | PASS |
 | E15 | Bước 2 | TASK-1369. Người chưa có vai trò ở pháp nhân nào mở ô Pháp nhân mặc định, sửa số điện thoại rồi bấm Lưu. Kiểm: test frontend | Danh sách chỉ có lựa chọn trống; số điện thoại được lưu, pháp nhân mặc định vẫn trống | PASS |
+| E16 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Trang mật khẩu tạm đã gõ: Back, Ở lại; đổi thành công. Kiểm: test frontend, app thật (`fin01-leave.test.tsx`, `fin02-leave.test.tsx`) | Hỏi, chữ còn; đổi xong về đăng nhập, không hỏi | PASS. Trên Chrome, trang trước đó là lần tải trang khác nên Back ra cảnh báo của trình duyệt, không ra MSG-CHUNG-37; chữ còn. Back trong app: test frontend |
+| E17 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hộp Đổi mật khẩu đã gõ, Back giữa hai mục lịch sử cùng là Hồ sơ. Kiểm: test frontend (`fin01-leave.test.tsx`) | Hộp và chữ còn nguyên | PASS |
+| E18 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Kết thúc phiên A chậm, đóng câu hỏi, hỏi về phiên B, A trả lời. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Câu hỏi về B còn mở | PASS |
+| E19 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Đã gõ số điện thoại, bấm menu, hộp hỏi đang hiện thì hồ sơ đọc lại có pháp nhân mặc định khác; "Ở lại". Kiểm: test frontend (`fin01-coverage.test.tsx`), app thật | Hộp hỏi còn, không tự rời trang; số điện thoại còn | PASS, `artifacts/E19-buoc-1-doc-lai-van-hoi.png` |
+| E20 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Hồ sơ đã gõ số điện thoại, mở Đổi mật khẩu chưa gõ, Back về chính Hồ sơ. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp đóng, số điện thoại còn | PASS |
 
 ## Ảnh chụp
 
@@ -134,6 +152,6 @@ Phần bổ sung TASK-1369. Dữ liệu: người dùng A có vai trò ở Hoàn
 ## Ghi chú kết quả
 
 - H01: môi trường kiểm không có máy chủ gửi thư, nên chỉ kiểm được tin "mật khẩu đã đổi" đã vào hàng chờ gửi; nội dung mẫu thư do test tự động của máy chủ kiểm.
-- E10: kiểm thêm lịch sử có hai mục Hồ sơ của tôi liền nhau, Back đóng modal cả khi chưa nhập và đã nhập. F5 khi đã nhập bị trình duyệt giữ lại, dữ liệu còn nguyên.
+- E10: kiểm thêm lịch sử có hai mục Hồ sơ của tôi liền nhau, Back đóng modal cả khi chưa nhập và đã nhập (từ 29/12/2026, đã nhập thì modal ở lại nguyên vẹn, không hỏi: E17). F5 khi đã nhập bị trình duyệt giữ lại, dữ liệu còn nguyên.
 - R17: lỗi của máy chủ là giả lập; các case còn lại chạy trên máy chủ và cơ sở dữ liệu thật.
 - Kiểm thêm: bấm Esc nhiều lần khi đang gửi không đóng modal.

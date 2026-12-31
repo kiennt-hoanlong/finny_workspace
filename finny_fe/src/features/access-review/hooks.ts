@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
-import { endReviewSession, recordAccessReviewPrint } from './api';
+import { endReviewSession, getAccessReviewPrintout, recordAccessReviewPrint } from './api';
 import {
   accessReviewFiltersOptions,
   accessReviewKeys,
@@ -29,13 +29,16 @@ export const useAccessReviewQuery = (query: IAccessReviewQuery) =>
 export const useAccessReviewFiltersQuery = () => useQuery(accessReviewFiltersOptions);
 
 /**
- * "In" (UC 4.12, step 5): the print is recorded first, and the browser prints only once it is.
- * A print that could not be recorded does not happen.
+ * "In" (UC 4.12, step 5): gives what to print once the print is recorded. One that could not be
+ * recorded does not happen, and rows that could not be read leave nothing to record.
  */
 export const usePrintAccessReviewMutation = () =>
   useMutation({
-    mutationFn: recordAccessReviewPrint,
-    onSuccess: () => window.print(),
+    mutationFn: async (filter: IAccessReviewQuery) => {
+      const printout = await getAccessReviewPrintout(filter);
+      await recordAccessReviewPrint(filter);
+      return printout;
+    },
   });
 
 /** Tab, page and filters of the "Phiên đăng nhập" page, kept in the URL. */
@@ -70,11 +73,17 @@ export const useReviewSessionsQuery = (
 export const useReviewLoginAttemptsQuery = (query: ILoginAttemptReviewQuery) =>
   useQuery({ ...reviewLoginAttemptsOptions(query), placeholderData: keepPreviousData });
 
-/** Ends one session (UC 4.12, luồng kết thúc phiên), then reads the sessions again. */
+/**
+ * Ends one session (UC 4.12, luồng kết thúc phiên) and has the sessions read again, which nobody
+ * waits for. After a failure too: the session may be over by now, or its end may have gone through
+ * without an answer.
+ */
 export const useEndReviewSessionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (session: IReviewSession) => endReviewSession(session.id),
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: accessReviewKeys.sessions() }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: accessReviewKeys.sessions() });
+    },
   });
 };

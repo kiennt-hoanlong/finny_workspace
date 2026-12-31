@@ -1,12 +1,18 @@
 import type {
+  IUpdateVoucherAttachmentRuleInput,
+  IUpdateVoucherTypeInput,
   IVoucherAttachmentRuleCreateInput,
-  IVoucherAttachmentRuleInput,
-  IVoucherTypeInput,
 } from '@finny/shared';
 
 export interface IUpdateVoucherTypeVariables {
   id: string;
-  input: IVoucherTypeInput;
+  input: IUpdateVoucherTypeInput;
+}
+
+/** `expectedUpdatedAt`: the `updatedAt` of the row the press was made on. */
+export interface IVoucherTypeActionVariables {
+  id: string;
+  expectedUpdatedAt: string;
 }
 
 export interface ICreateAttachmentRuleVariables {
@@ -17,12 +23,13 @@ export interface ICreateAttachmentRuleVariables {
 export interface IUpdateAttachmentRuleVariables {
   typeId: string;
   ruleId: string;
-  input: IVoucherAttachmentRuleInput;
+  input: IUpdateVoucherAttachmentRuleInput;
 }
 
 export interface IDeleteAttachmentRuleVariables {
   typeId: string;
   ruleId: string;
+  expectedUpdatedAt: string;
 }
 
 /** 3b: how many companies the caller may not view lack a regulation, and those it may. */

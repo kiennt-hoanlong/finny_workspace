@@ -7,6 +7,7 @@ import {
 import {
   composeSearchPattern,
   computeUserActions,
+  findWaitingPasswordEnd,
   hasValidTemporaryPassword,
   IUserActionsInput,
 } from './user-admin.rules';
@@ -257,5 +258,22 @@ describe('user administration rules', () => {
     ])('is not offered when %s', (_case, over) => {
       expect(offered(over)).toBe(false);
     });
+  });
+
+  it('gives the end of a temporary password only while the account waits for it (H58, E49)', () => {
+    const tempPasswordUntil = new Date('2026-12-24T09:47:00.000Z');
+    const waiting = {
+      status: EUserAccountStatus.Active,
+      mustChangePassword: true,
+      tempPasswordUntil,
+    };
+
+    expect(findWaitingPasswordEnd(waiting)).toBe(tempPasswordUntil);
+    expect(findWaitingPasswordEnd({ ...waiting, status: EUserAccountStatus.TempLocked })).toBe(
+      tempPasswordUntil,
+    );
+    expect(findWaitingPasswordEnd({ ...waiting, status: EUserAccountStatus.Locked })).toBeNull();
+    expect(findWaitingPasswordEnd({ ...waiting, mustChangePassword: false })).toBeNull();
+    expect(findWaitingPasswordEnd({ ...waiting, tempPasswordUntil: null })).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import {
   IProfilePersonalData,
   maskPersonalNumber,
 } from '@finny/shared';
-import { Prisma } from '@prisma/client';
+import { Prisma, UserStatus } from '@prisma/client';
 import { displayCompanyName } from '../../common/rules/company-name';
 
 export const EMPLOYEE_SELECT = {
@@ -18,7 +18,7 @@ export const EMPLOYEE_SELECT = {
   company: { select: { code: true, name: true, shortName: true } },
   code: true,
   fullName: true,
-  user: { select: { id: true, email: true, name: true } },
+  user: { select: { id: true, email: true, name: true, phone: true, status: true } },
   department: { select: { id: true, code: true, name: true } },
   jobTitle: true,
   manager: { select: { id: true, code: true, fullName: true } },
@@ -68,7 +68,12 @@ export const toEmployeeDetail = (
     companyName: displayCompanyName(row.company),
     code: row.code,
     fullName: row.fullName,
-    user: row.user && { id: row.user.id, email: row.user.email },
+    user: row.user && {
+      id: row.user.id,
+      email: row.user.email,
+      phone: row.user.phone,
+      isLocked: row.user.status === UserStatus.LOCKED,
+    },
     department: row.department,
     jobTitle: row.jobTitle,
     manager: toRef(row.manager),

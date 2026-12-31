@@ -40,6 +40,10 @@ const CODE_TARGETS: ReadonlySet<string> = new Set([
   'upper(btrim(code::text))',
 ]);
 
+/** "Busy" when the type stayed held by a posting too long; any other error as it is. */
+export const toLockError = (error: unknown): unknown =>
+  isLockTimeout(error) || isTransactionTimeout(error) ? ledgerBusy() : error;
+
 /**
  * What a failed create or edit answers: 3a when an index on the code refused it (two saves at
  * once) naming that code, "busy" when the type stayed held by a posting too long. Any other error as it is.
@@ -48,7 +52,7 @@ export const toVoucherTypeWriteError = (error: unknown, code: string): unknown =
   if (uniqueViolationFields(error).some((field) => CODE_TARGETS.has(field))) {
     return voucherTypeConflict(EApiErrorCode.VoucherTypeCodeTaken, [code.trim()]);
   }
-  return isLockTimeout(error) || isTransactionTimeout(error) ? ledgerBusy() : error;
+  return toLockError(error);
 };
 
 /** A line of the audit log about a voucher type, shared by every company. */

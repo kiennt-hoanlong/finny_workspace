@@ -158,6 +158,12 @@ export class RoleMatrixResponseDto implements IRoleMatrix {
 
   @ApiProperty({ type: [RoleMatrixCellResponseDto] })
   cells!: RoleMatrixCellResponseDto[];
+
+  @ApiProperty({
+    description:
+      'The caller holds the role at some company, so switches no accounting cell on for it (QT-40 e)',
+  })
+  isHeldByCaller!: boolean;
 }
 
 export class RoleMatrixPreviewResponseDto implements IRoleMatrixPreview {

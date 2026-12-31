@@ -17,7 +17,7 @@ import { CreateUserDialog } from './create-user-dialog';
 
 const PHONE_INVALID =
   'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
-const EMAIL_INVALID = 'Email không hợp lệ. Hãy kiểm tra lại';
+const EMAIL_INVALID = 'Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn';
 const EMAIL_TAKEN = 'Email này đã có tài khoản. Hãy dùng tài khoản đó';
 
 /** Answers `POST /users` with `respond` and keeps every body sent. */
@@ -45,6 +45,9 @@ const fill = async (label: string, value: string): Promise<void> => {
   await userEvent.clear(box);
   if (value) await userEvent.type(box, value);
 };
+
+const NOT_SAVED =
+  'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
 
 const save = async (): Promise<void> =>
   userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
@@ -103,12 +106,8 @@ describe('CreateUserDialog', () => {
     renderForm();
     await save();
 
-    expect(
-      await screen.findByText('Chưa nhập Email. Hãy nhập đủ các trường bắt buộc'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Chưa nhập Họ và tên. Hãy nhập đủ các trường bắt buộc'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Chưa nhập Email. Hãy nhập Email')).toBeInTheDocument();
+    expect(screen.getByText('Chưa nhập Họ và tên. Hãy nhập Họ và tên')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInvalid();
     expect(screen.getByLabelText('Họ và tên')).toBeInvalid();
     expect(screen.getByLabelText('Số điện thoại')).toBeValid();
@@ -224,31 +223,57 @@ describe('CreateUserDialog', () => {
     expect(screen.queryByRole('link', { name: 'Mở tài khoản này' })).not.toBeInTheDocument();
   });
 
-  it('creates the account and opens it with the sentence of step 5 (H04)', async () => {
-    const bodies = answerCreate();
-    const { router } = renderForm();
+  /** Fills the form, saves it, and gives the result dialog. */
+  const create = async (): Promise<HTMLElement> => {
     await fill('Email', ' qc@mindra.vn ');
     await fill('Họ và tên', ' Trưởng bộ phận QC ');
     await fill('Số điện thoại', '0912 345 678');
     await save();
+    return screen.findByRole('dialog', { name: 'Đã thêm tài khoản' });
+  };
 
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`/system/users/${createdUserFixture.id}`),
-    );
+  it('creates the account and says so in a dialog, with the form gone (H04, H61)', async () => {
+    const bodies = answerCreate();
+    const { router, onClose } = renderForm();
+    const result = await create();
+
     expect(bodies).toEqual([
       { email: 'qc@mindra.vn', name: 'Trưởng bộ phận QC', phone: '0912 345 678' },
     ]);
     const validUntil = formatValidUntil(createdUserFixture.validUntil);
     expect(validUntil).toMatch(/^\d{2}:00 0\d\/01\/2027$/);
-    expect(router.state.location.state).toEqual({
-      userNotices: [
-        {
-          tone: 'success',
-          text: 'Đã tạo tài khoản',
-          detail: `Đã tạo tài khoản Trưởng bộ phận QC. Mật khẩu tạm đã gửi tới qc@mindra.vn, hạn dùng đến ${validUntil}`,
-        },
-      ],
-    });
+    expect(result).toHaveTextContent(
+      `Đã thêm tài khoản Trưởng bộ phận QC. Mật khẩu tạm đã gửi tới qc@mindra.vn, hạn dùng đến ${validUntil}`,
+    );
+    expect(screen.getAllByRole('dialog')).toEqual([result]);
+    expect(hasUnsavedChanges()).toBe(false);
+    expect(router.state.location.pathname).toBe('/');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('opens the roles of the new account on "Gán vai trò" (step 6, H61)', async () => {
+    answerCreate();
+    const { router } = renderForm();
+    await create();
+    await userEvent.click(screen.getByRole('button', { name: 'Gán vai trò' }));
+
+    await waitFor(() =>
+      expect(router.state.location).toMatchObject({
+        pathname: `/system/users/${createdUserFixture.id}`,
+        hash: '#company-roles',
+        state: null,
+      }),
+    );
+  });
+
+  it('closes on "Đóng", without asking (step 6, H62)', async () => {
+    answerCreate();
+    const { router, onClose } = renderForm();
+    await create();
+    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('sends no phone number when the box is empty', async () => {
@@ -263,22 +288,55 @@ describe('CreateUserDialog', () => {
     );
   });
 
-  it('says the email could not be sent and what to do, when the send failed (E07)', async () => {
+  it('says the email could not be sent, here and on the account page (E07)', async () => {
     answerCreate(() => HttpResponse.json({ ...createdUserFixture, isMailed: false }));
     const { router } = renderForm();
+    const text =
+      'Đã thêm tài khoản Trưởng bộ phận QC. Chưa gửi được email mật khẩu tạm tới qc@mindra.vn. Hãy bấm Cấp mật khẩu tạm ở trang của người này';
+    expect(await create()).toHaveTextContent(text);
+    await userEvent.click(screen.getByRole('button', { name: 'Gán vai trò' }));
+
+    await waitFor(() =>
+      expect(router.state.location).toMatchObject({
+        pathname: `/system/users/${createdUserFixture.id}`,
+        hash: '',
+        state: { userNotices: [{ tone: 'warning', text }] },
+      }),
+    );
+  });
+
+  it.each([
+    ['no answer from the server of the app', () => HttpResponse.error()],
+    [
+      'no answer from the backend behind it',
+      () => HttpResponse.json({ code: EApiErrorCode.UpstreamUnavailable }, { status: 502 }),
+    ],
+  ])(
+    'says nothing was saved and keeps what was typed: %s (mục 6 dòng 17, R51)',
+    async (_, reply) => {
+      answerCreate(reply);
+      renderForm();
+      await fill('Email', 'qc@mindra.vn');
+      await fill('Họ và tên', 'Trưởng bộ phận QC');
+      await save();
+
+      expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
+      expect(screen.getByLabelText('Email')).toHaveValue('qc@mindra.vn');
+      expect(screen.getByLabelText('Họ và tên')).toHaveValue('Trưởng bộ phận QC');
+    },
+  );
+
+  it('does not say so of a save that ran out of time: it may have been carried out', async () => {
+    answerCreate(() =>
+      HttpResponse.json({ code: EApiErrorCode.UpstreamUnavailable }, { status: 504 }),
+    );
+    renderForm();
     await fill('Email', 'qc@mindra.vn');
     await fill('Họ và tên', 'Trưởng bộ phận QC');
     await save();
 
-    await waitFor(() => expect(router.state.location.state).not.toBeNull());
-    expect(router.state.location.state).toEqual({
-      userNotices: [
-        {
-          tone: 'warning',
-          text: 'Đã tạo tài khoản Trưởng bộ phận QC. Chưa gửi được email mật khẩu tạm tới qc@mindra.vn. Hãy bấm Cấp mật khẩu tạm',
-        },
-      ],
-    });
+    expect(await screen.findByText(/^Máy chủ phản hồi quá lâu/)).toBeInTheDocument();
+    expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
   });
 
   it('says why a save failed for another reason, and stays on the form', async () => {

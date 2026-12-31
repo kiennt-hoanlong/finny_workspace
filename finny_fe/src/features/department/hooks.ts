@@ -2,9 +2,11 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
+import { isApiError } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import {
+  checkDepartmentDeactivation,
   createDepartment,
   deactivateDepartment,
   deleteDepartment,
@@ -21,8 +23,10 @@ import {
   departmentTreeOptions,
 } from './queries';
 import { departmentPageSearchParams } from './search-params';
+import { describeStaffLeft } from './staff-refusal';
+import { useDepartmentRemovedText } from './use-department-removed-text';
 
-import type { IDepartment, IDepartmentTreeRow } from '@finny/shared';
+import type { IDepartment, IDepartmentSaved, IDepartmentTreeRow } from '@finny/shared';
 
 import type { IHistoryRange } from '@/lib';
 
@@ -49,57 +53,76 @@ export const useSelectedDepartment = (rows: readonly IDepartmentTreeRow[]) => {
   return { selected: rows.find(({ id }) => id === selectedId), select };
 };
 
+const SERVER_FAILURE = 500;
+
 /** Every write changes the tree, and the lists a form chooses from. */
 const useDepartmentWrite = <TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
+  onError?: (error: unknown) => void,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: async () => queryClient.invalidateQueries({ queryKey: departmentKeys.all }),
+    onError,
   });
+};
+
+/**
+ * A button refused by the backend may stand on what someone else changed meanwhile: the tree is read
+ * again, and the buttons follow. Not after a lost connection, which would lose the tree on screen
+ * too, nor after the save of a form, which keeps what was typed.
+ */
+const useReadAgainOnRefusal = () => {
+  const queryClient = useQueryClient();
+  return (error: unknown): void => {
+    if (!isApiError(error) || error.status >= SERVER_FAILURE) return;
+    void queryClient.invalidateQueries({ queryKey: departmentKeys.all });
+  };
 };
 
 export const useCreateDepartmentMutation = () => useDepartmentWrite(createDepartment);
 
 export const useUpdateDepartmentMutation = () => useDepartmentWrite(updateDepartment);
 
-export const useDeactivateDepartmentMutation = () => useDepartmentWrite(deactivateDepartment);
+/** The check changes nothing. */
+export const useCheckDeactivationMutation = () =>
+  useMutation({ mutationFn: checkDepartmentDeactivation, onError: useReadAgainOnRefusal() });
 
-export const useReactivateDepartmentMutation = () => useDepartmentWrite(reactivateDepartment);
+export const useDeactivateDepartmentMutation = () =>
+  useDepartmentWrite(deactivateDepartment, useReadAgainOnRefusal());
 
-export const useDeleteDepartmentMutation = () => useDepartmentWrite(deleteDepartment);
+export const useReactivateDepartmentMutation = () =>
+  useDepartmentWrite(reactivateDepartment, useReadAgainOnRefusal());
+
+export const useDeleteDepartmentMutation = () =>
+  useDepartmentWrite(deleteDepartment, useReadAgainOnRefusal());
 
 /** The toast after a write: green with the code of the department, red for a refusal. */
 export const useDepartmentToast = () => {
   const { t } = useTranslation(['department', 'common']);
+  const { t: tDepartment } = useTranslation('department');
   const { showToast } = useToast();
+  const removedText = useDepartmentRemovedText();
   return {
     showDone: (key: string, { code }: Pick<IDepartment, 'code'>): void =>
       showToast(t(key, { ns: 'department', code })),
+    // 3e: the administrators are named only once they were told.
+    showSaved: ({ code, isHeadWithoutRoleReported }: IDepartmentSaved): void =>
+      showToast(
+        tDepartment('toast.saved', { code }),
+        'success',
+        isHeadWithoutRoleReported ? tDepartment('toast.headWithoutRole') : undefined,
+      ),
     showRefusal: (error: unknown): void => {
+      // 5c: the employees and the head on a line each.
+      const [staff, head] = describeStaffLeft(error, tDepartment);
+      if (staff) {
+        showToast(staff, 'destructive', head);
+        return;
+      }
       const { key, ns, parent } = getDepartmentRefusalText(error);
-      showToast(t(key, { ns, parent }), 'destructive');
+      showToast(removedText(error) ?? t(key, { ns, parent }), 'destructive');
     },
-  };
-};
-
-/** "Ngừng dùng" and "Dùng lại" act at once on the selected row (UC 4.7, step 5). */
-export const useDepartmentStatusWrites = () => {
-  const deactivate = useDeactivateDepartmentMutation();
-  const reactivate = useReactivateDepartmentMutation();
-  const { showDone, showRefusal } = useDepartmentToast();
-  return {
-    isPending: deactivate.isPending || reactivate.isPending,
-    deactivate: (department: IDepartment): void =>
-      deactivate.mutate(department.id, {
-        onSuccess: () => showDone('toast.deactivated', department),
-        onError: showRefusal,
-      }),
-    reactivate: (department: IDepartment): void =>
-      reactivate.mutate(department.id, {
-        onSuccess: () => showDone('toast.reactivated', department),
-        onError: showRefusal,
-      }),
   };
 };

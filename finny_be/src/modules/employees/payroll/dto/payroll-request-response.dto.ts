@@ -7,6 +7,7 @@ import {
   IPayrollApproval,
   IPayrollConfirmer,
   IPayrollRequestRow,
+  IPendingApprovalCompany,
   IPendingApprovalRow,
   ISubmittedPayrollRequest,
 } from '@finny/shared';
@@ -55,6 +56,9 @@ export class PayrollRequestRowResponseDto implements IPayrollRequestRow {
 
   @ApiProperty({ description: 'QT-44.2 g: the caller may open the document, and it is still kept' })
   canOpenDocument!: boolean;
+
+  @ApiProperty({ description: 'QT-44.2 f: labelled "Thiếu tệp"' })
+  isMissingFile!: boolean;
 }
 
 export class PayrollConfirmerResponseDto implements IPayrollConfirmer {
@@ -85,6 +89,16 @@ export class ApproverStatusResponseDto implements IApproverStatus {
   showsPendingApprovals!: boolean;
 }
 
+export class PendingApprovalCompanyResponseDto
+  extends CodedRefResponseDto
+  implements IPendingApprovalCompany
+{
+  @ApiProperty({
+    description: 'While false, nobody decides or withdraws the request (QT-16.2 b).',
+  })
+  isActive!: boolean;
+}
+
 export class PendingApprovalRowResponseDto implements IPendingApprovalRow {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -92,8 +106,8 @@ export class PendingApprovalRowResponseDto implements IPendingApprovalRow {
   @ApiProperty({ enum: EPayrollRequestKind })
   kind!: EPayrollRequestKind;
 
-  @ApiProperty({ type: CodedRefResponseDto })
-  company!: CodedRefResponseDto;
+  @ApiProperty({ type: PendingApprovalCompanyResponseDto })
+  company!: PendingApprovalCompanyResponseDto;
 
   @ApiProperty({ type: EmployeeRefResponseDto })
   employee!: EmployeeRefResponseDto;
@@ -106,6 +120,9 @@ export class PendingApprovalRowResponseDto implements IPendingApprovalRow {
 
   @ApiProperty()
   daysWaiting!: number;
+
+  @ApiProperty({ description: 'QT-44.2 f: labelled "Thiếu tệp"' })
+  isMissingFile!: boolean;
 }
 
 export class PayrollAccountViewResponseDto implements IPayrollAccountView {
@@ -158,8 +175,11 @@ export class PayrollApprovalResponseDto implements IPayrollApproval {
   @ApiProperty({ format: 'date-time' })
   submittedAt!: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Empty without a bank document' })
   documentName!: string;
+
+  @ApiProperty({ description: 'QT-44.7a a: labelled "Thiếu tệp", and still to confirm' })
+  isMissingFile!: boolean;
 
   @ApiProperty({
     type: PayrollAccountUserResponseDto,
@@ -167,6 +187,24 @@ export class PayrollApprovalResponseDto implements IPayrollApproval {
     description: 'QT-44.7b a: the record of another person the new number pays',
   })
   inUseBy!: PayrollAccountUserResponseDto | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'QT-44.7b f: when the account linked to the record was last changed or removed, in the last 90 days',
+  })
+  linkChangedAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      "QT-44.7b e: when someone else last changed the email of the sender's account, in the 90 days before the request",
+  })
+  senderEmailChangedAt!: string | null;
 
   @ApiProperty({ description: 'D3g: only "Từ chối" is left' })
   isOwnerLocked!: boolean;

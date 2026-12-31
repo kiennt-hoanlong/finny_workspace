@@ -1,14 +1,17 @@
 import { z } from 'zod';
 import { formatDay } from '../../common/rules/calendar';
+import { TASK_SUBJECT } from './cash-notice-templates';
 import { INoticeContent } from './notice-content';
 import {
   ENotificationKind,
   ICompanyLostLastHolderNotice,
   IJobFailedNotice,
+  ILeaverAdvanceNotice,
   IMonthlyReportNotice,
   IPayrollAccountChangedNotice,
   IPayrollAccountDuplicateNotice,
   IResignationControlNotice,
+  IResignationMistakenNotice,
   IResignationRecordedNotice,
 } from './notification-kinds';
 
@@ -50,6 +53,17 @@ const resignationControlSchema = z.object({
   lastDay: calendarDay,
   at: isoMoment,
 }) satisfies z.ZodType<IResignationControlNotice>;
+
+const leaverAdvanceSchema = z.object({
+  employeeCode: z.string(),
+  employeeName: z.string(),
+  lastDay: calendarDay,
+}) satisfies z.ZodType<ILeaverAdvanceNotice>;
+
+const resignationMistakenSchema = z.object({
+  employeeName: z.string(),
+  lastDay: calendarDay,
+}) satisfies z.ZodType<IResignationMistakenNotice>;
 
 const payrollDuplicateSchema = z.object({
   actor: z.string(),
@@ -113,7 +127,7 @@ const composeResignationMail = (
   subject: 'Finny: hồ sơ nhân viên của bạn',
   text: notice.isCancelled
     ? `Ngày nghỉ việc trên hồ sơ ${notice.employeeCode} tại ${notice.companyName} vừa được hủy lúc ${formatDateTime(new Date(notice.at))}`
-    : `Hồ sơ nhân viên ${notice.employeeCode} tại ${notice.companyName} vừa được ghi nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastDay)}. Tài khoản sẽ bị khóa lúc 00:00 ${formatNextDay(notice.lastDay)} nếu bạn không còn làm ở công ty nào khác. Nếu không đúng, hãy báo ngay Tổng giám đốc`,
+    : `Hồ sơ nhân viên ${notice.employeeCode} tại ${notice.companyName} vừa được ghi nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastDay)}. Tài khoản sẽ bị khóa lúc 00:00 ${formatNextDay(notice.lastDay)} nếu bạn không còn làm ở pháp nhân nào khác. Nếu không đúng, hãy báo ngay bộ phận Nhân sự`,
 });
 
 /**
@@ -137,6 +151,20 @@ export const composeEmployeeMail = (
         notice,
         `ghi nghỉ việc cho ${notice.employeeCode} ${notice.employeeName} tại ${notice.companyName}, ngày làm việc cuối cùng ${formatDay(notice.lastDay)},`,
       );
+    }
+    case ENotificationKind.LeaverAdvance: {
+      const notice = leaverAdvanceSchema.parse(payload);
+      return {
+        subject: TASK_SUBJECT,
+        text: `${notice.employeeCode} ${notice.employeeName} nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastDay)}, còn khoản tạm ứng chưa hoàn. Hãy thu hồi trước khi trả lương cuối. Hãy xem số dư tạm ứng ở sổ chi tiết theo đối tượng`,
+      };
+    }
+    case ENotificationKind.ResignationMistaken: {
+      const notice = resignationMistakenSchema.parse(payload);
+      return {
+        subject: TASK_SUBJECT,
+        text: `Ngày nghỉ việc ${formatDay(notice.lastDay)} của ${notice.employeeName} bị ghi nhầm và đã được bỏ. Hãy mở khóa tài khoản và gán lại vai trò nếu đã gỡ`,
+      };
     }
     case ENotificationKind.PayrollAccountDuplicateControl: {
       const notice = payrollDuplicateSchema.parse(payload);

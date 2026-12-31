@@ -1,6 +1,6 @@
 import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
 
-import { getCompanyShortName } from '@/features/auth';
+import { findCompanyName } from '@/features/auth';
 import { getVnDaysSince } from '@/lib';
 
 import { EPendingApprovalKind } from './config';
@@ -24,26 +24,23 @@ interface IApprovalSources {
 
 type TNameCompany = (company: IApprovalCompany) => IApprovalCompany;
 
-/**
- * The two APIs name one company differently, by its short name or in full, so its name comes from
- * the header's list; a company outside it keeps the name the API gives.
- */
-const nameCompaniesAs = (companies: IWorkingCompany[]): TNameCompany => {
-  const names = new Map(companies.map((company) => [company.id, getCompanyShortName(company)]));
-  return ({ id, name }) => ({ id, name: names.get(id) ?? name });
-};
+/** Only the name comes from the header's list: the request says whether its company is active. */
+const nameCompaniesAs =
+  (companies: IWorkingCompany[]): TNameCompany =>
+  ({ id, name, isActive }) => ({ id, name: findCompanyName({ id, name }, companies), isActive });
 
 const toPayrollApproval = (
-  { id, company, employee, submittedBy, submittedAt, daysWaiting }: IPendingApprovalRow,
+  { company, submittedAt, ...row }: IPendingApprovalRow,
   nameCompany: TNameCompany,
 ): IPendingPayrollApproval => ({
-  kind: EPendingApprovalKind.PayrollAccount,
-  id,
+  id: row.id,
   company: nameCompany(company),
-  submittedBy,
+  submittedBy: row.submittedBy,
   submittedAt: new Date(submittedAt),
-  daysWaiting,
-  employee,
+  daysWaiting: row.daysWaiting,
+  employee: row.employee,
+  isMissingFile: row.isMissingFile,
+  kind: EPendingApprovalKind.PayrollAccount,
 });
 
 const toCodeChangeApproval = (
@@ -88,11 +85,13 @@ export const mergePendingApprovals = ({
 
 export const filterPendingApprovals = (
   rows: TPendingApproval[],
-  { kind, companyId }: IPendingApprovalFilter,
+  { kind, companyId, isMissingFile }: IPendingApprovalFilter,
 ): TPendingApproval[] =>
   rows.filter(
     (row) =>
-      (kind === null || row.kind === kind) && (companyId === null || row.company.id === companyId),
+      (kind === null || row.kind === kind) &&
+      (companyId === null || row.company.id === companyId) &&
+      (!isMissingFile || (row.kind === EPendingApprovalKind.PayrollAccount && row.isMissingFile)),
   );
 
 /** The companies the rows belong to, each one once. */

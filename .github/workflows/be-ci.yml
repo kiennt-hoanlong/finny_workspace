@@ -57,7 +57,6 @@ jobs:
       - uses: ./.github/actions/setup-be
       - run: pnpm test:cov
 
-  # Postgres and Redis on the ports of docker-compose.test.yml, so the suite needs no settings here.
   # The suite runs on one worker against one database, so it is split by file across jobs, each
   # with its own stack. Add a shard to the list when the slowest one grows past ~10 minutes.
   integration:
@@ -75,28 +74,43 @@ jobs:
           POSTGRES_USER: finny
           POSTGRES_PASSWORD: finny
           POSTGRES_DB: finny_test
+        # Docker picks a free host port: a fixed one in the ephemeral range (32768-60999) is at
+        # times already held by an outgoing connection of the runner. `Point the suite at the
+        # stack` passes the ports on.
         ports:
-          - 55432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U finny -d finny_test"
           --health-interval 2s --health-timeout 3s --health-retries 20
       redis:
         image: redis:7-alpine
         ports:
-          - 56379:6379
+          - 6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 2s --health-timeout 3s --health-retries 20
-    env:
-      DATABASE_URL: postgresql://finny:finny@localhost:55432/finny_test?schema=public
     steps:
       - uses: actions/checkout@v4
       # The Cloud Storage emulator of docker-compose.test.yml. A service container takes no
-      # arguments, so it is started here.
+      # arguments, so it is started here, on a port below the ephemeral range: the emulator has
+      # to be told its address before it starts.
       - name: Start the Cloud Storage emulator
         run: >-
-          docker run -d --name gcs -p 54443:4443 fsouza/fake-gcs-server:1.52
-          -scheme http -port 4443 -public-host localhost:54443 -backend memory
+          docker run -d --name gcs -p 4443:4443 fsouza/fake-gcs-server:1.52
+          -scheme http -port 4443 -public-host localhost:4443 -backend memory
+      # The suite reads E2E_* (test/support/env.ts); the migration steps read DATABASE_URL.
+      - name: Point the suite at the stack
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+        run: |
+          database_url="postgresql://finny:finny@localhost:$POSTGRES_PORT/finny_test?schema=public"
+          {
+            echo "DATABASE_URL=$database_url"
+            echo "E2E_DATABASE_URL=$database_url"
+            echo "E2E_REDIS_URL=redis://localhost:$REDIS_PORT/0"
+            echo "E2E_GCS_API_ENDPOINT=http://localhost:4443"
+          } >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-be
       # The backend container runs `prisma migrate deploy` before it starts: a migration that fails
       # here would keep the next deploy from coming up.

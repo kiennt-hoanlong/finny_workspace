@@ -14,6 +14,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { findEntryRateIssues, mergeDocumentInfoIssues } from './journal-entry-draft.rules';
@@ -111,6 +112,7 @@ export class PayrollImportPostingService {
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
     private readonly reads: PayrollImportReadsService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   async post(
@@ -474,7 +476,11 @@ export class PayrollImportPostingService {
     });
   }
 
-  /** QT-05, QT-13, as `postingValuesOf` gave them to the checksums: one statement a partner, an item. */
+  /**
+   * QT-05, QT-13, as `postingValuesOf` gave them to the checksums, and the name of each employee
+   * (FIN-01 QT-21 l), which the checksums leave out: one statement a partner, an item, and
+   * one for every name.
+   */
   private async keepPostingValues(
     tx: TTx,
     drafts: readonly IImportDraft[],
@@ -492,6 +498,19 @@ export class PayrollImportPostingService {
         where: { journalEntryId, expenseItemId },
         data: { deductibleAtPosting: isDeductible },
       });
+    }
+    const nameChanges = await this.postingNames.findLastChanges(
+      tx,
+      drafts.flatMap(({ lines }) => lines.map(({ employeeId }) => employeeId)),
+    );
+    if (nameChanges.size > 0) {
+      await tx.$executeRaw`
+        UPDATE "journal_entry_lines" AS l
+        SET "employeeNameLogSeq" = c."seq"
+        FROM unnest(${[...nameChanges.keys()]}::text[], ${[...nameChanges.values()]}::integer[])
+          AS c("employeeId", "seq")
+        WHERE l."journalEntryId" = ANY(${drafts.map(({ id }) => id)})
+          AND l."employeeId" = c."employeeId"`;
     }
   }
 

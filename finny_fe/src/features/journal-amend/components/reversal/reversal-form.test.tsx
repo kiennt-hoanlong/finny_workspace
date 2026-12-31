@@ -93,12 +93,14 @@ describe('ReversalForm', () => {
     );
     renderForm();
 
+    await userEvent.clear(screen.getByLabelText('Ngày hạch toán'));
     await userEvent.click(screen.getByRole('button', { name: 'Ghi sổ bút toán đảo' }));
 
     expect(
-      await screen.findByText(
-        'Bạn chưa nhập căn cứ quy định. Hãy nhập căn cứ rồi bấm Ghi sổ bút toán đảo',
-      ),
+      await screen.findByText('Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán'),
+    ).toBeVisible();
+    expect(
+      await screen.findByText('Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định'),
     ).toBeVisible();
     expect(
       screen.getByText('Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi bấm Ghi sổ bút toán đảo'),
@@ -261,7 +263,7 @@ describe('ReversalForm', () => {
     await fillAndSend();
 
     await expectDayRefused(postingDate, 'Ngày hạch toán', '31/06/2027');
-    expect(screen.queryByText(/Bạn chưa chọn ngày hạch toán/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chưa nhập Ngày hạch toán/)).not.toBeInTheDocument();
     expect(sent).toEqual([]);
     expect(asked.filter((day) => day.includes('/'))).toEqual([]);
   });

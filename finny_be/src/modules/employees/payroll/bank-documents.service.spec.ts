@@ -1,12 +1,20 @@
 import { EApiErrorCode } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { BLANK_PDF } from '../../../../test/support/documents';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { PrismaService } from '../../../database/prisma.service';
+import type * as DocumentCheck from '../../../storage/document-check';
+import { findDocumentRefusal } from '../../../storage/document-check';
 import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../../../storage/file-storage.service';
 import { BankDocumentsService } from './bank-documents.service';
 
-const pdf = Buffer.from('%PDF-1.7 bank document');
+jest.mock('../../../storage/document-check', () => {
+  const actual = jest.requireActual<typeof DocumentCheck>('../../../storage/document-check');
+  return { ...actual, findDocumentRefusal: jest.fn(actual.findDocumentRefusal) };
+});
+
+const pdf = BLANK_PDF;
 
 describe('BankDocumentsService', () => {
   const storedFile = { create: jest.fn() };
@@ -17,7 +25,8 @@ describe('BankDocumentsService', () => {
   );
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    jest.clearAllMocks();
+    storage.save.mockReset();
     storage.save.mockResolvedValue('key-1');
     storedFile.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({ id: 'doc-1', fileName: data.fileName, sizeBytes: data.sizeBytes }),
@@ -87,6 +96,17 @@ describe('BankDocumentsService', () => {
     expect(refusal?.code).toBe(EApiErrorCode.UploadFileNotStored);
     expect(refusal?.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
     expect(storedFile.create).not.toHaveBeenCalled();
+  });
+
+  it('answers "not stored" when the file could not be checked, and keeps nothing (TASK-1492)', async () => {
+    jest.mocked(findDocumentRefusal).mockRejectedValueOnce(new Error('Cannot find pdf.mjs'));
+
+    const refusal = await refusalOf(
+      service.upload('qc-1', { originalname: 'a.pdf', size: pdf.length, buffer: pdf }),
+    );
+
+    expect(refusal?.code).toBe(EApiErrorCode.UploadFileNotStored);
+    expect(storage.save).not.toHaveBeenCalled();
   });
 
   describe('attaching a document to a request (R52)', () => {

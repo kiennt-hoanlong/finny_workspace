@@ -29,6 +29,7 @@
     "unpost": "Bỏ ghi sổ",
     "reopen": "Mở lại",
     "export": "Xuất dữ liệu",
+    "approve": "Duyệt",
     "lock_period": "Khóa kỳ",
     "change_policy": "Đổi chính sách",
     "confirm_difference": "Xác nhận chênh lệch"
@@ -52,7 +53,8 @@
     "remove": "Gỡ",
     "removeLabel": "Gỡ vai trò {{role}}",
     "assign": "Gán vai trò",
-    "selfAssign": "Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác"
+    "selfAssign": "Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác",
+    "administratorExtras": "Quản trị viên chỉ được giữ thêm Quản lý và Người lập phiếu"
   },
   "assign": {
     "title": "Gán vai trò tại {{company}}",
@@ -63,33 +65,69 @@
     "block": {
       "ASSIGNED": "Đã gán",
       "FORBIDDEN_PAIR": "Cặp vai trò bị cấm",
-      "CEO": "Không gán trên màn hình"
+      "CEO": "Không gán trên màn hình",
+      "EMPLOYEE_NOT_LINKED": "Chưa nối hồ sơ nhân viên"
     },
     "cancel": "Hủy",
     "save": "Lưu",
     "resigned": "{{name}} đã có ngày nghỉ việc {{date}} tại {{company}}. Hãy hủy ngày nghỉ việc hoặc chờ người này làm việc lại rồi mới gán vai trò",
     "notSaved": "Chưa lưu vai trò nào.",
-    "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}",
-    "doneDetail": "Người này đã bị đăng xuất khỏi mọi thiết bị; lần đăng nhập sau dùng vai trò mới.",
+    "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}. Người này đã bị đăng xuất khỏi mọi thiết bị",
     "dualRole": {
       "title": "Được kiêm nhiệm",
-      "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì công ty nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Vẫn gán?",
-      "cancel": "Hủy",
-      "confirm": "Vẫn gán"
+      "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì pháp nhân nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gán?",
+      "cancel": "Không",
+      "confirm": "Vẫn gán",
+      "administratorQuestion": "Pháp nhân này được phép cho quản trị viên giữ thêm việc {{roles}}, vì pháp nhân nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gán?"
+    },
+    "error": {
+      "assigned": "Vai trò {{role}} đã được gán cho {{name}} tại {{company}}. Hãy tải lại trang",
+      "pairWithDirector": "Không gán được vì một người không được vừa là {{accounting}} vừa là {{other}} (kiểm soát nội bộ của Finny). Hãy chọn vai trò khác",
+      "pairWithCashier": "Không gán được vì một người không được vừa là {{accounting}} vừa là {{other}} (Luật Kế toán). Hãy chọn vai trò khác",
+      "administratorExtra": "Không gán được vì quản trị viên chỉ được giữ thêm Quản lý và Người lập phiếu. Hãy chọn vai trò khác",
+      "notDualRole": "Pháp nhân này chưa đánh dấu Được kiêm nhiệm. Quản trị viên chỉ được giữ thêm vai trò Quản lý và Người lập phiếu khi pháp nhân đã đánh dấu. Hãy chọn vai trò khác",
+      "director": "Quản trị viên không gán được vai trò Tổng giám đốc. Hãy báo Tổng giám đốc Hoàn Long ký văn bản để đội phát triển gán",
+      "locked": "Tài khoản này đã bị khóa nên không gán được vai trò. Hãy mở khóa trước",
+      "noEmployeeRecord": "Tài khoản này chưa nối hồ sơ nhân viên nào. Hãy nhờ bộ phận Nhân sự thêm hoặc nối hồ sơ trước khi gán vai trò {{roles}}",
+      "failed": "Gán vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
     }
   },
   "remove": {
     "title": "Gỡ vai trò",
     "deed": "Gỡ vai trò {{role}}",
-    "question": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
-    "submit": "Gỡ",
-    "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}"
+    "question": {
+      "plain": {
+        "other": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
+        "own": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Tiếp tục?"
+      },
+      "head": {
+        "other": "{{name}} đang là trưởng phòng của {{departments}}. Sau khi gỡ, phiếu mới của các phòng ban này do Tổng giám đốc duyệt; phiếu đang chờ người này duyệt cần Tổng giám đốc chuyển người duyệt. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gỡ?",
+        "own": "{{name}} đang là trưởng phòng của {{departments}}. Sau khi gỡ, phiếu mới của các phòng ban này do Tổng giám đốc duyệt; phiếu đang chờ người này duyệt cần Tổng giám đốc chuyển người duyệt. Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gỡ?"
+      }
+    },
+    "submit": {
+      "plain": {
+        "other": "Gỡ",
+        "own": "Đồng ý"
+      },
+      "head": {
+        "other": "Vẫn gỡ",
+        "own": "Vẫn gỡ"
+      }
+    },
+    "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}",
+    "error": {
+      "lastAdministrator": "{{name}} là quản trị viên duy nhất của {{company}}. Hãy gán vai trò Quản trị cho người khác trước khi gỡ",
+      "lastDirector": "Đây là người giữ vai trò Tổng giám đốc đang hoạt động cuối cùng của pháp nhân. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước",
+      "chiefAccountant": "{{name}} đang là kế toán trưởng của {{company}}. Hãy chọn kế toán trưởng khác ở màn hình Khai báo pháp nhân trước khi gỡ vai trò",
+      "failed": "Gỡ vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    }
   },
   "endSessions": {
     "action": "Kết thúc tất cả phiên",
     "question": "Kết thúc {{count}} phiên đang mở của {{name}}?",
-    "cancel": "Hủy",
-    "submit": "Kết thúc",
+    "cancel": "Không",
+    "submit": "Kết thúc tất cả phiên",
     "done": "Đã kết thúc {{count}} phiên đăng nhập"
   },
   "matrix": {
@@ -101,8 +139,11 @@
     "summary": "{{description}} · {{count}} người đang giữ",
     "editing": "{{summary}} · đang sửa",
     "module": "Phân hệ",
+    "row": "{{code}} {{name}}",
     "cell": "{{action}}, {{module}}",
-    "locked": "Khóa cứng",
+    "lockedOn": "luôn bật",
+    "lockedOff": "luôn tắt",
+    "absent": "Phân hệ không có hành động này",
     "legend": "Ô có dấu chọn: bấm để bật, tắt. Ô có ổ khóa: khóa cứng, không bấm được. Ô tô nền: đã đổi, chưa lưu. Ô xám: phân hệ không có hành động này.",
     "cancel": "Hủy",
     "save": "Lưu",
@@ -115,6 +156,63 @@
       "DIRECTOR_ALWAYS_ON": "Tổng giám đốc luôn xem được rà soát quyền, sổ kế toán và nhật ký",
       "ADMINISTRATOR_NO_HR_WRITE": "Quản trị viên không ghi phòng ban, hồ sơ nhân viên"
     },
+    "refusal": {
+      "viewRequired": "Phân hệ này còn quyền khác đang bật. Hãy tắt các quyền đó trước khi tắt quyền Xem",
+      "ownRole": "Bạn đang giữ vai trò này nên không bật thêm được quyền ở phân hệ có số liệu kế toán hoặc tài khoản ngân hàng của đối tác. Hãy nhờ quản trị viên khác, hoặc gỡ vai trò này của chính bạn trước (4.9)"
+    },
+    "meaning": {
+      "FIN-01": {
+        "view": "Xem các màn hình quản trị, rà soát quyền, phiên và lượt đăng nhập. Xem lịch sử thay đổi của người dùng, vai trò, pháp nhân. Mở, tải xuống tệp căn cứ. In bảng rà soát quyền",
+        "create": "Thêm người dùng, pháp nhân",
+        "update": "Sửa người dùng, pháp nhân. Cấp lại mật khẩu tạm. Gán, gỡ vai trò. Sửa tên và mô tả vai trò. Sửa ma trận quyền. Kết thúc phiên của người khác",
+        "delete": "Khóa, mở khóa tài khoản. Gỡ khóa tạm. Ngừng hoạt động, hoạt động lại pháp nhân"
+      },
+      "FIN-01-HR": {
+        "view": "Xem phòng ban, hồ sơ nhân viên. Xem lịch sử thay đổi của phòng ban, hồ sơ. Xem các đề nghị đổi tài khoản nhận lương của hồ sơ. Bấm \"Hiện\" xem đủ số đã che, bấm \"Ẩn\" để che lại: chỉ người giữ vai trò Nhân sự, Kế toán trưởng tại pháp nhân của hồ sơ",
+        "create": "Thêm phòng ban, hồ sơ nhân viên",
+        "update": "Sửa phòng ban, hồ sơ. Nối, đổi, bỏ tài khoản người dùng của hồ sơ. Ghi nhận nghỉ việc, sửa hoặc hủy ngày nghỉ việc. \"Làm việc lại\", \"Sửa ngày nghỉ ghi nhầm\", \"Sửa ngày làm việc lại\", \"Hủy làm việc lại\"",
+        "delete": "Ngừng dùng, dùng lại, xóa phòng ban. Xóa hồ sơ"
+      },
+      "FIN-02": {
+        "view": "Xem và tìm tất cả danh mục, xem lịch sử khóa kỳ",
+        "create": "Thêm mới mục danh mục và mở năm tài chính",
+        "update": "Sửa mục danh mục đã có, sửa dòng tra của bảng tra tài khoản MISA cũ, kích hoạt hạng mục chi phí, thiết lập quy tắc đánh số chứng từ",
+        "delete": "Ngừng dùng, dùng lại, xóa danh mục",
+        "lock_period": "Khóa kỳ kế toán",
+        "reopen": "Mở lại kỳ đã khóa",
+        "change_policy": "Đổi tham số kiểm soát; chọn mức kiểm soát lập tay khác mức điền sẵn khi thêm tài khoản",
+        "export": "Xuất Sổ Nhật ký chung sang MISA, chốt version MISA ở FIN-13, và nút \"Xuất ra Excel\" của hệ thống tài khoản, bảng tra tài khoản MISA cũ, hạng mục chi phí"
+      },
+      "FIN-03": {
+        "view": "Xem và tìm đối tác, chọn đối tác trên chứng từ",
+        "create": "Thêm đối tác, tạo nhanh đối tác trên chứng từ, nhập danh bạ từ Excel. Xử lý dòng Chờ chọn của lượt nhập, thêm đề xuất gộp",
+        "update": "Sửa đối tác, gửi yêu cầu đổi mã. Thêm và sửa tài khoản ngân hàng, đổi tài khoản ngân hàng mặc định, sửa thiết lập theo pháp nhân. Xóa tên gọi khác, xóa mã cũ lưu từ dòng nhập Excel, tải tệp gốc của lượt nhập, gắn và gỡ tệp, thêm và sửa nhóm đối tác, bấm \"Hiện\" để xem đủ số đã che",
+        "delete": "Ngừng dùng, dùng lại, xóa đối tác; ngừng dùng, dùng lại, xóa tài khoản ngân hàng",
+        "export": "Xuất danh bạ ra Excel theo mẫu nhập danh mục của MISA"
+      },
+      "FIN-04": {
+        "view": "Xem thông báo đã gửi",
+        "create": "Chưa có việc nào dùng ô này",
+        "update": "Gửi lại thông báo Gửi lỗi",
+        "delete": "Gỡ liên kết Lark của người khác"
+      },
+      "FIN-13": {
+        "view": "Xem bút toán và sổ, bảng cân đối số phát sinh, số dư theo đối tượng, bảng kê bút toán đã hủy, kết quả đối soát. Truy vết tới tệp chứng từ. In sổ, bảng kê, phiếu kế toán. Chọn xem sổ theo version gốc hoặc version MISA. Xuất Excel sổ cái, sổ chi tiết, bảng cân đối số phát sinh, số dư theo đối tượng",
+        "create": "Thêm bút toán nháp. Nhân bản, lập lại bút toán đúng sau khi ghi đảo. Nhập tệp Excel bảng lương nhập bù và tệp bút toán nhập bù. Xóa lần nhập chưa ghi sổ",
+        "update": "Sửa bút toán nháp",
+        "delete": "Xóa bút toán nháp chưa từng ghi sổ",
+        "post": "Ghi sổ bút toán, lưu và ghi sổ. Ghi đảo khi quy định bắt buộc phải đảo. Sửa chỉ tiêu lưu chuyển tiền trên dòng tiền khi kỳ còn mở. Ghi sổ lần nhập bảng lương nhập bù và lần nhập bút toán nhập bù",
+        "amend_posted": "Sửa thẳng bút toán đã ghi sổ ở kỳ chưa khóa và hủy bút toán. Hủy lần nhập đã ghi sổ. Sửa bút toán ở version MISA, trả bút toán về như sổ gốc và xử lý bút toán có version gốc đã đổi",
+        "confirm_difference": "Xác nhận đã xử lý chênh lệch đối soát số dư. Tính lại số dư từ sổ"
+      },
+      "FIN-21": {
+        "view": "Tra nhật ký và mở màn hình \"Kho tệp\"",
+        "create": "Chưa có việc nào dùng ô này",
+        "update": "Đưa vào lưu trữ ở màn hình Kho tệp các tệp không thuộc kỳ nào",
+        "delete": "Hủy tệp đã quá hạn lưu trữ",
+        "export": "Xuất nhật ký và xuất danh sách ở màn hình \"Kho tệp\""
+      }
+    },
     "preview": {
       "title": "Lưu quyền của vai trò {{role}}",
       "description": "Ma trận quyền dùng chung cho mọi pháp nhân.",
@@ -125,12 +223,6 @@
       "cell": "{{module}} › {{action}}",
       "notice": "Bật ô ở hàng {{modules}} gửi ngay thông báo kiểm soát cho Tổng giám đốc của mọi pháp nhân",
       "noticeDetail": "Lần đổi này vào báo cáo cuối tháng."
-    },
-    "leave": {
-      "title": "Thay đổi chưa lưu sẽ mất. Vẫn rời đi?",
-      "description": "Có {{count}} ô quyền của vai trò {{role}} chưa lưu.",
-      "stay": "Ở lại",
-      "confirm": "Rời trang"
     },
     "holdersOnly": "{{count}} người đang giữ"
   },

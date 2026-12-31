@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
-Last synced: 2026-12-28
+Last run: 2026-12-29 (R29, E89, E90 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E62, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
+Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-04-them-va-sua-nguoi-dung.md, uc-4-05-khoa-va-mo-khoa-nguoi-dung.md, sequences.md biểu đồ 5, 6, 12 -->
@@ -7,6 +7,58 @@ Last synced: 2026-12-28
 <!-- Nguồn TASK-1360, phần sửa sai sót khi code (2026-12-28): rules.md QT-10a a, b, f và Bảng 3.8 dòng "Người dùng (4.4)"; uc-4-05 Điều kiện trước và bước 1 của luồng khóa khẩn; finny-tai-lieu-ba docs/r0-fin-01.md @250bcb0 (hai dòng này không đổi) -->
 
 Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tám tài khoản). QT là quản trị viên của cả hai pháp nhân, đang làm việc ở Mindra. QC là Trưởng bộ phận QC (Quản lý, Người lập phiếu ở Mindra, trưởng phòng Bộ phận QC). NS là trưởng bộ phận nhân sự (vai trò Nhân sự ở cả hai pháp nhân). TGĐ là Tổng giám đốc Hoàn Long, GĐ là Giám đốc Mindra.
+
+Coverage của TASK-1419 (H63 đến H65, E51 đến E61, X1): đổi họ tên của tài khoản. Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, QT-21 l; phần lưu nhật ký: FIN-21, quy-tac.md cùng bản. Bảng ảnh hưởng ở `plan.md`, mục TASK-1419.
+
+Đối chiếu từng câu:
+
+| Câu của đặc tả | Vị trí | Case |
+| --- | --- | --- |
+| "Hồ sơ đã nối tài khoản thì ô Họ và tên trên hồ sơ chỉ xem" | QT-21 l | TC-09 H05 |
+| "luôn lấy từ tài khoản" | QT-21 l | H63, H65, E54, E60 |
+| "Hồ sơ chưa nối thì người giữ vai trò Nhân sự sửa" | QT-21 l | Ngoài phạm vi: có từ TASK-1138 (TC-09), không đổi |
+| "Chứng từ đã ghi giữ họ tên lúc ghi" | QT-21 l | H64, E51, E52, E53, E56, E59, X1 |
+| "đổi họ tên chỉ đổi chỗ hiện tên hiện tại (Bảng 4.4, trường 2)" | QT-21 l | H63, H64 (bút toán nháp), X1 |
+| "Hiện trên chứng từ" | Bảng 4.4, dòng 2 | H64 |
+| "Hồ sơ nhân viên đã nối tài khoản luôn lấy họ tên này (QT-21l)" | Bảng 4.4, dòng 2 | H63, H65, E54, E60 |
+| "Đổi họ tên chỉ đổi chỗ hiện tên hiện tại (danh sách, hồ sơ đã nối, ô chọn người)" | Bảng 4.4, dòng 2 | H63, X1 |
+| "Chứng từ đã ghi giữ họ tên lúc ghi" | Bảng 4.4, dòng 2 | H64, E51, E52, E56, X1 |
+| "Người giữ vai trò Tổng giám đốc đổi họ tên thì gửi thông báo kiểm soát (Bảng 3.3a)" | Bảng 4.4, dòng 2 | H09 (có sẵn, đã chạy lại) |
+| "Chữ, tối đa 200 ký tự" | Bảng 4.4, dòng 2 | E61, E05 |
+| "Nhật ký giữ 10 năm" | FIN-21, quy-tac.md | E57. Đặc tả không nói chứng từ hiện tên nào khi dòng đổi tên đã bị xóa |
+
+| Nhóm | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | `PATCH /users/:id`; lệnh cập nhật dữ liệu; migration | 3/3 | H63, H65, E53 |
+| Trường nhập | Không có trường mới. Họ tên dài nhất (200 ký tự) đi sang hồ sơ và bút toán | 1/1 | E61; các vùng khác của ô Họ và tên: case cũ của story |
+| Quy tắc nhiều điều kiện | Lưu có đổi họ tên hay không × lưu được hay bị từ chối | 3/3 cột có nghĩa | H63, E55 |
+| Thực thể có vòng đời | Bút toán: nháp, ghi sổ, sửa (giữ người, đổi người, đổi lại), đảo, hủy (bảng lương); hồ sơ: đang làm, đã nghỉ việc | 5/5, 2/2 | H64, E51, E52, E56; H63 |
+| Mốc thời gian | Nhật ký hết hạn lưu | 1/1 | E57 |
+| Trạng thái dùng chung | Nối hồ sơ lúc đang đổi tên (hai thứ tự); việc nền lúc đang đổi tên | 3/3 | E54, E58 |
+| Phụ thuộc bên ngoài | Không có: chỉ ghi database, trong một giao dịch | — | — |
+| Danh sách | Tìm nhân viên theo tên mới. Ô tìm của sổ chi tiết chỉ tìm số bút toán, số chứng từ, diễn giải nên không đổi | 1/1 | X1 |
+| Phân quyền và phạm vi dữ liệu | Hồ sơ của mọi pháp nhân đổi theo, hồ sơ của người khác không đổi. Ai được sửa người dùng: không đổi | 2/2 | H63 |
+| Nhánh của biểu đồ | Không có: biểu đồ sửa người dùng không thêm nhánh | — | — |
+| Câu chữ và chi tiết của yêu cầu | Bảng đối chiếu ở trên | 12/12 | Bảng trên |
+| Điều hướng | Không có: lưu xong vẫn ở trang chi tiết, không thêm trang hay lần chuyển nào | — | — |
+| Bàn phím và tiêu điểm | Không có: không đổi thành phần nào của hộp Sửa người dùng | — | — |
+| Trạng thái đổi khi trang đang mở | Màn khác đã đọc trong cùng ứng dụng thì đọc lại; Nhân sự đang mở biểu mẫu hồ sơ rồi bấm Lưu | 2/2 | H63, E60 |
+| Tương tác với phần khác | Hồ sơ nhân viên, phòng ban, tìm nhân viên khi lập bút toán, bút toán, sổ chi tiết | 5/5 | X1 (`../TC-lien-story.md`), bảng ảnh hưởng ở `plan.md` |
+| Trạng thái của giao diện | Không có: không thêm vùng tải dữ liệu, nút Lưu không đổi | — | — |
+| Dữ liệu đang nhập dở | Không đổi cách hỏi rời đi; chạy lại case cũ vì sửa cùng hook | 7/7 | H51 đến H57 |
+| Hiển thị và định dạng | Tên có dấu, dấu nháy, mã HTML giữ nguyên chữ đã gõ. Không thêm ô hay cột | 1/1 | E61 |
+| Nhật ký và dấu vết | Thành công: một dòng cho mỗi hồ sơ, đúng pháp nhân; không đổi tên hoặc bị từ chối: không dòng nào của hồ sơ; lệnh cập nhật: dòng ghi người chạy | 4/4 | H63, E55, H65 |
+| Kích thước màn hình | Không có: không đổi bố cục | — | — |
+| Ngôn ngữ | Không có: không thêm chữ trên màn hình | — | — |
+| Thư và thông báo gửi đi | Không có thư mới; thông báo đổi họ tên của Tổng giám đốc (Bảng 3.3a) giữ nguyên | — | H09 |
+| Việc chạy theo giờ | Việc 00:00: thứ tự khóa đổi, kết quả không đổi | 1/1 | E58; các case khác của việc này: chạy lại `scheduled-jobs.e2e-spec.ts` |
+| Dữ liệu cũ và nâng cấp | Bút toán cũ: chưa sửa, sửa giữ người, sửa đổi người; giá trị sót lại sau khi quay về bản trước; hồ sơ đã lệch tên; chạy lại không đổi gì. Bản backend ngay trước vẫn ghi được: cột mới cho phép trống, bản đó không gửi cột này; phần nó để trống do E53, E59 sửa | 6/6 | E53, E59, H65 |
+| Nhiều tab, nhiều thiết bị | Hai quản trị viên cùng sửa; Nhân sự và quản trị viên cùng sửa một người | 2/2 | E55, E60 |
+| Bảo mật ở đầu vào | Mã HTML, dấu nháy, ký tự `%`, `_`, `\` trong họ tên; không nhận mã định danh mới | 1/1 | E61 |
+| Tải lớn và tốc độ | Câu lệnh điền dữ liệu: 540.000 dòng, 18.000 lần sửa, khoảng 6 giây | 1/1 | Đo tay, ghi ở `docs/operations.md` mục 5 |
+| Khả năng tiếp cận | Không có: không thêm hay đổi thành phần giao diện | — | — |
+| Trình duyệt và thiết bị | Chrome. Trình duyệt khác: ngoài phạm vi, dự án chỉ cam kết Chrome | — | Chưa chạy trên ứng dụng thật |
+| Mạng chậm, mất mạng | Lưu lúc mất mạng, trả lời tới muộn: không đổi, chạy lại case cũ vì sửa cùng hook | 2/2 | R51, H56 |
 
 Coverage của phần bổ sung TASK-1360 (H29 đến H32, E13 đến E22, R19 đến R22), theo bản BA ngày 2026-12-25 (finny-tai-lieu-ba `docs/r0-fin-01.md`, commit `5f69317`): QT-10a e, Bảng 3.7, UC 4.5 M1b và kiểm thêm 5. Trong các case này: QT2 và QT3 là hai quản trị viên khác của Mindra, có ô Xóa của FIN-01; "bị khóa khẩn" là GĐ đã bấm Khóa khẩn và nhập lại mật khẩu. Cuối ô thao tác ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật. Các case cũ của file chưa có bảng coverage.
 
@@ -47,7 +99,7 @@ Coverage của phần bổ sung TASK-1358 (H33 đến H40, E23 đến E40, R23 �
 | Bảng quyết định | Ai xem được: có ô Xem FIN-01 tại pháp nhân đang làm việc hay không × người dùng trong phạm vi quản lý, có vai trò ở pháp nhân khác người xem có quyền Xem, chỉ mở được theo QT-10a f, ngoài phạm vi | 5/5 cột | H33, E27, E28, R23, R24, R25 |
 | Phân quyền | Lần gán, gỡ vai trò theo pháp nhân người xem có quyền Xem; xét lại ở mỗi yêu cầu (L-001) | 2/2 | E27, E28, R26 |
 | Phân vùng | Tham số: id (hợp lệ, lạ, sai dạng), from và to (hợp lệ, sai dạng, ngày không có thật), limit (50, 51), page (1, 0) | mọi vùng sai | R27, R28 |
-| Mốc thời gian | Nửa đêm giờ Việt Nam so với UTC; Từ ngày bằng Đến ngày; khoảng ngược; ngày không có thật | 4/4 | E30, R29, R30 |
+| Mốc thời gian | Nửa đêm giờ Việt Nam so với UTC; Từ ngày bằng Đến ngày; khoảng ngược, nhập ô nào trước cũng vậy; ngày không có thật khi chưa lọc và khi đang lọc | 6/6 | E30, R29, R30, E89, E90 |
 | Dữ liệu nhạy cảm | Mật khẩu, mật khẩu tạm và hạn của nó, địa chỉ IP, thiết bị, mã truy vết không có trong trả lời | 1/1 | R31, E25 |
 | Tên hiện ra | Vai trò theo tên hiển thị (kèm tên gốc trong ngoặc khi khác), pháp nhân, pháp nhân mặc định: tên lúc xem | 2/2 | E29, E37, H34 |
 | Làm mới (L-004) | Sau khi sửa, khóa, gán vai trò; bấm Back; phiên bị kết thúc | 3/3 | H40, R32 |
@@ -90,6 +142,15 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | Ngoài phạm vi | Ô lối vào ở Trang chủ; thay đổi ở trang chi tiết mở theo QT-10a | — | Story, out_of_scope |
 | Câu hỏi mở | Tùy chọn của ô lọc phòng ban, vai trò (câu 8) và phiên không có pháp nhân làm việc (câu 9): đã chọn phương án không nới quyền, đã báo chủ dự án qua session điều phối ngày 2026-12-28 | — | H44, R37; story câu 8, 9 |
 
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R52, R53 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 1/1 | E50 |
+
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E62 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
+
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
 | H01 | 4.4 Chính | QT mở menu Người dùng ở Mindra | Danh sách xếp theo họ tên A đến Z, 50 dòng một trang, có các cột của Bảng 3.8; QC hiện phòng ban Bộ phận QC, vai trò Quản lý và Người lập phiếu, trạng thái Đang hoạt động | PASS |
@@ -121,8 +182,8 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | E06 | Bảng 3.7 | QT đổi email của một tài khoản Đã khóa, sau đó mở khóa | Đổi được, không gửi mật khẩu tạm lúc đổi; mở khóa thì mật khẩu tạm tới địa chỉ mới | PASS |
 | E07 | FIN-04 QT-41 | Máy chủ thư từ chối email mật khẩu tạm khi tạo tài khoản | Tài khoản vẫn được tạo; hệ thống không tự gửi lại; dòng thông báo ghi Gửi lỗi kèm lý do và nội dung lưu chỉ là "Đã gửi mật khẩu tạm"; màn hình báo email chưa gửi được; quản trị viên bấm Cấp mật khẩu tạm thì người dùng nhận một mật khẩu tạm mới và có một dòng thông báo mới | BYPASS |
 | E08 | QT-11 c | Quản trị viên cuối cùng của công ty X đang ngừng hoạt động (còn là quản trị viên ở công ty khác cùng người khác) bị khóa | Khóa được: pháp nhân ngừng hoạt động không bị kiểm người cuối cùng | PASS |
-| R01 | 3a | Bỏ trống email và họ tên rồi Lưu | Hai ô tô đỏ, hiện câu báo 3a với tên trường thiếu; không tạo | PASS |
-| R02 | 3b, 3d | Email sai định dạng; email 255 ký tự; số điện thoại có chữ; số điện thoại 31 ký tự; nhập sai cả email lẫn số điện thoại | Câu báo 3b, 3d; khi sai cả hai thì cả hai câu hiện cùng một lần; không tạo | PASS |
+| R01 | 3a | Bỏ trống email và họ tên rồi Lưu | Hai ô tô đỏ, dưới mỗi ô một câu "Chưa nhập Email. Hãy nhập Email", "Chưa nhập Họ và tên. Hãy nhập Họ và tên" (MSG-CHUNG-14; TASK-1417); không tạo | PASS |
+| R02 | 3b, 3d | Email sai định dạng; email 255 ký tự; số điện thoại có chữ; số điện thoại 31 ký tự; nhập sai cả email lẫn số điện thoại | Câu 3b "Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn" (MSG-CHUNG-18; TASK-1417), câu 3d; khi sai cả hai thì cả hai câu hiện cùng một lần; không tạo | PASS, `artifacts/R02-buoc-1-email-sai-dang.png` |
 | R03 | 3c | Email trùng tài khoản Đang hoạt động; trùng tài khoản Đã khóa | Câu báo 3c kèm liên kết mở tài khoản đó; không tạo, không gửi email | PASS |
 | R04 | 3e | QT mở sửa Kế toán trưởng, Kế toán, TGĐ; rồi gọi thẳng máy chủ để đổi email của họ | Ô Email chỉ xem kèm câu báo 3e; máy chủ từ chối; email không đổi | PASS |
 | R05 | QT-03b | Đổi email của người khác, cấp lại mật khẩu tạm, mở khóa, khóa khẩn mà không gửi hoặc gửi sai mật khẩu xác nhận | Cả bốn bị từ chối, không có gì thay đổi; lần sai được đếm như đăng nhập sai | PASS |
@@ -200,7 +261,7 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | R26 | QT-33 d, L-001 | TASK-1358. Vai trò Kế toán đang có ô Xem FIN-01; một người giữ Kế toán đang mở thẻ lịch sử; quản trị viên tại HL tắt ô đó; người kia đổi khoảng ngày bằng phiên đang mở, rồi gọi API bằng một phiên mới. Kiểm: e2e | Cả hai yêu cầu bị từ chối 403, không cần đăng nhập lại; màn hình báo không có quyền, không còn dòng cũ | PASS |
 | R27 | Phân vùng id | TASK-1358. Gọi `GET /users/<uuid không có>/history` và `/users/abc/history`. Kiểm: e2e | 404 và 400 | PASS |
 | R28 | Phân vùng tham số | TASK-1358. Gọi API với `from=05/01/2027`; `to=2027-02-30`; `limit=51`; `page=0`, mỗi lần sai một tham số. Kiểm: e2e | Mỗi lần 400, không trả dữ liệu | PASS |
-| R29 | Bảng 3.8 khoảng ngày ngược | TASK-1358. Đang có Đến ngày 05/01/2027, gõ Từ ngày 10/01/2027. Kiểm: test frontend, app thật | Hiện "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; không lọc, danh sách giữ như trước, không gọi API | PASS |
+| R29 | Bảng 3.8, FIN-21 UC-03 bước 2, khoảng ngày ngược | TASK-1358, sửa ở TASK-1459. Lịch sử có đủ mốc; nhập Đến ngày 23/12/2026 (danh sách lọc theo một ô, không còn mốc nào), rồi Từ ngày 28/12/2026; sau đó sửa Từ ngày bằng Đến ngày. Kiểm: test frontend, app thật | Hiện "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; bỏ lọc theo ngày, hiện đủ mọi mốc, hai ô giữ ngày đã nhập; khoảng đúng lại thì câu báo mất và lọc theo khoảng đó | PASS |
 | R30 | FIN-21 UC-03 bước 2, MSG-CHUNG-16 | TASK-1358. Gõ 31/31/2027 vào ô Từ ngày rồi bấm Enter. Kiểm: test frontend | Hiện câu MSG-CHUNG-16 cho ô đó; không lọc, danh sách giữ như trước | PASS |
 | R31 | QT-34 f, FIN-21 UC-03 quy tắc luôn đúng | TASK-1358. Một tài khoản đã qua: thêm, cấp mật khẩu tạm, mở khóa, đổi mật khẩu, khóa tạm, gỡ khóa tạm; đọc toàn bộ trả lời của API lịch sử. Kiểm: e2e | Không trường nào chứa mật khẩu, mã băm, hạn mật khẩu tạm, địa chỉ IP, thiết bị, mã truy vết; mỗi dòng chỉ có các trường của dòng lịch sử | PASS |
 | R32 | 4.1 bước 6a, L-004 | TASK-1358. Phiên của người xem bị kết thúc ở máy chủ khi đang ở thẻ thông tin; bấm thẻ "Lịch sử thay đổi"; đăng nhập lại rồi bấm Back. Kiểm: test frontend, app thật | Về màn hình đăng nhập với câu 6a; Back không hiện lại dòng lịch sử cũ | PASS |
@@ -211,6 +272,31 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | H44 | TASK-1360. Bảng 3.8, lọc phòng ban và vai trò; story câu 8 | QT là trưởng Bộ phận Phát triển của Mindra và giữ Quản trị, Quản lý, Người lập phiếu ở Mindra (dữ liệu cài đặt), được gán thêm Xem báo cáo ở Mindra; A1 không có gì ở Mindra; Mindra còn các phòng ban khác. TGĐ-M mở hai ô lọc, chọn Bộ phận Phát triển, rồi chọn vai trò Xem báo cáo; gọi thẳng `GET /users/filters`. Kiểm: e2e, test frontend | Ô phòng ban chỉ có "Tất cả" và Bộ phận Phát triển; ô vai trò chỉ có "Tất cả" và các vai trò tài khoản quản trị đang giữ ở Mindra (ở dữ liệu này: Quản trị, Quản lý, Người lập phiếu, Xem báo cáo); hai lựa chọn trên thu danh sách về đúng QT. Trả lời của API không có phòng ban nào khác của Mindra và không có vai trò nào khác | PASS |
 | H45 | TASK-1360. Người có ô Xem giữ nguyên | TGĐ Hoàn Long làm việc ở Hoàn Long (có ô Xem); QT làm việc ở Mindra; mỗi người mở danh sách và hai ô lọc. Kiểm: e2e (test H19 thứ nhất, H01 đến H03 giữ nguyên), test frontend | Như H19, H01 đến H03: TGĐ thấy người của Hoàn Long, tài khoản chưa có vai trò và thêm quản trị viên của pháp nhân khác; QT thấy như trước; ô lọc có mọi phòng ban của pháp nhân đang làm việc và chín vai trò; có nhãn "tại pháp nhân"; QT có nút Thêm người dùng | PASS |
 | H46 | TASK-1360. QT-10a f, QT-34 h | TGĐ-M mở trang chi tiết của A1. Kiểm: e2e, test frontend, app thật | Trang hiện thẻ Thông tin và chỉ có nút Khóa khẩn; không có khối "Vai trò theo pháp nhân", không có thẻ Lịch sử thay đổi, không có câu báo lỗi; màn hình không gửi yêu cầu nào cần ô Xem FIN-01 và nhật ký không thêm dòng Bị từ chối nào. Gọi thẳng `GET /users/:id/company-roles` vẫn 403 | PASS |
+| H61 | TASK-1421. 4.4 thêm, bước 5, 6 (đặc tả v0.5.0) | QT thêm người dùng, bấm Lưu, rồi bấm Gán vai trò ở hộp kết quả. Kiểm: test frontend, app thật | Biểu mẫu đóng, hiện hộp "Đã thêm tài khoản <họ tên>. Mật khẩu tạm đã gửi tới <email>, hạn dùng đến <giờ ngày>" với hai nút Đóng và Gán vai trò; bấm Gán vai trò thì mở trang của người mới tại phần "Vai trò theo pháp nhân" | PASS |
+| H62 | TASK-1421. 4.4 thêm, bước 6 | Như H61, bấm Đóng ở hộp kết quả; làm lại và bấm Esc. Kiểm: test frontend, app thật | Về danh sách người dùng, không hỏi rời đi, danh sách có người mới; bấm Thêm người dùng lần nữa thì biểu mẫu trống | PASS |
+| H51 | TASK-1424. Mục 6 dòng 19 f, g (MSG-CHUNG-37) | QT ở Hồ sơ của tôi, mở trang chi tiết một người dùng, Sửa, đổi Số điện thoại, bấm Back; chọn Ở lại; bấm Back lần nữa, chọn Vẫn rời đi. Kiểm: test frontend, app thật | Mỗi lần Back hiện "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?" với nút Ở lại, Vẫn rời đi. Ở lại: biểu mẫu còn mở, số đã gõ còn nguyên, địa chỉ không đổi. Vẫn rời đi: sang trang trước | PASS, `artifacts/H51-buoc-1-back.png` |
+| H52 | TASK-1424. Mục 6 dòng 19 f, g (MSG-CHUNG-37) | Như H51 với nút Forward. Kiểm: test frontend, app thật | Như H51; Vẫn rời đi thì sang trang sau | PASS, `artifacts/H52-buoc-1-forward.png` |
+| H53 | TASK-1424. Mục 6 dòng 19 f, g (MSG-CHUNG-37) | Biểu mẫu sửa có dữ liệu chưa lưu, bấm F5; rồi Hủy, Vẫn rời đi, bấm F5. Kiểm: test frontend, app thật | Lần đầu hiện hộp cảnh báo của trình duyệt; lần sau tải lại ngay | PASS |
+| H54 | TASK-1424. Mục 6 dòng 19 f, g (MSG-CHUNG-37) | Thêm người dùng: chưa gõ gì bấm Hủy; mở lại, gõ email, bấm Hủy, chọn Ở lại; bấm Esc, chọn Vẫn rời đi. Kiểm: test frontend, app thật | Chưa gõ gì thì đóng ngay. Đã gõ thì Hủy và Esc đều hỏi như H51; Ở lại giữ email đã gõ; Vẫn rời đi đóng biểu mẫu | PASS, `artifacts/H54-buoc-1-esc.png` |
+| H55 | TASK-1424. Mục 6 dòng 19 f, g (MSG-CHUNG-37) | Thêm người dùng hợp lệ, bấm Lưu. Kiểm: test frontend, app thật | Hiện hộp kết quả (H61), không hỏi rời đi | PASS |
+| H56 | TASK-1424. Mục 6 dòng 17, 19 g | Sửa người dùng, Lưu khi máy chủ trả lời chậm, bấm Hủy, Vẫn rời đi, mở lại Sửa và gõ tiếp; lúc đó lần lưu đầu mới xong. Kiểm: test frontend | Câu đã lưu hiện ở trang chi tiết; biểu mẫu mở sau không bị đóng | PASS |
+| H57 | TASK-1424. Mục 6 dòng 7 | Mở Sửa người dùng; trong lúc gõ, tài khoản được đọc lại vì đã có bản lưu mới hơn (của người khác, hoặc của lần lưu chậm ở H56); bấm Lưu. Kiểm: test frontend | Yêu cầu lưu mang phiên bản của lúc mở biểu mẫu, nên máy chủ từ chối như E03, không ghi đè bản mới | PASS |
+| H63 | TASK-1419. FIN-01 QT-21 l, Bảng 4.4 dòng 2 (đặc tả v0.5.0) | QT đổi họ tên của người có hồ sơ nối tài khoản ở hai pháp nhân, một hồ sơ đã nghỉ việc; người đó là trưởng phòng. Kiểm: e2e, test frontend | Mọi hồ sơ đang nối, Trưởng phòng và ô chọn người hiện họ tên mới mà không phải tải lại trang; hồ sơ của người khác không đổi; mỗi hồ sơ có một dòng Lịch sử thay đổi | PASS |
+| H64 | TASK-1419. FIN-01 QT-21 l, Bảng 4.4 dòng 2 (đặc tả v0.5.0) | Ghi sổ một bút toán, đổi tên, ghi bút toán thứ hai, đổi tên lần nữa, ghi bút toán thứ ba; có một bút toán nháp. Kiểm: e2e | Trang bút toán và dữ liệu máy chủ trả về cho sổ chi tiết: mỗi bút toán giữ họ tên lúc ghi sổ (màn hình Sổ chi tiết không có cột Nhân viên). Bút toán nháp hiện họ tên hiện tại, ghi sổ xong thì giữ họ tên lúc đó | PASS |
+| H65 | TASK-1419 | Hồ sơ đã lệch họ tên từ trước; chạy thử rồi chạy ghi lệnh cập nhật dữ liệu, bước `linked-employee-names`. Kiểm: e2e | Chạy thử chỉ liệt kê; chạy ghi thì hồ sơ lấy họ tên của tài khoản, có dòng nhật ký ghi người chạy; chứng từ đã ghi giữ họ tên cũ; chạy lại không đổi gì | PASS |
+| E51 | TASK-1419 | Sửa bút toán đã ghi sau khi đổi tên: giữ nhân viên cũ, đổi sang người khác, rồi đổi lại. Kiểm: e2e | Giữ nhân viên thì giữ họ tên lúc ghi; nhân viên vừa đặt vào thì lấy họ tên lúc sửa; bản cũ trong lịch sử bút toán giữ họ tên của nó | PASS |
+| E52 | TASK-1419 | Đảo bút toán sau khi đổi tên. Kiểm: e2e | Bút toán đảo mang họ tên lúc ghi nó; bút toán gốc không đổi | PASS |
+| E53 | TASK-1419 | Bút toán ghi trước khi nâng cấp, có cái đã sửa sau lần đổi tên cuối. Kiểm: e2e, chạy câu lệnh của migration | Hiện họ tên lúc ghi lần đầu; chạy lại không đổi dòng nào | PASS |
+| E54 | TASK-1419 | Nhân sự nối hồ sơ với tài khoản đúng lúc QT đổi tên tài khoản đó, cả hai thứ tự. Kiểm: e2e | Hai việc đều xong, hồ sơ mang họ tên mới | PASS |
+| E55 | TASK-1419 | Lưu mà không đổi họ tên; lưu bị từ chối vì người khác đã sửa. Kiểm: e2e | Hồ sơ không đổi, không có dòng nhật ký của hồ sơ | PASS |
+| E56 | TASK-1419 | Bảng lương nhập từ tệp: ghi sổ, đổi tên, rồi hủy. Kiểm: e2e | Danh sách, bút toán và bản lưu khi hủy giữ họ tên lúc ghi; bản nháp của lần nhập sau hiện họ tên hiện tại | PASS |
+| E57 | TASK-1419, FIN-21 (nhật ký giữ 10 năm) | Xóa nhật ký hết hạn lưu khi có bút toán đang dựa vào dòng đổi tên. Kiểm: e2e | Việc xóa chạy được, không bút toán nào bị sửa, bút toán vẫn mở được | PASS |
+| E58 | TASK-1419 | Việc nền 00:00 gỡ vai trò của người vừa nghỉ ở một pháp nhân đúng lúc QT đổi tên người đó. Kiểm: e2e | Việc nền chờ đổi tên xong rồi làm tiếp, không bên nào báo lỗi | PASS |
+| E59 | TASK-1419 | Bút toán ghi trước khi nâng cấp, lần sửa sau đổi sang nhân viên khác, người đó đổi tên nhiều lần. Kiểm: e2e, chạy câu lệnh của migration | Hiện họ tên lúc người đó được đặt vào bút toán; giá trị còn sót của nhân viên cũ được sửa; chạy lại không đổi dòng nào | PASS |
+| E60 | TASK-1419. FIN-01 QT-21 l | Nhân sự mở biểu mẫu sửa hồ sơ, QT đổi họ tên tài khoản, Nhân sự bấm Lưu. Kiểm: e2e | Bị từ chối vì hồ sơ đã đổi (409); hồ sơ giữ họ tên mới, không ô nào bị ghi đè | PASS |
+| E61 | TASK-1419 | Đổi thành họ tên 200 ký tự có mã HTML, dấu nháy, `%`, `_`; ghi bút toán; đổi tên lần nữa. Kiểm: e2e | Hồ sơ và bút toán giữ nguyên từng ký tự đã gõ | PASS |
+| E89 | Bảng 3.8 | TASK-1459. Như R29 theo thứ tự ngược lại: nhập Từ ngày trước, Đến ngày sau. Kiểm: test frontend | Như R29 | PASS |
+| E90 | FIN-21 UC-03 bước 2, MSG-CHUNG-16 | TASK-1459. Danh sách đang lọc theo Từ ngày 05/01/2027; sửa ô đó thành 31/06/2027 rồi bấm Enter. Kiểm: test frontend | Câu MSG-CHUNG-16 dưới ô; danh sách giữ kết quả đang có, không gọi lại API | PASS |
 | E41 | TASK-1360. Ô Xem đổi giữa phiên (L-001) | TGĐ-M đang mở danh sách hẹp; quản trị viên tại Hoàn Long bật ô Xem FIN-01 cho vai trò Người lập phiếu; TGĐ-M đọc lại danh sách bằng phiên đang mở; ô đó bị tắt lại; TGĐ-M đọc lại lần nữa. Kiểm: e2e | Lần đọc sau khi bật trả danh sách đầy đủ của Mindra (có QC, N); lần đọc sau khi tắt trả lại danh sách hẹp, không 403; không lần nào có dòng Bị từ chối | PASS |
 | E42 | TASK-1360. QT-10a f "từ bất kỳ pháp nhân đang làm việc nào" | Tổng giám đốc Hoàn Long giữ thêm Người lập phiếu ở công ty X đang ngừng hoạt động và đang làm việc ở X; mở danh sách, mở trang của A1. Kiểm: e2e | Danh sách hẹp hiện như H41; trang chi tiết của A1 mở được và có nút Khóa khẩn | PASS |
 | E43 | TASK-1360. Bảng 3.8 chia trang 50 dòng | Có đúng 50 tài khoản quản trị, rồi 51; ngoài ra có hơn 50 người dùng thường. TGĐ-M mở danh sách, sang trang 2. Kiểm: e2e | 50: một trang, tổng 50; 51: trang đầu 50 dòng, tổng 51, trang 2 có 1 dòng; tổng số và số trang không tính người dùng thường | PASS |
@@ -219,6 +305,8 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | E46 | TASK-1360. Lệch bản khi deploy | Màn hình bản mới nhận phiên của máy chủ bản trước (không có trường Tổng giám đốc đang hoạt động) cho TGĐ-M; màn hình bản trước nhận phiên của máy chủ bản mới. Kiểm: test frontend của schema phiên, e2e của `GET /auth/me` | Lần đầu: phiên đọc được, trường thiếu coi như "không"; TGĐ-M không có mục Hệ thống, mở thẳng `/system/users` thì về Trang chủ như trước khi sửa; không lỗi. Lần sau: trường thừa bị bỏ qua, màn hình chạy như trước | PASS |
 | E47 | TASK-1360. Mục 6 dòng 14, 17 (MSG-CHUNG-33, MSG-CHUNG-35); L-012, L-014 | QT mở danh sách Người dùng, lần đọc tùy chọn bộ lọc (`GET /users/filters`) lần lượt: chậm; trả 500; mất kết nối; trình duyệt ngoại tuyến; trả 403. Sau mỗi lỗi bấm nút đọc lại. Lặp lại với địa chỉ đang có `departmentId`, `role`. Kiểm: test frontend, app thật | Chưa có tùy chọn (đang đọc hoặc đọc lỗi): ô Phòng ban, Vai trò chỉ khóa khi địa chỉ không mang giá trị lọc của ô đó; ô vừa được bỏ lọc vẫn mở và giữ focus. Màn hình hẹp dưới 48rem ẩn hai ô này thì câu báo của chúng cũng ẩn. Lỗi 500: "Hệ thống gặp lỗi, mã tra cứu ..." kèm nút "Thử lại". Mất kết nối, ngoại tuyến: "Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại" kèm nút "Tải lại". Câu báo giữ nguyên trong lúc đọc lại, kể cả khi vừa có mạng lại, đọc được thì mất và hai ô có đủ tùy chọn. Đã có tùy chọn mà đọc lại bị lỗi: giữ tùy chọn và vẫn báo. Danh sách cũng mất kết nối: chỉ một câu, một nút "Tải lại", bấm thì đọc lại cả hai. Danh sách, ô tìm, lọc trạng thái vẫn dùng được. Địa chỉ có `departmentId`, `role` chưa có tên: ô hiện "Đang tải…" rồi "—", không hiện "Tất cả", và chọn "Tất cả" thì bỏ được bộ lọc. 403: không thêm câu nào, về Trang chủ như R35 | PASS |
 | E48 | TASK-1360. Mục 6 dòng 14, 17 (MSG-CHUNG-33, MSG-CHUNG-35) | QT mở danh sách Người dùng: danh sách mất kết nối đúng lúc lần đọc tùy chọn bộ lọc trả 500. Kiểm: test frontend, app thật | Hai câu, mỗi câu đúng lý do của phần mình: thanh lọc hiện câu lỗi máy chủ kèm "Thử lại"; danh sách hiện "Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại" kèm "Tải lại", không hiện câu lỗi chung | PASS |
+| E50 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Cấp lại, Mở khóa, Khóa khẩn: xác nhận chậm, đóng, mở lại cùng hộp, gõ mật khẩu, lần đầu trả lời. Kiểm: test frontend (`fin01-late-saves.test.tsx`, `use-password-confirmation.test.tsx`) | Hộp sau và mật khẩu còn; trang báo kết quả lần đầu | PASS |
+| E62 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Thêm người dùng, Lưu chậm: rời sang trang khác rồi có trả lời; Back đang hỏi thì có trả lời. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Địa chỉ không đổi, hộp kết quả không hiện ở trang khác; lần hai tới trang của Back; đúng một lệnh ghi | PASS |
 | R34 | TASK-1360. QT-33, QT-34 h, US-16 | QC (không có ô Xem, không giữ Tổng giám đốc) gọi `GET /users`, `GET /users/filters`; mở thẳng `/system/users`. Kiểm: e2e (test R15 giữ nguyên), test frontend | Hai lời gọi đúng dạng đều 403, mỗi lời một dòng Bị từ chối; tham số sai (ví dụ `limit=51`) trả 400, không có dòng nào; màn hình về Trang chủ kèm hộp không có quyền, đúng một dòng Bị từ chối; menu không có mục Hệ thống | PASS |
 | R35 | TASK-1360. QT-10a a, L-001, mất vai trò giữa phiên | TGĐ-M đang mở danh sách hẹp; vai trò Tổng giám đốc của người này bị xóa thẳng trong database (phiên còn mở); gọi `GET /users`, `GET /users/filters` bằng phiên đang mở, rồi bằng một phiên mới; trên màn hình đổi ô tìm. Kiểm: e2e, test frontend | Cả bốn lời gọi 403, không trả dòng nào, mỗi lời một dòng Bị từ chối; màn hình về Trang chủ kèm hộp không có quyền, không còn dòng cũ, cổng của trang không ghi thêm dòng nào; lần điều hướng kế tiếp menu không còn mục Hệ thống | PASS |
 | R36 | TASK-1360. QT-10 b, đang hoạt động | Tổng giám đốc không có ô Xem mà mọi hồ sơ nhân viên đều Đã nghỉ việc, tài khoản còn mở, gọi danh sách; Tổng giám đốc vừa bị khóa gọi danh sách bằng phiên mở từ trước. Kiểm: e2e | Người đã nghỉ việc: bị từ chối như mọi yêu cầu ngoài Hồ sơ của tôi (`RESIGNED_PROFILE_ONLY`), màn hình chỉ có Hồ sơ của tôi; người bị khóa: 401 vì phiên đã kết thúc. Không lời gọi nào trả dòng | PASS |
@@ -226,6 +314,13 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 | R38 | TASK-1360. Không mở thêm gì ngoài QT-10a f | TGĐ-M gọi thẳng: thêm, sửa, cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm trên A1; `GET /users/:id/history` của A1; `GET /users/:id` của QC và của N; danh sách pháp nhân, vai trò, phiên đăng nhập, rà soát quyền; mở thẳng các trang đó. Kiểm: e2e, test frontend | Mọi lời gọi 403 kèm dòng Bị từ chối, không có gì thay đổi; các trang đưa về Trang chủ kèm hộp không có quyền | PASS |
 | R39 | TASK-1360. Không dò được ngoài tài khoản quản trị | TGĐ-M gọi `GET /users` với `q` là đúng email của QC, của N, của một địa chỉ không có tài khoản; với `departmentId` của Bộ phận QC (QC là trưởng phòng, không quản trị viên nào thuộc phòng này); với `role` là Nhân sự (NS giữ, không quản trị viên nào giữ ở Mindra). Kiểm: e2e | Mọi lời gọi trả không dòng nào và tổng số 0, giống hệt nhau giữa "có tài khoản nhưng không là quản trị" và "không có tài khoản" | PASS |
 | R40 | TASK-1360. Mục 6 dòng 17, L-012 | Ở danh sách hẹp, API danh sách trả 500; rồi mất mạng lúc tải. Kiểm: test frontend | Hiện khung lỗi có nút tải lại, không hiện câu trống; không bị đưa về Trang chủ, không có hộp không có quyền; tải lại được thì danh sách hẹp hiện lại | PASS |
+| H59 | TASK-1409. 4.5 khóa, bước 3; QT-02 e (đặc tả v0.5.0) | Tài khoản không nối hồ sơ nhân viên ở pháp nhân nào, giữ vai trò Xem báo cáo ở Hoàn Long; QT đang làm việc ở Mindra bấm Khóa tài khoản. Kiểm: e2e, test frontend | Hộp xác nhận nêu số phiên và có thêm câu nhắc "Tài khoản này còn vai trò Xem báo cáo. Hãy gỡ ở màn hình Gán vai trò nếu người này đã xong việc"; vẫn khóa được, vai trò giữ nguyên | PASS |
+| H60 | TASK-1409. QT-02 e | Người giữ vai trò Xem báo cáo có hồ sơ nhân viên (kể cả đã nghỉ việc, ở pháp nhân khác); người không có hồ sơ và không giữ vai trò Xem báo cáo. Kiểm: e2e, test frontend | Hộp xác nhận không có câu nhắc | PASS |
+| H58 | TASK-1412. 4.4 xem, bước 1; Bảng 3.8 (đặc tả v0.5.0) | QT mở danh sách; có người chưa đăng nhập lần nào, có người chưa đăng nhập và có mật khẩu tạm hạn 16:47 24/12/2026, có người đã từng đăng nhập nhưng vừa được cấp lại mật khẩu tạm. Kiểm: e2e, test frontend | Cột Lần đăng nhập gần nhất: người thứ nhất hiện "Chưa có"; người thứ hai hiện "Chưa có" kèm "Mật khẩu tạm hết hạn lúc 16:47 24/12/2026"; người thứ ba hiện lần đăng nhập kèm dòng hạn đó | PASS |
+| E49 | TASK-1412. Bảng 3.7 | Mật khẩu tạm đã quá hạn mà chưa dùng; tài khoản Đã khóa còn mật khẩu tạm chưa dùng; tài khoản đã đổi mật khẩu tạm. Kiểm: unit test, e2e | Quá hạn: vẫn hiện dòng hạn để quản trị viên biết mà cấp lại. Đã khóa: không hiện, vì mở khóa sẽ gửi mật khẩu tạm mới. Đã đổi mật khẩu: không hiện | PASS |
+| R51 | TASK-1420. Mục 6 dòng 17 (MSG-CHUNG-34) | QT thêm người dùng, rồi sửa người dùng: nhập dữ liệu, ngắt mạng, bấm Lưu. Kiểm: test frontend, app thật (phần thêm) | Hiện "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại"; dữ liệu đã nhập còn nguyên. Máy chủ trả lời quá lâu thì vẫn hiện câu riêng, vì việc có thể đã lưu | PASS, `artifacts/R51-buoc-1-mat-ket-noi.png` |
+| R52 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách người dùng đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Còn, có khung báo | PASS |
+| R53 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử người dùng đọc lại lỗi 500, mất mạng, 403. Kiểm: test frontend (`fin02-reads.test.tsx`) | 500, mất mạng: dòng còn, câu lỗi dưới bảng. 403: lấy đi | PASS |
 
 ## Ghi chú của phần TASK-1360, danh sách cho Tổng giám đốc không có ô Xem (2026-12-28)
 
@@ -246,6 +341,16 @@ Coverage của phần sửa sai sót khi code trong TASK-1360 (H41 đến H46, E
 
 ## Ảnh chụp
 
+TASK-1419, chạy trên ứng dụng thật (Chrome) ngày 2026-12-29, dữ liệu thử:
+
+- artifacts/H63-buoc-1-doi-ho-ten.png, artifacts/H63-buoc-2-nguoi-dung-ten-moi.png: H63, quản trị viên đổi họ tên "Trưởng bộ phận kinh doanh" thành "Trần Minh Khoa" ở hộp Sửa người dùng, rồi lưu.
+- artifacts/H63-buoc-3-danh-sach-nhan-vien.png, artifacts/H63-buoc-4-ho-so-ten-moi.png, artifacts/H63-buoc-5-lich-su-ho-so.png: H63, danh sách và hồ sơ nhân viên hiện họ tên mới; Lịch sử thay đổi có dòng họ tên cũ và mới.
+- artifacts/H63-buoc-6-o-chon-truong-phong.png: H63, ô chọn Trưởng phòng hiện họ tên mới.
+- artifacts/H64-buoc-1-but-toan-truoc-khi-doi.png: H64, bút toán ghi trước khi đổi vẫn hiện "Trưởng bộ phận kinh doanh".
+- artifacts/H64-buoc-2-but-toan-sau-khi-doi.png: H64, bút toán ghi sau khi đổi hiện "Trần Minh Khoa".
+- artifacts/H64-buoc-3-so-chi-tiet.png: H64, sổ chi tiết tài khoản 141 có cả hai bút toán. Màn hình này không có cột Nhân viên; họ tên lúc ghi nằm trong dữ liệu máy chủ trả về, kiểm bằng e2e và bằng lời gọi API trên ứng dụng thật.
+- artifacts/E60-buoc-1-nhan-su-dang-sua.png, artifacts/E60-buoc-2-bi-tu-choi.png, artifacts/E60-buoc-3-ho-so-giu-ten-moi.png: E60, Nhân sự lưu biểu mẫu mở từ trước lần đổi tên thì bị từ chối; hồ sơ giữ họ tên mới, chức danh không bị ghi.
+
 TASK-1358, chạy 2026-12-25:
 
 - artifacts/H33-buoc-1-the-thong-tin.png, artifacts/H33-buoc-2-the-lich-su.png: H33 và H34 đến H38, hai thẻ, bảng năm cột với đủ các loại dòng.
@@ -255,11 +360,17 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/E36-kich-thuoc-768.png, artifacts/E36-kich-thuoc-390.png: E36, bảng cuộn trong khung.
 - artifacts/E39-buoc-1-xem-them.png, artifacts/E39-buoc-2-sau-xem-them.png: E39, 20 mốc và nút Xem thêm, rồi đủ mốc và nút ẩn.
 - artifacts/R24-buoc-1-khong-co-the-lich-su.png: R24, Tổng giám đốc chỉ có Khóa khẩn, không có thẻ.
-- artifacts/R29-buoc-2-khoang-nguoc.png, artifacts/R30-buoc-2-ngay-khong-hop-le.png: R29, R30, câu báo dưới ô ngày, danh sách giữ nguyên.
+- artifacts/R29-buoc-2-khoang-nguoc.png, artifacts/R30-buoc-2-ngay-khong-hop-le.png: R29 (chụp lại 2026-12-29, TASK-1459), câu báo dưới ô ngày, hiện đủ ba mốc; R30, danh sách giữ nguyên.
 - artifacts/R32-buoc-1-phien-da-ket-thuc.png: R32, về màn hình đăng nhập với câu 6a.
 - artifacts/R33-buoc-1-khung-loi.png: R33, khung lỗi có nút Tải lại.
 
 ## Ghi chú kết quả
+
+TASK-1419, chạy 2026-12-29: H63 đến H65, E51 đến E61, 14 PASS; X1 của `../TC-lien-story.md` PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; H63, H64, E60 đã xem trên ứng dụng thật (mục Ảnh chụp). Họ tên lúc ghi lấy từ nhật ký truy cập, lưu 10 năm (QT-49): dòng đổi tên hết hạn bị xóa thì chứng từ ghi trước lần đổi đó hiện họ tên kế tiếp.
+
+TASK-1409, chạy 2026-12-28: H59, H60, 2 PASS. Kiểm bằng e2e với cơ sở dữ liệu thật và test frontend; hộp khóa của H59 đã xem trên ứng dụng thật.
+
+TASK-1412, chạy 2026-12-28: H58, E49, 2 PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật và test frontend; H58 (người chưa đăng nhập, còn mật khẩu tạm) đã xem trên ứng dụng thật ở cửa sổ rộng 1280, 1440 và 1920 (cột này ẩn khi cửa sổ hẹp hơn 1280). Ở 1280, chữ trong bảng xuống dòng nên cột Trạng thái không còn bị khung cắt. Ảnh: `artifacts/H58-kich-thuoc-1280-truoc.png` (đã có dòng hạn, chưa sửa cột bị cắt), `artifacts/H58-kich-thuoc-1280-sau.png`, `artifacts/H58-kich-thuoc-1440.png`, `artifacts/H58-kich-thuoc-1920.png`.
 
 Lần chạy 2026-12-28 cho phần sửa của TASK-1360 (Tổng giám đốc không có ô Xem FIN-01 mở danh sách Người dùng; lỗi đọc bộ lọc): 21 case, 21 PASS, 0 FAIL.
 
@@ -308,9 +419,10 @@ Lần chạy 2026-12-10 trên cơ sở dữ liệu `finny_release`, dữ liệu 
 - R12: BYPASS từ 2026-12-25 (TASK-1360). Bản BA ngày 2026-12-25 đổi QT-10a e và M1b: tài khoản bị khóa khẩn không mở được trên màn hình, kể cả bởi quản trị viên khác, nên vế "quản trị viên khác mở được" không còn đúng. Thay bằng H29, R19 (quản trị viên khác không mở được) và R22 (người bị khóa không tự mở được bằng phiên cũ). Test e2e `R12` trong `finny_be/test/user-locks.e2e-spec.ts` đã đổi theo thành R19, R22.
 - E07: BYPASS. Máy nhận thư của môi trường kiểm nhận mọi thư, không có cách làm một lần gửi thất bại mà không sửa code hay dừng dịch vụ. Phần "gửi lỗi" (dòng thông báo Gửi lỗi kèm lý do, không tự gửi lại, câu báo chưa gửi được email) chỉ được kiểm bằng unit test và e2e test, chưa kiểm trên hệ thống thật. Phần "Cấp mật khẩu tạm sinh mật khẩu mới và một dòng thông báo mới" đã thấy ở H10.
 
+TASK-1421, chạy 2026-12-28: H61, H62, 2 PASS, bằng test frontend và ứng dụng thật. Vế câu báo của H04 và E07 nay nằm ở hộp kết quả, chạy lại bằng test frontend. Ảnh: `artifacts/H61-buoc-1-hop-ket-qua.png`, `artifacts/H61-buoc-2-phan-vai-tro.png`, `artifacts/H62-buoc-2-ve-danh-sach.png`.
+
 Phần chưa làm theo quyết định của story, không tính vào kết quả:
 
-- H04: không có nút "Gán vai trò" sau khi tạo; câu báo bước 5 hiện trên trang chi tiết của tài khoản mới, không phải hộp thoại.
 - H14, H15: các dòng "đang đứng tên" (5a) chưa có liên kết tới phòng ban, pháp nhân. Câu "Đã báo bộ phận Nhân sự" hiện ra dù chưa có tin nào gửi cho Nhân sự.
 - H13: trang chi tiết không có khối hồ sơ nhân viên; dòng đã sửa theo quyết định của chủ dự án ngày 2026-12-10.
 - H21: trang Hệ thống tổng quan chỉ có ô Người dùng. Người không có quyền Xem thì menu không có mục "Hệ thống" để bấm; mở thẳng `/system` hiện "Bạn không có quyền xem trang này".

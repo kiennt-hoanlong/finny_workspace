@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { useFocusAfterSend, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -47,6 +47,7 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
     isChoosing || isOffered || !edit.chosen ? edit.offered : [...edit.offered, edit.chosen];
 
   const leaving = useFormLeave({ isDirty: edit.isDirty, onClose });
+  useFocusAfterSend(edit.isSaving);
   return (
     <>
       <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
@@ -73,6 +74,7 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
               onOpenChange={setIsChoosing}
               onValueChange={(next) => onChange(next ?? '')}
               options={options}
+              placeholder={t('dialog.accountPlaceholder')}
               value={value === '' ? null : value}
               onQueryChange={(text) => {
                 if (text === '') onChange('');

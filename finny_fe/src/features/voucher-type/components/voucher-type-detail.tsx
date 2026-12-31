@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
 import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave } from '@/lib';
 import { Badge, Button, Callout, Card, cn } from '@mindra-ui';
 
 import { composeVoucherTypeListPath } from '../config';
@@ -14,7 +14,6 @@ import { useVoucherTypeErrorText } from '../use-voucher-type-error-text';
 import { useVoucherTypeFieldError, useVoucherTypeForm } from '../use-voucher-type-form';
 import { useVoucherTypeSave } from '../use-voucher-type-save';
 import { getVoucherTypeErrorField } from '../voucher-type-error-text';
-import { toVoucherTypeFormValues } from '../voucher-type-view';
 import { AttachmentRulesCard } from './attachment-rules-card';
 import { RegulationMissingDialog } from './regulation-missing-dialog';
 import { VoucherTypeBreadcrumb } from './voucher-type-breadcrumb';
@@ -48,17 +47,25 @@ interface IDetailActionsProps {
   formId: string;
   isEditing: boolean;
   isPending: boolean;
+  isEditHeld: boolean;
   onEdit: () => void;
   onCancel: () => void;
 }
 
 /** The buttons at the top: "Sửa" while reading, "Hủy" and "Lưu" while editing (Figma 673:155700). */
-const DetailActions = ({ formId, isEditing, isPending, onEdit, onCancel }: IDetailActionsProps) => {
+const DetailActions = ({
+  formId,
+  isEditing,
+  isPending,
+  isEditHeld,
+  onEdit,
+  onCancel,
+}: IDetailActionsProps) => {
   const { t } = useTranslation('voucherType');
   if (!isEditing) {
     return (
       <div className={styles.actions}>
-        <Button onClick={onEdit} variant="outline">
+        <Button disabled={isEditHeld} onClick={onEdit} variant="outline">
           {t('action.edit')}
         </Button>
       </div>
@@ -87,7 +94,7 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
   const formId = useId();
   const navigate = useNavigate();
   const errorText = useVoucherTypeErrorText();
-  const form = useVoucherTypeForm(type);
+  const { form, fillFrom, beginEdit, getVersion } = useVoucherTypeForm(type);
   const [isEditing, setIsEditing] = useState(type === null);
   const saving = useVoucherTypeSave(type);
   /** "Thêm loại chứng từ" goes back to the list; a saved type back to reading. */
@@ -106,26 +113,28 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
   const [sentValues, setSentValues] = useState<IVoucherTypeFormValues | null>(null);
   const errorOf = useVoucherTypeFieldError(form, saving.error, saveErrorText, sentValues);
   const handleSaved = (saved: IVoucherTypeDetail, isLeft: boolean): void => {
-    const values = toVoucherTypeFormValues(saved);
     if (isLeft) {
       // Another edit may have begun: what was typed in it stays.
-      form.reset(values, { keepDirtyValues: true });
+      fillFrom(saved, { keepDirtyValues: true });
       return;
     }
     leaving.release();
-    form.reset(values);
+    fillFrom(saved);
     setIsEditing(false);
   };
   const handleSave = (input: IVoucherTypeInput): void => {
     setSentValues(form.getValues());
-    saving.save(input, handleSaved);
+    saving.save(input, getVersion(), handleSaved);
   };
   const canWrite = useWritePermission(
     Fin02,
     type ? EPermissionAction.Update : EPermissionAction.Create,
   );
-  const isFormError = saving.error !== null && getVoucherTypeErrorField(saving.error) === null;
+  const isFormError =
+    getStandingRefusal(form.formState, saving.error) !== null &&
+    getVoucherTypeErrorField(saving.error) === null;
   const isOpen = canWrite && isEditing;
+  useFocusAfterSend(saving.isPending);
 
   return (
     <div className={styles.screen}>
@@ -135,10 +144,14 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
         {canWrite ? (
           <DetailActions
             formId={formId}
+            isEditHeld={saving.isOpenedOnOldReading}
             isEditing={isEditing}
             isPending={saving.isPending}
             onCancel={leaving.requestClose}
-            onEdit={() => setIsEditing(true)}
+            onEdit={() => {
+              beginEdit();
+              setIsEditing(true);
+            }}
           />
         ) : null}
       </header>

@@ -103,6 +103,11 @@
   color: var(--mindra-muted-foreground);
 }
 
+.selectNote {
+  margin: var(--mindra-space-1-5) 0 0;
+  color: var(--mindra-muted-foreground);
+}
+
 .infoList {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -243,11 +248,6 @@
   gap: var(--mindra-space-1-5);
 }
 
-.dialogSkeleton {
-  width: 100%;
-  height: var(--mindra-space-24);
-}
-
 .subCrumb {
   margin: 0;
 }
@@ -256,7 +256,18 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--mindra-space-4);
+}
+
+.search {
+  width: 100%;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
 }
 
 .dualRoleCell {
@@ -280,6 +291,10 @@
 }
 
 @media (width >= 48rem) {
+  .search {
+    width: 20rem;
+  }
+
   .statusFilter {
     width: 13.75rem;
   }

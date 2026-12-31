@@ -419,7 +419,7 @@ describe('leaving a form with changes not saved (19 g)', () => {
   it('asks the server once when they leave (E28)', async () => {
     const { dialog, settle } = await editMatrix();
 
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Rời/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn rời đi' }));
 
     expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
     await settle();
@@ -430,7 +430,7 @@ describe('leaving a form with changes not saved (19 g)', () => {
     const { dialog } = await editMatrix();
 
     endSession();
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Rời/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn rời đi' }));
 
     await expectLogin(ENDED);
   });
@@ -1023,4 +1023,138 @@ describe('every page after login (H17)', () => {
       cleanup();
     },
   );
+});
+
+describe('the cells of the user changed in the matrix (FIN-01 QT-33 d, TC-08 H70, TASK-1516)', () => {
+  const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+  const PARTNERS = 'Danh bạ đối tác';
+  const holder = { ...sessionUserFixture, permissions: [VIEW_PARTNERS] };
+
+  /** What `GET /auth/access` says from now on; `null` for a backend without the route. */
+  const answerAccess = (
+    permissions: string[] | null,
+    activeCompanyId: string | null = holder.activeCompany?.id ?? null,
+  ) => {
+    const asked = vi.fn();
+    server.use(
+      http.get('*/api/backend/auth/access', () => {
+        asked();
+        if (!permissions) return HttpResponse.json({}, { status: 404 });
+        return HttpResponse.json({
+          activeCompanyId,
+          permissions,
+          rootPermissions: permissions,
+          isAdministrator: false,
+          isActiveDirector: false,
+        });
+      }),
+    );
+    return asked;
+  };
+  const menuLinks = (): (string | null)[] =>
+    within(screen.getByRole('navigation', { name: 'Menu chính' }))
+      .getAllByRole('link')
+      .map(({ textContent }) => textContent);
+
+  it('drops an entry of the menu at the next click, the session still open', async () => {
+    beSignedIn(holder);
+    answerAccess(holder.permissions);
+    const app = await openHome();
+    await clickMenu('Danh mục');
+    expect(await screen.findByRole('link', { name: new RegExp(PARTNERS) })).toBeInTheDocument();
+
+    const asked = answerAccess([]);
+    await clickMenu('Tổng quan');
+
+    await waitFor(() => expect(menuLinks()).not.toContain('Danh mục'));
+    expect(asked).toHaveBeenCalledOnce();
+    expect(app.router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ACCOUNT })).toBeInTheDocument();
+  });
+
+  it('drops it as well when the page already open is clicked again', async () => {
+    beSignedIn(holder);
+    answerAccess(holder.permissions);
+    await openHome();
+    expect(menuLinks()).toContain('Danh mục');
+
+    answerAccess([]);
+    await clickMenu('Tổng quan');
+    await waitFor(() => expect(menuLinks()).not.toContain('Danh mục'));
+  });
+
+  it('shows an entry given since', async () => {
+    beSignedIn({ ...holder, permissions: [] });
+    answerAccess([]);
+    await openHome();
+    expect(menuLinks()).not.toContain('Danh mục');
+
+    answerAccess(holder.permissions);
+    await clickMenu('Tổng quan');
+    await waitFor(() => expect(menuLinks()).toContain('Danh mục'));
+  });
+
+  it('takes nothing over under a dialog being filled in; the next page asked for does (E128)', async () => {
+    const CREATE = composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create);
+    const administrator = { ...holder, permissions: [VIEW_USERS, CREATE] };
+    beSignedIn(administrator);
+    answerAccess(administrator.permissions);
+    const app = renderApp('/system/users');
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm người dùng' }));
+    const box = within(await screen.findByRole('dialog')).getByLabelText('Họ và tên');
+    await userEvent.type(box, 'Lê Minh');
+
+    const asked = answerAccess([]);
+    await app.go('/system/users?search=a');
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await app.settle();
+
+    expect(box).toBeInTheDocument();
+    expect(box).toHaveValue('Lê Minh');
+    expect(app.router.state.location.pathname).toBe('/system/users');
+  });
+
+  it('leads home from a page just closed, reads nothing of it and reports it once (E125)', async () => {
+    beSignedIn(holder);
+    answerAccess(holder.permissions);
+    const app = await openHome();
+    answerAccess([]);
+    const read = vi.fn();
+    const reported = vi.fn();
+    server.use(
+      http.get('*/api/backend/partners', () => {
+        read();
+        return HttpResponse.json([]);
+      }),
+      http.post('*/api/backend/access/screen-checks', () => {
+        reported();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await app.go('/catalogs/partners');
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    );
+    await waitFor(() => expect(app.router.state.location.pathname).toBe('/'));
+    await app.settle();
+    expect(read).not.toHaveBeenCalled();
+    expect(reported).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['another tab moved the session to another company (E126)', [] as string[], mindraFixture.id],
+    ['the backend does not say what the session may do (E127)', null, undefined],
+  ])('keeps the menu when %s', async (_why, permissions, companyId) => {
+    beSignedIn(holder);
+    const asked = answerAccess(permissions, companyId);
+    const app = await openHome();
+    await clickMenu('Danh mục');
+    await clickMenu('Tổng quan');
+    await app.settle();
+    expect(asked).toHaveBeenCalled();
+    expect(menuLinks()).toContain('Danh mục');
+  });
 });

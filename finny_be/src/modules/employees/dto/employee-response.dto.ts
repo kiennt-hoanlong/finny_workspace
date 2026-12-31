@@ -12,6 +12,7 @@ import {
   IEmployeeRef,
   IPayrollAccount,
   IPayrollRequestSummary,
+  IRehireRecorded,
   IResignationRecorded,
   IRevealedEmployeeField,
 } from '@finny/shared';
@@ -129,6 +130,12 @@ class LinkedUserResponseDto {
 
   @ApiProperty()
   email!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+
+  @ApiProperty()
+  isLocked!: boolean;
 }
 
 export class EmployeeDetailResponseDto implements IEmployeeDetail {
@@ -239,10 +246,18 @@ export class EmployeeFormOptionsResponseDto implements IEmployeeFormOptions {
   banks!: CodedRefResponseDto[];
 }
 
+export class RehireRecordedResponseDto
+  extends EmployeeDetailResponseDto
+  implements IRehireRecorded
+{
+  @ApiProperty({ description: 'An administrator was sent the notice of a mistaken date' })
+  isAdministratorTold!: boolean;
+}
+
 export class ResignationRecordedResponseDto implements IResignationRecorded {
   @ApiProperty({ type: EmployeeDetailResponseDto })
   employee!: EmployeeDetailResponseDto;
 
-  @ApiProperty({ type: [String], description: 'Departments the person heads (step 2)' })
+  @ApiProperty({ type: [String], description: 'Departments the person heads' })
   headOf!: string[];
 }

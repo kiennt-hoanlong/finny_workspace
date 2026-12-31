@@ -5,12 +5,18 @@ import {
   recordHistoryPageSchema,
 } from '@/lib';
 
-import { departmentFormOptionsSchema, departmentSchema, departmentTreeSchema } from './schemas';
+import {
+  departmentFormOptionsSchema,
+  departmentSavedSchema,
+  departmentSchema,
+  departmentTreeSchema,
+} from './schemas';
 
 import type {
   ICreateDepartmentInput,
   IDepartment,
   IDepartmentFormOptions,
+  IDepartmentSaved,
   IDepartmentTree,
   IRecordHistoryEntry,
 } from '@finny/shared';
@@ -42,16 +48,23 @@ export const getDepartmentHistory = async (
     recordHistoryPageSchema,
   );
 
-export const createDepartment = async (input: ICreateDepartmentInput): Promise<IDepartment> =>
-  apiClient('/departments', departmentSchema, { method: 'POST', body: JSON.stringify(input) });
+export const createDepartment = async (input: ICreateDepartmentInput): Promise<IDepartmentSaved> =>
+  apiClient('/departments', departmentSavedSchema, { method: 'POST', body: JSON.stringify(input) });
 
 export const updateDepartment = async ({
   id,
   input,
-}: IUpdateDepartmentVariables): Promise<IDepartment> =>
-  apiClient(departmentPath(id), departmentSchema, {
+}: IUpdateDepartmentVariables): Promise<IDepartmentSaved> =>
+  apiClient(departmentPath(id), departmentSavedSchema, {
     method: 'PATCH',
     body: JSON.stringify(input),
+  });
+
+/** Step 5, before the question: refused by 5a and 5c, changes nothing. */
+export const checkDepartmentDeactivation = async (id: string): Promise<void> =>
+  apiClient(`${departmentPath(id)}/deactivate/checks`, emptyResponseSchema, {
+    method: 'POST',
+    body: '{}',
   });
 
 export const deactivateDepartment = async (id: string): Promise<IDepartment> =>

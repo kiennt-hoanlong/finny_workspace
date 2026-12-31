@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CurrenciesService } from './currencies.service';
 
@@ -18,8 +19,16 @@ describe('CurrenciesService: "đã được dùng" of a currency', () => {
   const service = new CurrenciesService(
     { currency: { findUnique, findMany } } as unknown as PrismaService,
     {} as AuditLogService,
+    {} as RecordVersionsService,
   );
-  const USD = { code: 'USD', name: 'Đô la Mỹ', decimals: 2, isBase: false, status: 'ACTIVE' };
+  const USD = {
+    code: 'USD',
+    name: 'Đô la Mỹ',
+    decimals: 2,
+    isBase: false,
+    status: 'ACTIVE',
+    updatedAt: new Date(),
+  };
   /** Finds USD only by a relation the query asks about, as the database does. */
   const useIn = (used: string | null): void => {
     findUnique.mockResolvedValue(USD);

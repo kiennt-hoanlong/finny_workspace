@@ -1,8 +1,10 @@
+import { useState } from 'react';
+
 import { CURRENCY_CODE_LENGTH, CURRENCY_NAME_MAX_LENGTH, EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { hasErrorCode, useFormLeave } from '@/lib';
+import { getStandingRefusal, hasErrorCode, useFocusAfterSend, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -52,16 +54,28 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
   const isEdit = currency !== null;
   // MSG-CHUNG-24 is shown under the code, every other refusal at the foot of the form.
   const isCodeTaken = hasErrorCode(save.error, EApiErrorCode.CurrencyCodeTaken);
+  // What the last "Lưu" sent, so a refusal under a field goes once that field changes.
+  const [sentCode, setSentCode] = useState<string | null>(null);
+  const isCodeAsSent = form.watch('code') === sentCode;
+  const refusal = isCodeTaken ? null : getStandingRefusal(form.formState, save.error);
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
   const errorOf = (name: keyof typeof errors): string | undefined => {
     const message = errors[name]?.message;
     if (message) return t(message);
-    return name === 'code' && isCodeTaken ? errorText(save.error) : undefined;
+    return name === 'code' && isCodeTaken && isCodeAsSent ? errorText(save.error) : undefined;
   };
 
   const handleSave = ({ code, ...input }: ICreateCurrencyInput): void => {
-    if (currency) update.mutate({ code: currency.code, input });
-    else create.mutate({ code, ...input });
+    setSentCode(form.getValues('code'));
+    if (!currency) {
+      create.mutate({ code, ...input });
+      return;
+    }
+    update.mutate({
+      code: currency.code,
+      input: { ...input, expectedUpdatedAt: currency.updatedAt },
+    });
   };
 
   return (
@@ -129,9 +143,7 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
               {t('field.isBase')}
             </label>
           </div>
-          {save.error && !isCodeTaken ? (
-            <Callout title={errorText(save.error)} tone="destructive" />
-          ) : null}
+          {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}

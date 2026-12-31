@@ -16,11 +16,23 @@ export interface IRecordChange {
   mentions: string[];
 }
 
+/** Who deleted a record, and what it held. */
+export interface IRecordRemoval {
+  isOwn: boolean;
+  values: TLoggedValues;
+  /** The company its line names; `null` for a record shared by the group. */
+  companyId: string | null;
+  /** Who, their role, when. */
+  mentions: string[];
+}
+
 /** A record as the log names it: one shared by the group, unless `companyId` says whose it is. */
 export interface ISharedRecord {
   objectType: EAuditObjectType;
   objectId: string;
   companyId?: string;
+  /** Reads its lines whichever company they name: its scope can change. */
+  isAnyCompany?: boolean;
   /** What a save of it is logged as; "Sửa" and "Thêm" when left out. */
   actions?: readonly EAuditAction[];
   /** Tells its lines from those of the other records logged under `objectId`. */
@@ -30,7 +42,7 @@ export interface ISharedRecord {
 const SAVE_ACTIONS: readonly EAuditAction[] = [EAuditAction.Update, EAuditAction.Create];
 
 /** The values a line of the log kept, by field name. */
-type TLoggedValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
+export type TLoggedValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
 
 const toValues = (before: Prisma.JsonValue | null): TLoggedValues =>
   before !== null && typeof before === 'object' && !Array.isArray(before) ? before : {};
@@ -59,7 +71,7 @@ export class StaleRecordService {
     }
     return {
       isOwn: false,
-      mentions: await this.describeActor(tx, line, updatedAt, context),
+      mentions: await this.describeActor(tx, line, updatedAt),
     };
   }
 
@@ -68,12 +80,14 @@ export class StaleRecordService {
     tx: TClient,
     record: ISharedRecord,
     context: IAuditContext,
-  ): Promise<{ values: TLoggedValues; mentions: string[] } | null> {
+  ): Promise<IRecordRemoval | null> {
     const line = await this.findLastChange(tx, record, [EAuditAction.Delete]);
     return (
       line && {
+        isOwn: line.actorId !== null && line.actorId === context.actorId,
         values: toValues(line.before),
-        mentions: await this.describeActor(tx, line, line.occurredAt, context),
+        companyId: line.companyId,
+        mentions: await this.describeActor(tx, line, line.occurredAt),
       }
     );
   }
@@ -83,21 +97,19 @@ export class StaleRecordService {
     record: ISharedRecord,
     actions: readonly EAuditAction[],
   ): Promise<ILastChange | null> {
+    const { objectType, objectId, companyId, isAnyCompany, match } = record;
     return this.auditLog.findLastChange(tx, {
-      ...record,
-      companyId: record.companyId ?? null,
+      objectType,
+      objectId,
+      companyId: isAnyCompany ? undefined : (companyId ?? null),
       actions,
+      ...(match && { match }),
     });
   }
 
-  private describeActor(
-    tx: TClient,
-    line: ILastChange | null,
-    fallback: Date,
-    { companyId }: IAuditContext,
-  ): Promise<string[]> {
-    return describeChangeActor(line, fallback, (actorId) =>
-      companyId ? this.permissions.findRolesAt(tx, actorId, companyId) : Promise.resolve([]),
+  private describeActor(tx: TClient, line: ILastChange | null, fallback: Date): Promise<string[]> {
+    return describeChangeActor(line, fallback, (change) =>
+      this.permissions.findRoleOfChange(tx, change),
     );
   }
 }

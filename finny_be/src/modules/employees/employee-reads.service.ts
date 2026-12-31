@@ -133,10 +133,7 @@ export class EmployeeReadsService {
     const [row, caller, pending] = await Promise.all([
       this.prisma.employee.findFirst({
         where: { id, companyId },
-        select: {
-          ...EMPLOYEE_SELECT,
-          user: { select: { ...EMPLOYEE_SELECT.user.select, status: true } },
-        },
+        select: EMPLOYEE_SELECT,
       }),
       this.access.findCaller(user, companyId),
       findPending(this.prisma, id),
@@ -206,7 +203,10 @@ export class EmployeeReadsService {
     return { field, value: this.cipher.decrypt(value) };
   }
 
-  /** The add form: active departments, working records, active accounts of the group (QT-21k). */
+  /**
+   * The add form: active departments, working records, active accounts of the group (QT-21k) that no
+   * record of the company is linked to (5c). The edit form adds the account of its own record.
+   */
   async findFormOptions(user: IAuthUser): Promise<IEmployeeFormOptions> {
     const companyId = workingCompanyOf(user);
     const [departments, managers, users, banks] = await Promise.all([
@@ -221,7 +221,7 @@ export class EmployeeReadsService {
         select: { id: true, code: true, fullName: true },
       }),
       this.prisma.user.findMany({
-        where: ACTIVE_USER_WHERE,
+        where: { ...ACTIVE_USER_WHERE, employees: { none: { companyId } } },
         orderBy: { name: 'asc' },
         select: { id: true, name: true, email: true },
       }),

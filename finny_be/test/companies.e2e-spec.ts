@@ -1,5 +1,6 @@
 import {
   ADMIN_LIST_PAGE_SIZE,
+  COMPANY_SEARCH_MAX_LENGTH,
   composePermissionCode,
   EApiErrorCode,
   EAuditAction,
@@ -13,7 +14,14 @@ import {
   IWorkingCompany,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
-import { CompanyRole, OutboxStatus, SessionEndReason, User, UserStatus } from '@prisma/client';
+import {
+  CompanyRole,
+  LockStatus,
+  OutboxStatus,
+  SessionEndReason,
+  User,
+  UserStatus,
+} from '@prisma/client';
 import { z } from 'zod';
 import { COMPANY_EVIDENCE_FOLDER, FileStorageService } from '../src/storage/file-storage.service';
 import {
@@ -220,6 +228,40 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect((await app.api.get('/companies?limit=51', { token: qt.token })).code).toBe(
         EApiErrorCode.ValidationFailed,
       );
+    });
+
+    it('H38 finds companies by a part of the code, the name or the tax code, whatever the accents and the case', async () => {
+      await companyX({ code: 'X01', name: 'Công ty Đầu tư Bình Minh', taxCode: '0312345678' });
+      await companyX({
+        code: 'X02',
+        name: 'Công ty Bình An',
+        taxCode: '0398765432-001',
+        status: ECompanyStatus.Inactive,
+      });
+      const find = async (q: string, more = ''): Promise<string[]> =>
+        (await list(qt, `?q=${encodeURIComponent(q)}${more}`)).data.map(({ code }) => code);
+
+      expect(await find('mdr')).toEqual(['MDR']);
+      expect(await find('  BINH ')).toEqual(['X01', 'X02']);
+      expect(await find('đầu TƯ')).toEqual(['X01']);
+      expect(await find('dau tu')).toEqual(['X01']);
+      expect(await find('5432-0')).toEqual(['X02']);
+      // Together with the filters, and the total counts what is found.
+      expect(await find('binh', '&status=ACTIVE')).toEqual(['X01']);
+      expect(await find('mdr', '&evidenceMissing=true')).toEqual(['MDR']);
+      expect(await find('binh', '&evidenceMissing=true')).toEqual([]);
+      expect((await list(qt, '?q=binh')).meta.total).toBe(2);
+      expect(await find('   ')).toHaveLength(4);
+    });
+
+    it('H39 R42 answers an empty page when nothing matches, takes % and _ as text, and refuses a search too long', async () => {
+      expect((await list(qt, '?q=khong-co')).data).toEqual([]);
+      expect((await list(qt, '?q=%25')).data).toEqual([]);
+      expect((await list(qt, '?q=_')).data).toEqual([]);
+      const longest = 'x'.repeat(COMPANY_SEARCH_MAX_LENGTH);
+      expect((await list(qt, `?q=${longest}`)).data).toEqual([]);
+      const reply = await app.api.get(`/companies?q=${longest}x`, { token: qt.token });
+      expect([reply.status, reply.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
     });
 
     it('H03 shows the administrator at Hoàn Long every write of Mindra, though they work in Mindra', async () => {
@@ -556,14 +598,14 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(await app.prisma.company.count()).toBe(2);
     });
 
-    it('R04 R05 refuses a code or a tax code already used, naming the company that has the tax code', async () => {
+    it('R04 R05 refuses a code or a tax code already used, naming the code that has it', async () => {
       await app.prisma.company.update({
         where: { id: group.mindra.id },
         data: { taxCode: '0109876543' },
       });
 
-      expect(fieldCodesOf(await create(qt, newCompany({ code: 'MDR' })))).toEqual([
-        ['code', EApiErrorCode.CompanyCodeTaken],
+      expect(fieldErrorsOf(await create(qt, newCompany({ code: ' MDR ' })))).toEqual([
+        { field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: ['MDR'] },
       ]);
       expect(fieldErrorsOf(await create(qt, newCompany({ taxCode: '0109876543' })))).toEqual([
         { field: 'taxCode', code: EApiErrorCode.CompanyTaxCodeTaken, mentions: ['MDR'] },
@@ -587,7 +629,7 @@ describe('FIN-01 UC 4.6: companies', () => {
     });
 
     it('R08 refuses every ratio out of range, with too many decimals or not a number, never rounding', async () => {
-      for (const ownershipRatio of ['0', '100.01', '92.005', 'abc']) {
+      for (const ownershipRatio of ['100.01', '92.005', '49.999', '-5', '92,5', 'abc']) {
         expect(fieldCodesOf(await create(qt, newCompany({ ownershipRatio })))).toEqual([
           ['ownershipRatio', EApiErrorCode.OwnershipRatioInvalid],
         ]);
@@ -602,6 +644,87 @@ describe('FIN-01 UC 4.6: companies', () => {
       ]);
     });
 
+    it('R50 refuses a ratio of 50 or less with a sentence of its own, and takes 50.01', async () => {
+      for (const ownershipRatio of ['0', '0.01', '50', '50.00']) {
+        expect(fieldCodesOf(await create(qt, newCompany({ ownershipRatio })))).toEqual([
+          ['ownershipRatio', EApiErrorCode.OwnershipRatioTooLow],
+        ]);
+      }
+      expect((await create(qt, newCompany({ ownershipRatio: '50.01' }))).status).toBe(201);
+    });
+
+    it('E40 keeps a ratio stored before the rule when another field is edited, and refuses a new one of 50 or less', async () => {
+      const id = await createdByQt();
+      await app.prisma.company.update({ where: { id }, data: { ownershipRatio: 0.5 } });
+
+      const kept = await edit(qt, id, await formOf(id, { address: 'Hà Nội' }));
+      expect(kept.status).toBe(200);
+      expect(companyDetailSchema.parse(kept.data).ownershipRatio).toBe('50.00');
+      expect(fieldCodesOf(await edit(qt, id, await formOf(id, { ownershipRatio: '40' })))).toEqual([
+        ['ownershipRatio', EApiErrorCode.OwnershipRatioTooLow],
+      ]);
+    });
+
+    it('R51 refuses a code with a space, a mark or any other character, and takes - _ .', async () => {
+      for (const code of ['HL 01', 'HĐ01', 'HL,01', 'HL/01']) {
+        expect(fieldCodesOf(await create(qt, newCompany({ code })))).toEqual([
+          ['code', EApiErrorCode.CompanyCodeInvalid],
+        ]);
+      }
+      expect((await create(qt, newCompany({ code: 'H-L_0.1' }))).status).toBe(201);
+    });
+
+    it('R52 refuses a code that differs from another by its case only, naming the one there is (QT-12 a)', async () => {
+      expect(fieldErrorsOf(await create(qt, newCompany({ code: 'mdr' })))).toEqual([
+        { field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: ['MDR'] },
+      ]);
+      // "_" is a character of a code, not "any character".
+      expect((await create(qt, newCompany({ code: 'M_R' }))).status).toBe(201);
+    });
+
+    it('E41 creates one company when two codes that differ by their case are sent at once', async () => {
+      const replies = await Promise.all(
+        ['Twin', 'TWIN'].map((code) => create(qt, newCompany({ code }))),
+      );
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
+      expect(replies.flatMap((reply) => (reply.status === 400 ? fieldCodesOf(reply) : []))).toEqual(
+        [['code', EApiErrorCode.CompanyCodeTaken]],
+      );
+      expect(await app.prisma.company.count({ where: { code: { in: ['Twin', 'TWIN'] } } })).toBe(1);
+    });
+
+    it('E42 still edits the two companies whose codes differed by their case before the rule', async () => {
+      const twins = await Promise.all(
+        ['TW', 'tw'].map((code) =>
+          createCompany(app, { code, parentCompanyId: group.hoanLong.id }),
+        ),
+      );
+
+      for (const { id } of twins) {
+        expect((await edit(qt, id, await formOf(id, { address: 'Hà Nội' }))).status).toBe(200);
+      }
+      expect(fieldErrorsOf(await create(qt, newCompany({ code: 'Tw' })))).toEqual([
+        { field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: [expect.any(String)] },
+      ]);
+    });
+
+    it('E43 R53 takes an address of 500 characters, refuses 501, and leaves a longer one stored before alone', async () => {
+      const id = await createdByQt({ code: 'X09' });
+      const longest = 'Đ'.repeat(500);
+      expect((await edit(qt, id, await formOf(id, { address: longest }))).status).toBe(200);
+      const tooLong = { address: `${longest}x` };
+      expect(fieldCodesOf(await edit(qt, id, await formOf(id, tooLong)))).toEqual([
+        ['address', EApiErrorCode.CompanyAddressTooLong],
+      ]);
+      expect(fieldCodesOf(await create(qt, newCompany(tooLong)))).toEqual([
+        ['address', EApiErrorCode.CompanyAddressTooLong],
+      ]);
+
+      await app.prisma.company.update({ where: { id }, data: tooLong });
+      expect((await edit(qt, id, await formOf(id, { name: 'Tên mới' }))).status).toBe(200);
+    });
+
     it('R17 refuses a body that sets the currency or the regime', async () => {
       for (const extra of [{ currency: 'USD' }, { accountingRegime: 'TT200' }]) {
         const reply = await create(qt, { ...newCompany(), ...extra });
@@ -610,7 +733,7 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(await app.prisma.company.count({ where: { code: 'X01' } })).toBe(0);
     });
 
-    it('E11 E12 takes the longest values, a ratio of 100 and of 0.01, and two companies without tax code', async () => {
+    it('E11 E12 takes the longest values, a ratio of 100 and of 50.01, and two companies without tax code', async () => {
       const first = await create(
         qt,
         newCompany({
@@ -628,9 +751,9 @@ describe('FIN-01 UC 4.6: companies', () => {
       const edited = await edit(
         qt,
         created.id,
-        await formOf(created.id, { ownershipRatio: '0.01' }),
+        await formOf(created.id, { ownershipRatio: '50.01' }),
       );
-      expect(companyDetailSchema.parse(edited.data).ownershipRatio).toBe('0.01');
+      expect(companyDetailSchema.parse(edited.data).ownershipRatio).toBe('50.01');
 
       const second = await create(qt, newCompany({ code: 'X02', taxCode: null }));
       const third = await create(qt, newCompany({ code: 'X03', taxCode: null }));
@@ -648,7 +771,9 @@ describe('FIN-01 UC 4.6: companies', () => {
 
       expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
       const refused = replies.find(({ status }) => status === 400);
-      expect(refused && fieldCodesOf(refused)).toEqual([['code', EApiErrorCode.CompanyCodeTaken]]);
+      expect(refused && fieldErrorsOf(refused)).toEqual([
+        { field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: ['SAME'] },
+      ]);
       const companies = await app.prisma.company.findMany({ where: { code: 'SAME' } });
       expect(companies).toHaveLength(1);
       expect(
@@ -850,7 +975,98 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(reply.status).toBe(200);
     });
 
+    it('H43 offers as chief accountant only who holds that role at the company and is active, nobody when there is none (S1d)', async () => {
+      const chiefsOf = async (id: string) =>
+        companyEditOptionsSchema
+          .parse((await app.api.get(`/companies/${id}/form-options`, { token: qt.token })).data)
+          .chiefAccountants.map((person) => person.id);
+      const x = await createdByQt();
+      expect(await chiefsOf(x)).toEqual([]);
+      expect(await chiefsOf(group.mindra.id)).toEqual([chief.id]);
+
+      await grantRole(app, qc.id, x, CompanyRole.CHIEF_ACCOUNTANT);
+      await grantRole(app, strategy.id, x, CompanyRole.ACCOUNTANT);
+      expect(await chiefsOf(x)).toEqual([qc.id]);
+      expect(await chiefsOf(group.mindra.id)).toEqual([chief.id]);
+      await app.prisma.user.update({ where: { id: qc.id }, data: { status: UserStatus.LOCKED } });
+      expect(await chiefsOf(x)).toEqual([]);
+    });
+
+    describe('someone with a last working day at the company (QT-43.7 b)', () => {
+      const leaveOn = (companyId: string, userId: string, date: string | null) =>
+        app.prisma.employee.update({
+          where: { companyId_userId: { companyId, userId } },
+          data: { resignationDate: date === null ? null : new Date(date) },
+        });
+      const optionsOf = async (id: string) => {
+        const options = companyEditOptionsSchema.parse(
+          (await app.api.get(`/companies/${id}/form-options`, { token: qt.token })).data,
+        );
+        return {
+          chiefs: options.chiefAccountants.map((person) => person.id),
+          representatives: options.legalRepresentatives.map((person) => person.id),
+        };
+      };
+
+      it('H121 R121 is offered neither as chief accountant nor as legal representative, and is refused by name', async () => {
+        await grantRole(app, qc.id, group.mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
+        const before = await optionsOf(group.mindra.id);
+        expect(before.chiefs).toContain(qc.id);
+        expect(before.representatives).toContain(qc.id);
+
+        await leaveOn(group.mindra.id, qc.id, '2027-01-20');
+
+        const after = await optionsOf(group.mindra.id);
+        expect(after.chiefs).not.toContain(qc.id);
+        expect(after.representatives).not.toContain(qc.id);
+        const reply = await edit(
+          qt,
+          group.mindra.id,
+          await formOf(group.mindra.id, { chiefAccountantId: qc.id, legalRepresentativeId: qc.id }),
+        );
+        const mentions = ['Trưởng bộ phận QC', '2027-01-20', 'Mindra'];
+        expect(fieldErrorsOf(reply)).toEqual([
+          { field: 'chiefAccountantId', code: EApiErrorCode.PersonHasResignation, mentions },
+          { field: 'legalRepresentativeId', code: EApiErrorCode.PersonHasResignation, mentions },
+        ]);
+        expect((await detailOf(qt, group.mindra.id)).chiefAccountant?.id).toBe(chief.id);
+
+        await leaveOn(group.mindra.id, qc.id, null);
+        expect((await optionsOf(group.mindra.id)).chiefs).toContain(qc.id);
+      });
+
+      it('E121 stays offered and saved while named, until replaced', async () => {
+        await leaveOn(group.hoanLong.id, chief.id, '2027-01-20');
+        await app.prisma.company.update({
+          where: { id: group.hoanLong.id },
+          data: { chiefAccountantId: chief.id, legalRepId: chief.id },
+        });
+
+        const options = await optionsOf(group.hoanLong.id);
+        const reply = await edit(
+          qt,
+          group.hoanLong.id,
+          await formOf(group.hoanLong.id, { address: 'Hà Nội' }),
+        );
+
+        expect(options.chiefs).toContain(chief.id);
+        expect(options.representatives).toContain(chief.id);
+        expect(reply.status).toBe(200);
+      });
+
+      it('E122 is still offered at a company where the record has no last working day', async () => {
+        await grantRole(app, qc.id, group.hoanLong.id, CompanyRole.CHIEF_ACCOUNTANT);
+        await leaveOn(group.mindra.id, qc.id, '2027-01-20');
+
+        const options = await optionsOf(group.hoanLong.id);
+
+        expect(options.chiefs).toContain(qc.id);
+        expect(options.representatives).toContain(qc.id);
+      });
+    });
+
     it('E16 still offers someone under a temporary lock', async () => {
+      await grantRole(app, qc.id, group.mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
         await signIn(app, qc.email, { ip: USER_IP, password: WRONG });
       }
@@ -1310,6 +1526,33 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(controlMailsTo(admin)).toEqual([]);
     });
 
+    it('H41 names the periods that ended and are not locked, and no other', async () => {
+      const x = await setUpX();
+      const today = vietnamDay();
+      const [year = '', month = ''] = today.split('-');
+      const monthAt = (offset: number) => new Date(Date.UTC(+year, +month - 1 + offset, 1));
+      const label = (offset: number) => monthAt(offset).toISOString().slice(0, 7);
+      const fiscalYear = await app.prisma.fiscalYear.create({
+        data: { companyId: x, year: +year, startDate: monthAt(-3), endDate: monthAt(1) },
+      });
+      const periods = [-3, -2, -1, 0].map((offset, index) => ({
+        companyId: x,
+        fiscalYearId: fiscalYear.id,
+        number: index + 1,
+        startDate: monthAt(offset),
+        endDate: new Date(monthAt(offset + 1).getTime() - 86_400_000),
+        status: offset === -2 ? LockStatus.LOCKED : LockStatus.OPEN,
+      }));
+      await app.prisma.accountingPeriod.createMany({ data: periods });
+      const previewOf = async (id: string) =>
+        companyDeactivationPreviewSchema.parse(
+          (await app.api.get(`/companies/${id}/deactivation-preview`, { token: qt.token })).data,
+        ).openPeriods;
+
+      expect(await previewOf(x)).toEqual([label(-3), label(-1)]);
+      expect(await previewOf(group.mindra.id)).toEqual([]);
+    });
+
     it('H18 lets someone holding a role there pick the inactive company and only look', async () => {
       const x = await setUpX();
       await deactivate(qt, x);
@@ -1318,12 +1561,43 @@ describe('FIN-01 UC 4.6: companies', () => {
 
       expect(atX.companyId).toBe(x);
       expect((await app.api.get('/companies', { token: atX.token })).status).toBe(200);
-      expect((await detailOf(atX, x)).actions).toEqual(NO_ACTIONS);
+      // Being reactivated is all that is left to it (QT-16.2 a), whatever company is looked at from here.
+      expect((await detailOf(atX, x)).actions).toEqual({ ...NO_ACTIONS, canReactivate: true });
+      expect((await detailOf(atX, group.mindra.id)).actions).toEqual(NO_ACTIONS);
       expect((await app.api.get('/companies/actions', { token: atX.token })).data).toEqual({
         canCreate: false,
       });
-      const write = await edit(atX, group.mindra.id, await formOf(group.mindra.id, { name: 'M' }));
-      expect(write.code).toBe(EApiErrorCode.CompanyInactive);
+      const mindra = await formOf(group.mindra.id, { name: 'M' });
+      for (const write of [
+        await edit(atX, group.mindra.id, mindra),
+        await create(atX, newCompany({ code: 'X02' })),
+        await deactivate(atX, group.mindra.id),
+      ]) {
+        expect(write.code).toBe(EApiErrorCode.CompanyInactive);
+      }
+    });
+
+    it('H42 reactivates the inactive company from inside it, for an administrator at Hoàn Long (QT-16.2 a, QT-32 b)', async () => {
+      const x = await setUpX();
+      await deactivate(qt, x);
+      const atX = await openSession(app, admin.email, { ip: USER_IP, companyId: x });
+
+      const reply = await reactivate(atX, x);
+
+      expect(reply.status).toBe(200);
+      expect(await statusOf(x)).toBe(ECompanyStatus.Active);
+      expect((await edit(atX, x, await formOf(x, { address: 'Hà Nội' }))).status).toBe(200);
+    });
+
+    it('R54 offers nothing to an administrator of the inactive company only, and refuses them', async () => {
+      const x = await setUpX();
+      await grantRole(app, qc.id, x, CompanyRole.COMPANY_ADMIN);
+      await deactivate(qt, x);
+      const atX = await openSession(app, qc.email, { ip: USER_IP, companyId: x });
+
+      expect((await detailOf(atX, x)).actions).toEqual(NO_ACTIONS);
+      expect((await reactivate(atX, x)).code).toBe(EApiErrorCode.PermissionDenied);
+      expect(await statusOf(x)).toBe(ECompanyStatus.Inactive);
     });
 
     it('H19 reactivates a company whose parent is active and which has an active administrator', async () => {

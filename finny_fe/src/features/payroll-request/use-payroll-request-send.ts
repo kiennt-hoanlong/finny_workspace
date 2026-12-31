@@ -4,6 +4,7 @@ import { EPayrollRequestKind } from '@finny/shared';
 import { useMutation } from '@tanstack/react-query';
 
 import { usePasswordConfirmation } from '@/features/auth';
+import { isLeaveAsked } from '@/lib';
 
 import { checkPayrollRequest, submitPayrollRequest, uploadPayrollDocument } from './api';
 import { readSendWarning } from './format';
@@ -38,8 +39,8 @@ export const usePayrollRequestSend = ({ employeeId, kind, onSent }: IPayrollRequ
   /** What the backend answered the request itself with, once the password was right. */
   const [refusal, setRefusal] = useState<unknown>(null);
 
-  const keepDocument = async (file: File | null): Promise<string> => {
-    if (!file) return '';
+  const keepDocument = async (file: File | null): Promise<string | null> => {
+    if (!file) return null;
     if (kept.current?.file !== file) {
       const { storedFileId } = await uploadPayrollDocument(file);
       kept.current = { file, storedFileId };
@@ -74,7 +75,10 @@ export const usePayrollRequestSend = ({ employeeId, kind, onSent }: IPayrollRequ
       await checkPayrollRequest(input);
       return input;
     },
-    onSuccess: confirmation.ask,
+    // Asked meanwhile whether to leave the form, the user sends again if they stay.
+    onSuccess: (input) => {
+      if (!isLeaveAsked()) confirmation.ask(input);
+    },
   });
 
   const run = (values: TPayrollRequestFormValues, accepted: EEmployeeWarning[]): void => {
@@ -102,6 +106,8 @@ export const usePayrollRequestSend = ({ employeeId, kind, onSent }: IPayrollRequ
     failure: warning ? null : failure,
     /** The document the failed step was sent with: a sentence about a file is about this one. */
     sentDocument: check.variables?.values.document ?? null,
+    /** "Vẫn gửi" is on its way: its button stays the one shown. */
+    isSendingAnyway: check.isPending && check.variables.acknowledged.length > 0,
     isPending: check.isPending || confirmation.dialog.isPending,
     passwordDialog: confirmation.dialog,
   };

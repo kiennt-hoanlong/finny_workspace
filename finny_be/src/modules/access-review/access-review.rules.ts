@@ -4,6 +4,7 @@ import {
   EReviewAccountStatus,
   IAccessReviewQuery,
   IAccessReviewRow,
+  foldSearchText,
 } from '@finny/shared';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,6 +20,8 @@ export interface IReviewAccount {
   /** Every employee record has ended (QT-43.4). */
   isResigned: boolean;
   hasEmployeeRecord: boolean;
+  /** Some role held, at a company the viewer reviews or not, has a cell of the matrix (QT-46.6 d). */
+  hasPermissionCell: boolean;
   /** The last successful login, or the creation of the account without one (QT-46.6). */
   lastSeenAt: Date;
 }
@@ -83,7 +86,8 @@ const findAccountNotes = (
 ): EAttentionNote[] => {
   const notes: EAttentionNote[] = [];
   const isActive = account.status === EReviewAccountStatus.Active;
-  if (!account.hasEmployeeRecord) {
+  // QT-02 c: locking an outsider's account ends this note; the one about its roles remains (QT-10).
+  if (isActive && !account.hasEmployeeRecord) {
     notes.push(EAttentionNote.NoEmployeeRecord);
   }
   if (isActive && dayNumber(now) - dayNumber(account.lastSeenAt) > INACTIVE_DAYS) {
@@ -136,6 +140,7 @@ const ownRow = (
   assignedByName: null,
   assignedAt: null,
   notes: [note],
+  isRoleWithoutScreen: false,
 });
 
 /**
@@ -184,6 +189,8 @@ export const composeReviewRows = (input: IReviewInput): IAccessReviewRow[] => {
           assignedByName: assignment.assignedByName,
           assignedAt: assignment.assignedAt.toISOString(),
           notes,
+          isRoleWithoutScreen:
+            notes.includes(EAttentionNote.Inactive90Days) && !account.hasPermissionCell,
         },
         sortKey: `${account.name}\u0000${company.code}`,
       },
@@ -230,15 +237,43 @@ export const composeReviewRows = (input: IReviewInput): IAccessReviewRow[] => {
   ];
 };
 
-/** The filters of step 2. A role filter leaves the rows of their own out: they have no role. */
+/** Whom the search box finds (Bảng 3.8). The row of an employee record names a person too. */
+const matchesSearch = (
+  { userId, userName, employeeLabel }: IAccessReviewRow,
+  q: string,
+  emails: ReadonlyMap<string, string>,
+): boolean => {
+  const email = userId === null ? undefined : emails.get(userId);
+  return (
+    foldSearchText(userName ?? employeeLabel ?? '').includes(foldSearchText(q)) ||
+    (email?.toLowerCase().includes(q.trim().toLowerCase()) ?? false)
+  );
+};
+
+/**
+ * Whether "Chỉ hiện dòng cần chú ý" keeps the row. Not that of a locked account, which can do
+ * nothing with its roles: its note shows in the whole table alone (TASK-1520, decided by the
+ * project owner; UC 4.12 step 3 lists it). Someone who resigned stays, locked or not (QT-43.4).
+ */
+const needsAttention = ({ accountStatus, notes }: IAccessReviewRow): boolean =>
+  notes.length > 0 &&
+  (accountStatus !== EReviewAccountStatus.Locked ||
+    notes.includes(EAttentionNote.ResignedWithRoles));
+
+/**
+ * The search and the filters of step 2. A role filter leaves the rows of their own out: they have no
+ * role. `emails` are those of the accounts, by id: a row does not carry its own.
+ */
 export const filterReviewRows = (
   rows: readonly IAccessReviewRow[],
-  query: Pick<IAccessReviewQuery, 'companyId' | 'role' | 'accountStatus' | 'onlyAttention'>,
+  query: Omit<IAccessReviewQuery, 'page' | 'limit'>,
+  emails: ReadonlyMap<string, string> = new Map(),
 ): IAccessReviewRow[] =>
   rows.filter(
     (row) =>
+      (!query.q || matchesSearch(row, query.q, emails)) &&
       (query.companyId === undefined || row.companyId === query.companyId) &&
       (query.role === undefined || row.role === query.role) &&
       (query.accountStatus === undefined || row.accountStatus === query.accountStatus) &&
-      (query.onlyAttention !== true || row.notes.length > 0),
+      (query.onlyAttention !== true || needsAttention(row)),
   );

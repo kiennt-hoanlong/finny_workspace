@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getWriteErrorText, isApiError } from '@/lib';
+import { findStaleRecordText, getWriteErrorText, isApiError } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -52,14 +52,13 @@ const describeOwnRefusal = (
   const [first = ''] = mentions;
   switch (code) {
     case EApiErrorCode.DefaultAccountTaken:
+    case EApiErrorCode.DefaultAccountStatusChanged:
       return t(`error.${code}`);
     case EApiErrorCode.DefaultAccountFieldRequired:
       return isRequiredField(first) ? t(`error.required.${first}`) : null;
     case EApiErrorCode.DefaultAccountAccountNotAllowed:
     case EApiErrorCode.DefaultAccountVoucherTypeNotActive:
       return t(`error.${code}`, { code: first });
-    case EApiErrorCode.DefaultAccountStatusChanged:
-      return t(`error.statusChanged.${first}`, { defaultValue: t('error.statusChangedAny') });
     default:
       return null;
   }
@@ -73,6 +72,11 @@ export const getDefaultAccountErrorText = (
   if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const own = describeOwnRefusal(error, t);
   if (own !== null) return own;
+  // The backend names the line role by its value: the feature has its words.
+  const stale = findStaleRecordText(error, tCommon, (role) =>
+    t(`lineRole.${role}`, { defaultValue: role }),
+  );
+  if (stale !== null) return stale;
   if (error.code === EApiErrorCode.CompanyInactive) {
     return tAccount('error.companyInactive', { company: companyName });
   }

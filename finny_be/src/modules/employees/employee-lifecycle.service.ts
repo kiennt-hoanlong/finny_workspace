@@ -3,11 +3,13 @@ import {
   EAuditAction,
   EEmployeeStatus,
   EEmployeeWarning,
+  IApiFieldError,
   IEmployeeDetail,
   IMMEDIATE_NOTICE_ROLES,
+  IRehireRecorded,
   IResignationRecorded,
 } from '@finny/shared';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { PiiHashService } from '../../common/crypto/pii-hash.service';
@@ -32,15 +34,18 @@ import {
   checkDeletion,
   checkRehire,
   checkResignation,
+  IEmployeeWarningAsked,
   isLifecycleActionAllowed,
+  listResignationReminders,
   TLifecycleAction,
 } from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { findOwnerIds } from './payroll/payroll-request-store';
 import { composeClearedMark } from './prior-leaver.rules';
+import { findResignationImpact } from './resignation-impact';
 
 /** The columns pointing at a record that a concurrent write may fill while it is deleted. */
-const REFERENCES = ['employeeId', 'managerId'] as const;
+const REFERENCES = ['employeeId', 'payrollEmployeeId', 'managerId'] as const;
 
 const RECORD_SELECT = {
   id: true,
@@ -84,9 +89,9 @@ export class EmployeeLifecycleService {
   ) {}
 
   /**
-   * Steps 1 to 4 of the resignation flow: N1a and 5k refuse, N1c and step 3 ask first. The record
-   * keeps working until 00:00 after the day. The linked user always hears of it; the director
-   * hears when the record is of a key role or of the caller (QT-23.1a).
+   * Steps 1 to 4 of the resignation flow: N1a and 5k refuse; N1c, step 2 and step 3 ask first.
+   * The record keeps working until 00:00 after the day. The linked user always hears of it; the
+   * director hears when the record is of a key role or of the caller (QT-23.1a).
    */
   async recordResignation(
     user: IAuthUser,
@@ -96,25 +101,22 @@ export class EmployeeLifecycleService {
     action: 'recordResignation' | 'changeResignation' = 'recordResignation',
   ): Promise<IResignationRecorded> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const today = calendarDateOf(new Date());
     const { noticeIds, headOf } = await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed(action, record);
+      const impact = await findResignationImpact(tx, record);
       const check = checkResignation({
         code: record.code,
         hireDate: toCalendarDate(record.hireDate),
         linkedUserName: record.user?.name ?? null,
         date: dto.date,
         today,
+        reminders: listResignationReminders(impact),
         acknowledged: dto.acknowledged,
       });
-      if (check.errors.length > 0) {
-        throw fieldsRejected(check.errors);
-      }
-      if (check.warning) {
-        throw employeeRefusal.warning(check.warning.code, check.warning.mentions);
-      }
+      this.assertAccepted(check);
       const before = toCalendarDate(record.resignationDate);
       if (before === dto.date) {
         return { noticeIds: [], headOf: [] };
@@ -126,14 +128,8 @@ export class EmployeeLifecycleService {
       const noticeIds = [
         ...(await this.recordResignationMail(tx, record, dto.date, false)),
         ...(await this.recordResignationControl(tx, user, record, dto.date)),
+        ...(impact.hasAdvance ? await this.recordAdvanceNotice(tx, record, dto.date) : []),
       ];
-      const headOf = record.userId
-        ? await tx.department.findMany({
-            where: { companyId, headUserId: record.userId },
-            orderBy: { code: 'asc' },
-            select: { name: true },
-          })
-        : [];
       await this.auditLog.record(
         tx,
         audit,
@@ -142,7 +138,7 @@ export class EmployeeLifecycleService {
           after: { resignationDate: dto.date },
         }),
       );
-      return { noticeIds, headOf: headOf.map(({ name }) => name) };
+      return { noticeIds, headOf: impact.headedDepartments };
     });
     this.notifications.dispatchAll(noticeIds);
     return { employee: await this.reads.findOne(user, id), headOf };
@@ -155,9 +151,9 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const noticeIds = await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed('changeResignation', record);
       const date = toCalendarDate(record.resignationDate) ?? '';
       await tx.employee.update({ where: { id }, data: { resignationDate: null } });
@@ -178,8 +174,8 @@ export class EmployeeLifecycleService {
 
   /**
    * "Làm việc lại", "Sửa ngày làm việc lại" and "Sửa ngày nghỉ ghi nhầm" (QT-23.4, QT-23.4a): a day
-   * that is today or past, or a mistaken resignation, brings the record back at once; the account
-   * stays locked until an administrator opens it.
+   * that is today or past, or a mistaken resignation, brings the record back at once, asked
+   * first; the account stays locked until an administrator opens it.
    */
   async rehire(
     user: IAuthUser,
@@ -187,12 +183,12 @@ export class EmployeeLifecycleService {
     dto: RehireDto,
     audit: IAuditContext,
     action: 'rehire' | 'changeRehire' = 'rehire',
-  ): Promise<IEmployeeDetail> {
+  ): Promise<IRehireRecorded> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const today = calendarDateOf(new Date());
-    await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+    const told = await this.prisma.serializable(async (tx) => {
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed(action, record);
       const resignationDate = toCalendarDate(record.resignationDate);
       // A mistaken date is marked by "Sửa ngày nghỉ ghi nhầm", never by changing a return date.
@@ -201,16 +197,16 @@ export class EmployeeLifecycleService {
       }
       const isErased = record.personalDataErasedAt !== null;
       const check = checkRehire({
+        code: record.code,
         resignationDate,
         isErased,
         date: dto.date,
         isResignationMistaken: dto.isResignationMistaken,
         citizenId: dto.citizenId,
         today,
+        acknowledged: dto.acknowledged,
       });
-      if (check.errors.length > 0) {
-        throw fieldsRejected(check.errors);
-      }
+      this.assertAccepted(check);
       const restored =
         isErased && dto.citizenId
           ? {
@@ -257,16 +253,23 @@ export class EmployeeLifecycleService {
           },
         }),
       );
+      return dto.isResignationMistaken
+        ? this.recordMistakenNotice(tx, record, resignationDate)
+        : { noticeIds: [], isAdministratorTold: false };
     });
-    return this.reads.findOne(user, id);
+    this.notifications.dispatchAll(told.noticeIds);
+    return {
+      ...(await this.reads.findOne(user, id)),
+      isAdministratorTold: told.isAdministratorTold,
+    };
   }
 
   /** "Hủy làm việc lại" (QT-23.4 c): the return date goes, the record stays resigned. */
   async cancelRehire(user: IAuthUser, id: string, audit: IAuditContext): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed('changeRehire', record);
       const date = toCalendarDate(record.rehireDate) ?? '';
       await tx.employee.update({ where: { id }, data: { rehireDate: null } });
@@ -283,7 +286,7 @@ export class EmployeeLifecycleService {
   }
 
   /**
-   * The delete flow (QT-23.2): every reason it cannot go at once (X1b to X1e); otherwise the
+   * The delete flow (QT-23.2): every reason it cannot go at once (X1a to X1f); otherwise the
    * question of X1 first, then the delete.
    */
   async remove(
@@ -293,12 +296,12 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     try {
       await this.deleteRecord(companyId, id, acknowledged, audit);
     } catch (error) {
-      // A request or a manager link written at the same moment makes the delete fail on its foreign
-      // key. Read again: the checks now see it and refuse with X1b to X1e.
+      // An entry, a request or a manager link written at the same moment makes the delete fail on
+      // its foreign key. Read again: the checks now see it and refuse with X1a to X1e.
       if (!REFERENCES.some((field) => isForeignKeyViolation(error, field))) {
         throw error;
       }
@@ -313,8 +316,9 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<void> {
     await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
-      const [requests, managed, headed] = await Promise.all([
+      const record = await this.findRecord(tx, companyId, id, audit);
+      const [hasEntries, requests, managed, headed] = await Promise.all([
+        this.hasEntries(tx, companyId, id),
         tx.payrollAccountRequest.count({ where: { employeeId: id } }),
         tx.employee.findMany({
           where: { managerId: id },
@@ -330,10 +334,12 @@ export class EmployeeLifecycleService {
           : Promise.resolve([]),
       ]);
       const errors = checkDeletion({
+        hasEntries,
         hasPayrollAccount: record.bankAccountNo !== null,
         hasPayrollRequests: requests > 0,
         managedCodes: managed.map(({ code }) => code),
         headedDepartments: headed.map(({ name }) => name),
+        isLinked: record.userId !== null,
       });
       if (errors.length > 0) {
         throw fieldsRejected(errors);
@@ -356,6 +362,44 @@ export class EmployeeLifecycleService {
     });
   }
 
+  /** Every rule broken is told at once; then a question not accepted yet stops the save. */
+  private assertAccepted({
+    errors,
+    warning,
+  }: {
+    errors: IApiFieldError[];
+    warning: IEmployeeWarningAsked | null;
+  }): void {
+    if (errors.length > 0) {
+      throw fieldsRejected(errors);
+    }
+    if (warning) {
+      throw employeeRefusal.warning(warning.code, warning.mentions, warning.details);
+    }
+  }
+
+  /**
+   * X1a: whether the books name the record, by the relations of the record itself. Every one of them
+   * has a foreign key that refuses the delete.
+   */
+  private async hasEntries(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+  ): Promise<boolean> {
+    const first = { where: { companyId }, take: 1, select: { id: true } } as const;
+    const uses = await tx.employee.findUniqueOrThrow({
+      where: { id },
+      select: {
+        journalEntryLines: first,
+        payrollJournalEntries: first,
+        accountPartyBalances: first,
+        balanceDiscrepancies: first,
+      },
+    });
+    return Object.values(uses).some((rows) => rows.length > 0);
+  }
+
   /** R29 to R32: the step fits the record's state now, or nothing changes. */
   private assertAllowed(action: TLifecycleAction, record: TRecord): void {
     const isAllowed = isLifecycleActionAllowed(action, {
@@ -372,12 +416,10 @@ export class EmployeeLifecycleService {
     tx: Prisma.TransactionClient,
     companyId: string,
     id: string,
+    audit: IAuditContext,
   ): Promise<TRecord> {
     const record = await tx.employee.findFirst({ where: { id, companyId }, select: RECORD_SELECT });
-    if (!record) {
-      throw new NotFoundException('Employee record not found');
-    }
-    return record;
+    return record ?? this.access.refuseMissing(tx, companyId, id, audit);
   }
 
   /** QT-23.1a b: the linked user hears of every recording, change and cancellation. */
@@ -403,6 +445,47 @@ export class EmployeeLifecycleService {
         },
       }),
     ];
+  }
+
+  /** QT-23.3 c, Bảng 3.3c: the accountants recover the advance before the last pay. No amount. */
+  private async recordAdvanceNotice(
+    tx: Prisma.TransactionClient,
+    record: TRecord,
+    lastDay: string,
+  ): Promise<string[]> {
+    const recipients = await this.controlRecipients.findAccountants(
+      tx,
+      record.companyId,
+      record.userId,
+    );
+    return this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.LeaverAdvance,
+      payload: { employeeCode: record.code, employeeName: record.fullName, lastDay },
+    });
+  }
+
+  /**
+   * QT-23.4a d, Bảng 3.3c: the administrators unlock the account and give its roles back. Someone
+   * told in their place (QT-46.7) does not count as an administrator told.
+   */
+  private async recordMistakenNotice(
+    tx: Prisma.TransactionClient,
+    record: TRecord,
+    lastDay: string,
+  ): Promise<{ noticeIds: string[]; isAdministratorTold: boolean }> {
+    if (record.userId === null) {
+      return { noticeIds: [], isAdministratorTold: false };
+    }
+    const { recipientIds, isInPlace } = await this.controlRecipients.findUnlockers(
+      tx,
+      record.companyId,
+      record.userId,
+    );
+    const noticeIds = await this.notifications.recordForAll(tx, recipientIds, {
+      kind: ENotificationKind.ResignationMistaken,
+      payload: { employeeName: record.fullName, lastDay },
+    });
+    return { noticeIds, isAdministratorTold: noticeIds.length > 0 && !isInPlace };
   }
 
   /**

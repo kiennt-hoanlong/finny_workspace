@@ -120,3 +120,57 @@ BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn L�
 - Tab của pháp nhân và hộp của phòng ban dùng `RecordHistoryPanel` của `features/record-history` như người dùng, vai trò (US-06, US-08): hai ô ngày, bảng năm cột, hai câu trống, câu khoảng ngày ngược và ngày sai, khung lỗi có nút Tải lại, `limit` 20 và `upTo` từ trang hai. Phần riêng của màn chỉ còn cách viết một dòng (`features/company/history-format.ts`, `features/department/history-format.ts`).
 - `RecordHistoryPanel` nhận thêm `title` (đặt bảng trong thẻ có tiêu đề, khung 823:12096) và `formatNote` (chữ đếm số mốc). Pháp nhân giữ dòng "Mới nhất ở trên · N mốc trong khoảng ngày đã chọn"; hộp phòng ban giữ dòng phụ "Mới nhất ở trên" của khung 824:15244 nên không hiện thêm số mốc.
 - Backend không đổi: route đã nhận `page`, `limit`, `upTo`. Thêm test e2e đọc 45 mốc trong lúc có người sửa (`test/support/history.ts`).
+
+## 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454)
+
+Không migration. TEST đang có cả mã "HL" và "hl", nên so trùng mã pháp nhân kiểm trong giao dịch serializable, không thêm ràng buộc vào cơ sở dữ liệu. Route mới: `POST /departments/:id/deactivate/checks`. `POST /companies/:id/reactivate` chạy được khi pháp nhân đang làm việc ngừng hoạt động (QT-16.2 a, QT-32 b); mọi việc ghi khác vẫn bị chặn.
+
+Deploy: backend và frontend lên trong cùng một lượt. Giao diện mới gặp backend cũ thì bấm Ngừng dùng phòng ban báo lỗi chung và không đổi gì, cho tới khi backend mới chạy; các màn khác dùng được bình thường.
+
+### Bảng ảnh hưởng
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Gán, gỡ vai trò (US-08) | Ô Kế toán trưởng đọc vai trò tại pháp nhân | H43 |
+| Phiên và thanh trên cùng (US-03) | Hoạt động lại từ trong pháp nhân thì đọc lại phiên | H42 |
+| Các route ghi khác khi pháp nhân ngừng hoạt động | Mở riêng một route trong guard chung | H18, R54 |
+| Kỳ kế toán (FIN-02) | Hộp ngừng hoạt động đọc trạng thái kỳ, không ghi | H41 |
+| Lệnh cài đặt ban đầu, nguồn tiền | Cùng tạo, sửa pháp nhân | `setup.e2e-spec.ts`, `cash-sources.e2e-spec.ts`, `user-history.e2e-spec.ts` |
+| Thêm, sửa hồ sơ nhân viên (UC 4.8) | Cùng ghi phòng ban và trạng thái làm việc | E60, E61, R63; `employees.e2e-spec.ts`, `prior-leavers.e2e-spec.ts` |
+| Dấu Bộ phận Nhân sự | Cùng biểu mẫu Sửa; phòng ban Ngừng dùng vẫn đổi được dấu | H64; `department-hr-flag.e2e-spec.ts` |
+| Danh mục Hệ thống tài khoản (FIN-02) | Dùng chung `useTreeFolds`; tham số mới có giá trị mặc định, hành vi không đổi | `use-tree-folds.test.ts`, test frontend của tài khoản |
+| Xem trước `form-options` của phòng ban | Không sửa | `departments.e2e-spec.ts` |
+| Câu báo nổi (toast) | Dùng dòng mô tả có sẵn, không sửa phần chung | R62 |
+
+## Phòng ban, hồ sơ nhân viên vừa bị người khác xóa (MSG-CHUNG-10)
+
+Theo mục 6 dòng 7 của `finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0`. Dùng lại `StaleRecordService.describeRemoval` của FIN-02: đọc dòng nhật ký Xóa để biết ai xóa, vai trò, lúc nào. Hai mã lỗi mới `DEPARTMENT_REMOVED`, `EMPLOYEE_REMOVED` (409). Không migration, không route mới. Các đường đọc vẫn trả không tìm thấy như cũ, trừ `GET /departments/:id/form-options` (mở hộp Sửa) báo ai đã xóa cho người có quyền Sửa. Case R72, R73 của TC-07; R82, R83 của TC-09.
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Sửa, Ngừng dùng, Dùng lại, Xóa phòng ban | Cùng chỗ đọc phòng ban trước khi ghi | `department*.e2e-spec.ts` |
+| Mở hộp Sửa phòng ban | Đọc lựa chọn của phòng ban đã xóa; đọc lại khi hộp đang mở thì giữ biểu mẫu | R72, R73 |
+| Sửa, nghỉ việc, làm việc lại, Xóa hồ sơ nhân viên | Cùng chỗ đọc hồ sơ trước khi ghi | `employees.e2e-spec.ts`, `resigned-access.e2e-spec.ts`, `resigned-approvals.e2e-spec.ts` |
+| Bấm Xóa hồ sơ bị từ chối ngoài các lý do X1b đến X1e (mất mạng, hết quyền, bản ghi đã bị xóa) | Trước đây trang không báo gì; nay hiện câu báo trên trang | R82; `employee-pages.test.tsx` |
+
+## Báo quản trị viên khi trưởng phòng chưa giữ vai trò Quản lý (TASK-1455)
+
+Theo 4.7 3e và Bảng 3.3c. Tin ghi vào bảng thông báo chờ gửi trong cùng giao dịch lưu phòng ban, gửi bằng email như các dòng khác của Bảng 3.3c cho tới khi nối Lark (TASK-1149). Người nhận: mọi quản trị viên đang hoạt động của pháp nhân, kể cả khi chính người đó là trưởng phòng (Bảng 3.3c không nêu ngoại lệ). Không có ai thì không ghi tin và không nói đã báo. Câu trả lời của Lưu có thêm `isHeadWithoutRoleReported`; màn hình chỉ nói "Hệ thống đã báo" khi giá trị này đúng. Lưu ý trong hộp bỏ vế "Hãy báo quản trị viên nếu cần gán vai trò". Không migration. Case H74, E84.
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Tin báo Tổng giám đốc về trưởng phòng | Ghi cùng lúc với tin mới | H22, H24 |
+| Dấu Bộ phận Nhân sự | Cùng lần lưu | `department-hr-flag.e2e-spec.ts` |
+| Mẫu tin FIN-01 | Thêm một mẫu | `notification-templates.spec.ts` |
+
+## Không chọn mới người đã có ngày nghỉ việc (TASK-1468)
+
+Theo QT-43.7 b (`finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e`). Hai điểm đặc tả không nói rõ, làm tạm trong lúc chờ BA (session điều phối đồng ý ngày 29/12/2026):
+
+- Câu báo khi gửi thẳng, dùng cho cả ba ô: "Trưởng bộ phận QC đã có ngày nghỉ việc 20/01/2027 tại Mindra. Hãy chọn người khác".
+- Chỉ xét hồ sơ ở đúng pháp nhân đang sửa, như gán vai trò (4.9 bước 3i) và người giữ quỹ. Biểu mẫu Thêm pháp nhân không lọc thêm, vì pháp nhân mới chưa có hồ sơ nào.
+
+| Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |
+| --- | --- | --- |
+| Ô Trưởng phòng ở Thêm, Sửa phòng ban | Danh sách chọn và chỗ kiểm lúc lưu | H120, E120, R120; `departments.e2e-spec.ts` |
+| Ô Kế toán trưởng, Người đại diện theo pháp luật | Như trên | H121, E121, E122, R121; `companies.e2e-spec.ts` |

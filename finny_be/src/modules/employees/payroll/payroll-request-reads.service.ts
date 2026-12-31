@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   ECompanyRole,
+  ECompanyStatus,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -9,6 +10,7 @@ import {
   EPayrollRequestStatus,
   IApproverStatus,
   IPayrollApproval,
+  IPayrollRequestFilter,
   IPayrollRequestRow,
   IPendingApprovalRow,
   maskPersonalNumber,
@@ -33,8 +35,15 @@ import {
   composeOtherPersonWhere,
   findConfirmerDirectory,
   findOwnerIds,
+  MISSING_FILE_WHERE,
 } from './payroll-request-store';
-import { canOpenDocument, resolveConfirmers } from './payroll-request.rules';
+import {
+  canOpenDocument,
+  findOwnerHistoryStart,
+  findRecentLinkChange,
+  isMissingFile,
+  resolveConfirmers,
+} from './payroll-request.rules';
 
 /** What reading a request leaves in the audit log: no change, a look at full numbers. */
 const lookedAt = (
@@ -72,20 +81,20 @@ export class PayrollRequestReadsService {
     user: IAuthUser,
     companyId: string,
     employeeId: string,
-    status: EPayrollRequestStatus | undefined,
+    filter: IPayrollRequestFilter,
   ): Promise<IPayrollRequestRow[]> {
     const found = await this.prisma.employee.count({ where: { id: employeeId, companyId } });
     if (found === 0) {
       throw new NotFoundException('Employee record not found');
     }
-    return this.findRows(user, employeeId, status);
+    return this.findRows(user, employeeId, filter);
   }
 
   /** Step 5 on "Hồ sơ của tôi": the requests of a record linked to the caller's own account. */
   async findForOwnRecord(
     user: IAuthUser,
     employeeId: string,
-    status: EPayrollRequestStatus | undefined,
+    filter: IPayrollRequestFilter,
   ): Promise<IPayrollRequestRow[]> {
     const found = await this.prisma.employee.count({
       where: { id: employeeId, userId: user.id },
@@ -93,16 +102,20 @@ export class PayrollRequestReadsService {
     if (found === 0) {
       throw new NotFoundException('Employee record not found');
     }
-    return this.findRows(user, employeeId, status);
+    return this.findRows(user, employeeId, filter);
   }
 
   private async findRows(
     user: IAuthUser,
     employeeId: string,
-    status: EPayrollRequestStatus | undefined,
+    { status, isMissingFile: isOnlyMissing }: IPayrollRequestFilter,
   ): Promise<IPayrollRequestRow[]> {
     const requests = await this.prisma.payrollAccountRequest.findMany({
-      where: { employeeId, ...(status ? { status } : {}) },
+      where: {
+        employeeId,
+        ...(status ? { status } : {}),
+        ...(isOnlyMissing ? MISSING_FILE_WHERE : {}),
+      },
       orderBy: { submittedAt: 'desc' },
       select: {
         ...REQUEST_SELECT,
@@ -137,6 +150,7 @@ export class PayrollRequestReadsService {
         rejectReason: request.rejectReason,
         documentName: request.document?.fileName ?? null,
         canOpenDocument: request.document !== null && (await this.mayOpenDocument(user, request)),
+        isMissingFile: isMissingFile(request),
       });
     }
     return rows;
@@ -145,8 +159,9 @@ export class PayrollRequestReadsService {
   /**
    * "Đề nghị chờ tôi duyệt" (QT-44.5 e, QT-44.7 f, QT-44.9 c): the waiting requests the caller may
    * decide now, at whatever company: as a holder of the fixed role, or as the substitute while
-   * nobody holds it. Never one the caller sent or owns. Oldest first. Someone who holds no role
-   * anywhere sees none (project owner, TASK-1317).
+   * nobody holds it. Never one the caller sent or owns. Oldest first. A request of a record at an
+   * inactive company waits here too, and says so (QT-16.2 b). Someone who holds no role anywhere
+   * sees none (project owner, TASK-1317).
    */
   async findPendingForMe(user: IAuthUser): Promise<IPendingApprovalRow[]> {
     const roles = await this.prisma.userCompanyRole.count({ where: { userId: user.id } });
@@ -164,6 +179,7 @@ export class PayrollRequestReadsService {
           submittedById: true,
           confirmerRole: true,
           approverCompanyId: true,
+          documentId: true,
           submittedBy: { select: { name: true } },
           employee: {
             select: {
@@ -173,7 +189,10 @@ export class PayrollRequestReadsService {
               companyId: true,
               userId: true,
               citizenIdHash: true,
-              company: { select: { id: true, code: true, name: true, shortName: true } },
+              personalDataErasedAt: true,
+              company: {
+                select: { id: true, code: true, name: true, shortName: true, status: true },
+              },
             },
           },
         },
@@ -200,6 +219,7 @@ export class PayrollRequestReadsService {
             id: request.employee.company.id,
             code: request.employee.company.code,
             name: displayCompanyName(request.employee.company),
+            isActive: request.employee.company.status === ECompanyStatus.Active,
           },
           employee: {
             id: request.employee.id,
@@ -209,6 +229,7 @@ export class PayrollRequestReadsService {
           submittedBy: request.submittedBy.name,
           submittedAt: request.submittedAt.toISOString(),
           daysWaiting: daysBetween(calendarDateOf(request.submittedAt), today),
+          isMissingFile: isMissingFile(request),
         });
       }
     }
@@ -260,6 +281,10 @@ export class PayrollRequestReadsService {
             },
             select: { code: true, company: { select: { name: true, shortName: true } } },
           });
+    const senderEmailChangedAt = await this.findSenderEmailChange(
+      request.submittedById,
+      full.submittedAt,
+    );
     await this.prisma.$transaction((tx) =>
       this.auditLog.record(tx, audit, lookedAt(request, { opened: 'approval' })),
     );
@@ -303,9 +328,31 @@ export class PayrollRequestReadsService {
       submittedBy: full.submittedBy.name,
       submittedAt: full.submittedAt.toISOString(),
       documentName: full.document?.fileName ?? '',
+      isMissingFile: isMissingFile(request),
       inUseBy: inUse && { code: inUse.code, companyName: displayCompanyName(inUse.company) },
+      linkChangedAt:
+        findRecentLinkChange(request.employee.formerUserUnlinkedAt, new Date())?.toISOString() ??
+        null,
+      senderEmailChangedAt: senderEmailChangedAt?.toISOString() ?? null,
       isOwnerLocked: isOwnerLocked(request),
     };
+  }
+
+  /**
+   * QT-44.7b e: when someone else last changed the email of the sender's account, in the 90 days
+   * before the request was sent; `null` when nobody did.
+   */
+  private async findSenderEmailChange(senderId: string, submittedAt: Date): Promise<Date | null> {
+    const change = await this.prisma.userEmailHistory.findFirst({
+      where: {
+        userId: senderId,
+        changedById: { not: senderId },
+        usedUntil: { gte: findOwnerHistoryStart(submittedAt), lte: submittedAt },
+      },
+      orderBy: { usedUntil: 'desc' },
+      select: { usedUntil: true },
+    });
+    return change?.usedUntil ?? null;
   }
 
   /**

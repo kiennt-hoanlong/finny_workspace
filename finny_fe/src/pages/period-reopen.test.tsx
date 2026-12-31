@@ -19,6 +19,7 @@ import {
   makeMonthlyPeriods,
   NO_PERIOD_RIGHTS,
   renderFiscalYearApp,
+  sendEvidenceTwice,
   server,
   stubModalDialogs,
 } from '@/test-utils';
@@ -141,6 +142,25 @@ const typeReasonAndReopen = async (dialog: HTMLElement, reason = 'Sửa BT-2025-
 describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)', () => {
   beforeEach(() => {
     stubModalDialogs();
+  });
+
+  it('US-03 R137 a refusal is no longer told of once the reason is emptied', async () => {
+    const { dialog } = await openReopen({
+      status: 400,
+      body: { code: EApiErrorCode.BadRequest },
+    });
+    const reopen = within(dialog).getByRole('button', { name: 'Mở lại kỳ' });
+    const reason = within(dialog).getByLabelText(/^Lý do/);
+    await userEvent.type(reason, 'Sửa hóa đơn');
+    await userEvent.click(reopen);
+    await typePassword();
+    const refusal = await within(dialog).findByText(/Vui lòng thử lại|chưa mở lại/i);
+
+    await userEvent.clear(reason);
+    await userEvent.click(reopen);
+
+    expect(await within(dialog).findByText(REASON_REQUIRED)).toBeInTheDocument();
+    expect(refusal).not.toBeInTheDocument();
   });
 
   it('H11 opens the dialog with the period, the deed and the reason with its hint', async () => {
@@ -348,6 +368,35 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
         await within(await july()).findByText('Đang chờ Tổng giám đốc xác nhận mở lại'),
       ).toBeInTheDocument();
     });
+
+    it.each([
+      [
+        'the first one had arrived',
+        () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.PeriodReopenPending, mentions: ['2025-07'] },
+            { status: 409 },
+          ),
+        'Kỳ 07/2025 đã có đề nghị mở lại đang chờ Tổng giám đốc xác nhận',
+      ],
+      ['it had not', () => HttpResponse.json({ message: 'no answer' }, { status: 504 }), null],
+    ])(
+      'X1 "Gửi" again after no answer, %s: one file, named the same',
+      async (_how, second, said) => {
+        await openSend();
+        const { bodies, countUploads } = await sendEvidenceTwice(
+          ['post', '/accounting-periods/:id/reopen'],
+          second,
+        );
+
+        expect(bodies).toEqual([
+          { reason: 'Sửa sai sót', evidenceFileIds: ['f-1'] },
+          { reason: 'Sửa sai sót', evidenceFileIds: ['f-1'] },
+        ]);
+        expect(countUploads()).toBe(1);
+        if (said) expect(await screen.findByText(said)).toBeInTheDocument();
+      },
+    );
 
     it('R20 an empty reason sends nothing', async () => {
       const { dialog, bodies } = await openSend();

@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { formatClockTime } from '@/lib';
+import { formatClockTime, isSaveLost } from '@/lib';
 import {
   Button,
   Callout,
@@ -15,12 +15,12 @@ import {
   DialogTitle,
   Field,
   FieldLabel,
-  LimitedInput,
 } from '@mindra-ui';
 
 import { getPasswordConfirmationErrorText } from '../format';
 import { confirmPasswordSchema } from '../schemas';
 import styles from './password-action-dialog.module.css';
+import { PasswordInput } from './password-input';
 
 import type { ReactNode, SyntheticEvent } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
@@ -37,9 +37,12 @@ const HINT_ID = 'own-password-hint';
 export const PasswordConfirmationError = ({
   error,
   attemptedAt,
+  isForm = false,
 }: {
   error: unknown;
   attemptedAt: number;
+  /** Under a "Lưu": a lost connection says that nothing was saved (MSG-CHUNG-34). */
+  isForm?: boolean;
 }) => {
   const { t, i18n } = useTranslation('common');
   const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(error, attemptedAt);
@@ -47,8 +50,11 @@ export const PasswordConfirmationError = ({
   return (
     <Callout
       className={styles.wrap}
-      title={t(key, { time, attempts: failedAttempts })}
       tone="destructive"
+      title={t(isForm && isSaveLost(error) ? 'error.notSaved' : key, {
+        time,
+        attempts: failedAttempts,
+      })}
     />
   );
 };
@@ -67,17 +73,13 @@ export const OwnPasswordField = ({ registration, deed }: IOwnPasswordFieldProps)
       <FieldLabel className={styles.required} htmlFor={PASSWORD_ID}>
         {t('auth.confirmPassword.password')}
       </FieldLabel>
-      <LimitedInput
+      <PasswordInput
         aria-describedby={HINT_ID}
         aria-required="true"
         autoComplete="current-password"
+        fieldName={t('auth.confirmPassword.password')}
         id={PASSWORD_ID}
         maxLength={LOGIN_PASSWORD_MAX_LENGTH}
-        type="password"
-        cutNote={t('input.cut', {
-          field: t('auth.confirmPassword.password'),
-          max: LOGIN_PASSWORD_MAX_LENGTH,
-        })}
         {...registration}
       />
       <p className={cn(styles.hint, 'mindra-text-xs-regular')} id={HINT_ID}>

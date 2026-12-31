@@ -1,10 +1,13 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 
-import { getErrorTextKey } from '@/lib';
-import { Callout, cn } from '@mindra-ui';
+import { ChoiceReadNotice } from '@/features/approval';
+import { getErrorTextKey, useKeptRead, useOpenDialog } from '@/lib';
+import { cn } from '@mindra-ui';
 
+import { COMPANY_ROLES_HASH } from '../config';
 import { useCompanyRolesQuery } from '../hooks';
 import { AssignRolesDialog } from './assign-roles-dialog';
 import { CompanyRolesCard } from './company-roles-card';
@@ -21,30 +24,53 @@ interface ICompanyRolesSectionProps {
   onNotice: (notice: IRoleNotice) => void;
 }
 
-interface IRemoval {
-  block: ICompanyRoles;
-  assigned: IAssignedRole;
-}
+type TDialog =
+  | { kind: 'assign'; block: ICompanyRoles }
+  | { kind: 'remove'; block: ICompanyRoles; assigned: IAssignedRole };
 
 /**
  * "Vai trò theo pháp nhân" on the account page (FIN-01 UC 4.9, 4.10): one card per company the
- * caller may view, and the dialogs that assign and remove roles there.
+ * caller may view, and the dialogs that assign and remove roles there. An address that points here
+ * brings the block into view once its cards are in (UC 4.4, step 6 of "add").
  */
 export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProps) => {
-  const { t } = useTranslation('role');
+  const { t } = useTranslation(['role', 'common']);
   const titleId = useId();
-  const { data: blocks, error } = useCompanyRolesQuery(user.id);
-  const [assigning, setAssigning] = useState<ICompanyRoles | null>(null);
-  const [removal, setRemoval] = useState<IRemoval | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const isPointedAt = useLocation().hash === COMPANY_ROLES_HASH;
+  const read = useKeptRead(useCompanyRolesQuery(user.id), {
+    isKeptWhenRefused: true,
+  });
+  const blocks = read.data;
+  const { dialog, open, close, finish } = useOpenDialog<TDialog>();
+  const isLoaded = blocks !== undefined;
+
+  useEffect(() => {
+    if (!isPointedAt || !isLoaded) return;
+    titleRef.current?.focus({ preventScroll: true });
+    titleRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [isPointedAt, isLoaded]);
+
+  /** Answered once its dialog was left, the change is told all the same. */
+  const handleDone = (notice: IRoleNotice): void => {
+    finish();
+    onNotice(notice);
+  };
 
   return (
     <section aria-labelledby={titleId} className={styles.section}>
-      <h2 className={cn(styles.title, 'mindra-text-base-semibold')} id={titleId}>
+      <h2
+        ref={titleRef}
+        className={cn(styles.title, 'mindra-text-base-semibold')}
+        id={titleId}
+        tabIndex={-1}
+      >
         {t('companyRoles.title')}
       </h2>
-      {error ? (
-        <Callout title={t(getErrorTextKey(error), { ns: 'common' })} tone="destructive" />
-      ) : null}
+      <ChoiceReadNotice
+        describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+        reads={[read]}
+      />
       {blocks?.length === 0 ? (
         <p className={cn(styles.muted, 'mindra-text-sm-regular')}>{t('companyRoles.empty')}</p>
       ) : null}
@@ -52,23 +78,19 @@ export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProp
         <CompanyRolesCard
           key={block.companyId}
           block={block}
-          onAssign={() => setAssigning(block)}
-          onRemove={(assigned) => setRemoval({ block, assigned })}
+          onAssign={() => open({ kind: 'assign', block })}
+          onRemove={(assigned) => open({ kind: 'remove', block, assigned })}
         />
       ))}
-      {assigning ? (
-        <AssignRolesDialog
-          block={assigning}
-          onClose={() => setAssigning(null)}
-          onNotice={onNotice}
-          user={user}
-        />
+      {dialog?.kind === 'assign' ? (
+        <AssignRolesDialog block={dialog.block} onClose={close} onDone={handleDone} user={user} />
       ) : null}
-      {removal ? (
+      {dialog?.kind === 'remove' ? (
         <RemoveRoleDialog
-          {...removal}
-          onClose={() => setRemoval(null)}
-          onNotice={onNotice}
+          assigned={dialog.assigned}
+          block={dialog.block}
+          onClose={close}
+          onDone={handleDone}
           user={user}
         />
       ) : null}

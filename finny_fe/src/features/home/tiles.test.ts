@@ -17,7 +17,11 @@ const view = (module: EAuditModule): string =>
 const VIEW_ALL = Object.values(EAuditModule).map(view);
 const ADMIN_TILES = [EHomeTileId.Users, EHomeTileId.Companies];
 const HR_TILES = [EHomeTileId.Departments, EHomeTileId.Employees];
-const ACCOUNTING_TILES = [EHomeTileId.Drafts, EHomeTileId.Reconciliation];
+const ACCOUNTING_TILES = [
+  EHomeTileId.Drafts,
+  EHomeTileId.Reconciliation,
+  EHomeTileId.PayrollImports,
+];
 const REPORT_VIEWER_TILES = [EHomeTileId.Ledger, EHomeTileId.Catalogs];
 
 const idsOf = (roles: ECompanyRole[], permissions = VIEW_ALL): THomeTileId[] =>

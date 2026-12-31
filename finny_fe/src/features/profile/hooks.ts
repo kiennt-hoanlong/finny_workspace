@@ -19,6 +19,8 @@ export const useUpdateMyProfileMutation = () => {
     mutationFn: updateMyProfile,
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKeys.me(), profile);
+      // The record pages of "Nhân viên" show the phone number of the account.
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.all });
     },
     onError: async (error) => {
       if (!hasErrorCode(error, EApiErrorCode.DefaultCompanyNotAllowed)) return;

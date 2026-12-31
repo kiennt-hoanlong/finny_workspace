@@ -1,4 +1,9 @@
-import { EAttentionNote, ECompanyRole, EReviewAccountStatus } from '@finny/shared';
+import {
+  EAttentionNote,
+  ECompanyRole,
+  EReviewAccountStatus,
+  IAccessReviewRow,
+} from '@finny/shared';
 import {
   composeReviewRows,
   filterReviewRows,
@@ -28,6 +33,7 @@ const account = (overrides: Partial<IReviewAccount> = {}): IReviewAccount => ({
   status: EReviewAccountStatus.Active,
   isResigned: false,
   hasEmployeeRecord: true,
+  hasPermissionCell: true,
   lastSeenAt: new Date('2027-04-01T00:00:00.000Z'),
   ...overrides,
 });
@@ -83,6 +89,11 @@ describe('composeReviewRows (FIN-01 UC 4.12, steps 1 and 3)', () => {
     ]);
   });
 
+  it('keeps a locked account without an employee record to the locked note (QT-02 c, TASK-1520)', () => {
+    const locked = account({ hasEmployeeRecord: false, status: EReviewAccountStatus.Locked });
+    expect(notesOf(compose({ accounts: [locked] }))).toEqual([[EAttentionNote.LockedWithRoles]]);
+  });
+
   it('counts 90 days from the last login: day 90 no note, day 91 a note (QT-46.6, kiểm thêm 5)', () => {
     const at = (iso: string) =>
       compose({
@@ -91,6 +102,23 @@ describe('composeReviewRows (FIN-01 UC 4.12, steps 1 and 3)', () => {
       });
     expect(notesOf(at('2027-04-04T03:00:00.000Z'))).toEqual([[]]);
     expect(notesOf(at('2027-04-05T03:00:00.000Z'))).toEqual([[EAttentionNote.Inactive90Days]]);
+  });
+
+  it('adds to the 90 days that the roles have no screen yet, and says it of nothing else (QT-46.6 d, TASK-1525)', () => {
+    const cashier = (overrides: Partial<IReviewAccount>) =>
+      composeReviewRows(
+        compose({ accounts: [account({ hasPermissionCell: false, ...overrides })] }),
+      ).map(({ notes, isRoleWithoutScreen }) => [notes, isRoleWithoutScreen]);
+    const lastSeenAt = new Date('2027-01-04T02:00:00.000Z');
+
+    expect(cashier({ lastSeenAt })).toEqual([[[EAttentionNote.Inactive90Days], true]]);
+    expect(cashier({ lastSeenAt, hasPermissionCell: true })).toEqual([
+      [[EAttentionNote.Inactive90Days], false],
+    ]);
+    expect(cashier({})).toEqual([[[], false]]);
+    expect(cashier({ lastSeenAt, status: EReviewAccountStatus.Locked })).toEqual([
+      [[EAttentionNote.LockedWithRoles], false],
+    ]);
   });
 
   it('does not mark a locked account as not logged in for 90 days', () => {
@@ -242,9 +270,12 @@ describe('filterReviewRows (UC 4.12, step 2)', () => {
           assignedAt: NOW,
         },
       ],
-      employeesWithoutCitizenId: [{ id: 'e1', companyId: 'mdr', label: 'NV012' }],
+      employeesWithoutCitizenId: [{ id: 'e1', companyId: 'mdr', label: 'NV012 Phạm Thị Lan' }],
     }),
   );
+  const [companyRow] = composeReviewRows(
+    compose({ assignments: [], companies: [{ ...HL, isDualRoleAllowed: true }] }),
+  ) as [IAccessReviewRow];
 
   it('narrows by company, role, status and attention (H19, H20)', () => {
     expect(filterReviewRows(rows, { companyId: 'hl' }).map((row) => row.userName)).toEqual([
@@ -253,8 +284,76 @@ describe('filterReviewRows (UC 4.12, step 2)', () => {
     expect(filterReviewRows(rows, { role: ECompanyRole.Manager })).toHaveLength(1);
     expect(filterReviewRows(rows, { accountStatus: EReviewAccountStatus.Locked })).toHaveLength(1);
     expect(filterReviewRows(rows, { onlyAttention: true }).map((row) => row.notes[0])).toEqual([
-      EAttentionNote.LockedWithRoles,
       EAttentionNote.MissingCitizenId,
+    ]);
+  });
+
+  describe('a locked account among the rows that need attention (TASK-1520)', () => {
+    const onlyAttention = (input: Partial<IReviewInput>) =>
+      filterReviewRows(composeReviewRows(compose(input)), { onlyAttention: true });
+    const locked = { status: EReviewAccountStatus.Locked };
+    const cashierToo = [ECompanyRole.Accountant, ECompanyRole.Cashier].map((role) => ({
+      userId: 'u1',
+      companyId: 'hl',
+      role,
+      assignedByName: null,
+      assignedAt: NOW,
+    }));
+
+    it.each([
+      ['with a record', {}, {}],
+      ['without a record', { hasEmployeeRecord: false }, {}],
+      ['holding a dual-role pair', {}, { assignments: cashierToo }],
+    ])('is not there, %s, though its row says so without the filter', (_case, held, input) => {
+      const accounts = [account({ ...locked, ...held })];
+      expect(onlyAttention({ ...input, accounts })).toEqual([]);
+      notesOf(compose({ ...input, accounts })).forEach((notes) =>
+        expect(notes).toContain(EAttentionNote.LockedWithRoles),
+      );
+    });
+
+    it('stays when its owner has resigned: the note is about the resignation (QT-43.4)', () => {
+      const accounts = [account({ ...locked, isResigned: true })];
+      expect(onlyAttention({ accounts }).map(({ notes }) => notes)).toEqual([
+        [EAttentionNote.ResignedWithRoles],
+      ]);
+    });
+
+    it('leaves the row about its cash source, which is not about the account (QT-37.3 e)', () => {
+      const custodianships = [
+        {
+          sourceId: 's1',
+          companyId: 'hl',
+          custodianUserId: 'u1',
+          label: 'TM-HL',
+          isEligible: false,
+        },
+      ];
+      expect(
+        onlyAttention({ accounts: [account(locked)], custodianships }).map(({ key }) => key),
+      ).toEqual(['cash-source:s1']);
+    });
+  });
+
+  it.each([
+    ['part of the name, accents and case ignored', '  THANH ', ['Thành Be']],
+    ['a name typed with its accents', 'thành be', ['Thành Be']],
+    ['part of the email, case ignored', 'QC@Mindra', ['Trưởng bộ phận QC']],
+    ['a blank text', '   ', ['Trưởng bộ phận QC', 'Thành Be', null, null]],
+    ['someone who is not there', 'không có ai', []],
+  ])('searches by %s (Bảng 3.8, TASK-1519)', (_case, q, names) => {
+    const emails = new Map([
+      ['u1', 'qc@mindra.vn'],
+      ['u2', 'be@hoanlong.vn'],
+    ]);
+    const found = filterReviewRows([...rows, companyRow], { q }, emails);
+    expect(new Set(found.map((row) => row.userName))).toEqual(new Set(names));
+    expect(found).toHaveLength(names.length);
+  });
+
+  it('finds the row about the employee record of the person searched for (TASK-1519)', () => {
+    expect(filterReviewRows([...rows, companyRow], { q: 'lan' }).map(({ key }) => key)).toEqual([
+      'employee:e1',
     ]);
   });
 

@@ -224,6 +224,30 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
       });
     });
 
+    it('H58, E49 gives the end of a temporary password while it waits to be used, past or not', async () => {
+      const past = new Date(Date.now() - HOUR);
+      const coming = new Date(Date.now() + HOUR);
+      const waiting = { mustChangePassword: true, tempPasswordUntil: past };
+      await app.prisma.user.update({ where: { id: qc.id }, data: waiting });
+      await app.prisma.user.update({
+        where: { id: hr.id },
+        data: { ...waiting, tempPasswordUntil: coming, lastLoginAt: past },
+      });
+      await app.prisma.user.update({
+        where: { id: group.people.strategyHead.id },
+        data: { ...waiting, status: UserStatus.LOCKED },
+      });
+
+      const { data } = await list(qt);
+      const endOf = (id: string) => data.find((user) => user.id === id)?.temporaryPasswordUntil;
+
+      expect(endOf(qc.id)).toBe(past.toISOString());
+      // Someone who logged in before and got a new temporary password since.
+      expect(endOf(hr.id)).toBe(coming.toISOString());
+      expect(endOf(group.people.strategyHead.id)).toBeNull();
+      expect(endOf(admin.id)).toBeNull();
+    });
+
     it('H01 sorts names the Vietnamese way, whatever their case, and pages through them', async () => {
       for (const name of ['Đỗ Văn Ân', 'an Bình', 'Ánh Dương', 'Zalo']) {
         const user = await createUser(app, { name });

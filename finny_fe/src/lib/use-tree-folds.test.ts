@@ -129,4 +129,19 @@ describe('useTreeFolds', () => {
 
     expect(folds.closed()).toEqual([]);
   });
+
+  it('opens every branch when what is searched for changes, and only then', () => {
+    const { result, rerender } = renderHook(
+      ({ filterKey }: { filterKey: string }) => useTreeFolds(ROWS, filterKey),
+      { initialProps: { filterKey: '' } },
+    );
+    act(() => result.current.toggle('641'));
+    rerender({ filterKey: '' });
+    expect([...result.current.closedIds]).toEqual(['641']);
+
+    rerender({ filterKey: '6417' });
+    expect([...result.current.closedIds]).toEqual([]);
+    act(() => result.current.toggle('641'));
+    expect([...result.current.closedIds]).toEqual(['641']);
+  });
 });

@@ -217,6 +217,8 @@ describe('evidence files of "Được kiêm nhiệm" (FIN-01 UC 4.6, QT-36c)', (
       await press('Thêm pháp nhân');
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
       await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Công ty mẹ' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'HL · Hoàn Long' }));
       await userEvent.click(screen.getByLabelText('Được kiêm nhiệm'));
     };
     const chooseFile = async (label: string): Promise<void> =>

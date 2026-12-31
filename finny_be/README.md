@@ -72,6 +72,7 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `POST /api/v1/auth/login`, `/refresh` | public |
 | `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập. `isActiveDirector` cho biết người dùng là Tổng giám đốc đang hoạt động, chỉ để giao diện hiện lối vào danh sách Người dùng |
 | `GET /api/v1/auth/session` | đã đăng nhập, kể cả bằng mật khẩu tạm. 204 khi phiên còn hiệu lực, không trả dữ liệu; tính là một thao tác |
+| `GET /api/v1/auth/access` | đã đăng nhập, kể cả bằng mật khẩu tạm. Các ô quyền của phiên lúc này và pháp nhân đang làm việc, giao diện đọc ở mỗi lần chuyển trang |
 | `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
 | `POST /api/v1/auth/change-password` `{ currentPassword, newPassword }` | đã đăng nhập, kể cả bằng mật khẩu tạm. Đổi xong thì mọi phiên kết thúc |
 | `GET /api/v1/me/profile`, `PATCH /api/v1/me/profile` `{ phone, defaultCompanyId }`, `DELETE /api/v1/me/sessions/:id` | đã đăng nhập, không cần ô quyền nào |
@@ -105,7 +106,7 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 ### Cài đặt ban đầu và email thông báo
 - `node dist/setup.js --data <tệp>` tạo dữ liệu ban đầu của FIN-01 (công ty, phòng ban, tài khoản, vai trò, ma trận quyền) và gửi mật khẩu tạm. Chạy tay một lần trên server; cách chạy ở [docs/operations.md](../docs/operations.md) mục 8.
 - `node dist/seed-update.js` sửa những giá trị nạp sẵn đã đổi theo đặc tả. Mặc định chỉ xem, thêm `--apply --run-by "<họ tên>"` mới ghi; không tự chạy khi deploy. Cách chạy ở [docs/operations.md](../docs/operations.md) mục 13.
-- `node dist/admin-command.js --job unlock ...` mở khóa tài khoản quản trị viên theo văn bản do Tổng giám đốc ký (FIN-01 QT-48), kể cả tài khoản bị khóa khẩn. Chạy tay trên server; tham số, mã thoát và việc cần làm khi email lỗi ở [docs/operations.md](../docs/operations.md) mục 14. Việc mới của lệnh là một `IAdminCommandJob` trong `modules/admin-command`.
+- `node dist/admin-command.js --job <việc> ...` làm một việc theo văn bản do Tổng giám đốc ký (FIN-01 QT-48): mở khóa tài khoản quản trị viên, cấp lại mật khẩu tạm, giao quyền quản trị, gán vai trò Tổng giám đốc. Chạy tay trên server; tham số, mã thoát và việc cần làm khi email lỗi ở [docs/operations.md](../docs/operations.md) mục 14. Việc mới của lệnh là một `TAdminCommandJobHandler` trong `modules/admin-command`.
 - Email bảo mật và thông báo kiểm soát được gửi ngay sau khi thay đổi đã lưu (`NotificationsService`); bảng `notification_outbox` ghi trạng thái từng tin. Tin lỗi được hẹn giờ trong tiến trình để gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS`.
 - Mật khẩu tạm chỉ có trong email: không nằm trong database, log, nhật ký hay response; dòng tin trong `notification_outbox` chỉ ghi "Đã gửi mật khẩu tạm". Email này gửi đúng một lần, không tự gửi lại (FIN-04 QT-41): tạo tài khoản, cấp lại, mở khóa và đổi email đều trả `isMailed`, `false` nghĩa là thư lỗi, thay đổi vẫn được lưu và dòng tin là `FAILED` kèm lý do. Khi đó quản trị viên bấm "Cấp mật khẩu tạm" (sinh mật khẩu mới và một dòng tin mới); với script cài đặt thì chạy lại lệnh `--resend`.
 
@@ -127,7 +128,7 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Phiên kết thúc tại chỗ (`endedAt`, `endReason`), không bị xoá, để màn hình rà soát phiên xem lại được.
 - Người giữ token của một phiên đã kết thúc chỉ được biết một lý do: vai trò vừa đổi (`SESSION_ENDED_BY_ROLE_CHANGE`), ở mọi route khi access token còn hạn và ở `refresh`. Phiên đã hết hạn từ trước lúc vai trò đổi, token sai chữ ký, access token đã hết hạn và mọi lý do khác nhận mã 401 như thường.
 - Khi đăng nhập, phiên nhận pháp nhân đang làm việc: pháp nhân mặc định của người dùng, hoặc pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò. Người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân.
-- Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/session`, `/auth/logout`, `/auth/change-password`).
+- Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/session`, `/auth/access`, `/auth/logout`, `/auth/change-password`).
 - Người đã nghỉ việc ở mọi pháp nhân mà tài khoản còn mở (FIN-01 QT-43.4 e) thì mọi route trả `RESIGNED_PROFILE_ONLY`, trừ route gắn `@AllowResigned()`: `GET /auth/me`, `GET /me/profile`, `POST /auth/logout`. `POST /access/screen-checks` cũng gắn, nhưng chỉ để ghi dòng Bị từ chối: với người này nó luôn trả 403. Trạng thái nghỉ việc đọc cùng phiên ở mỗi request, nên phiên mở từ trước bị giới hạn ngay và mở lại ngay khi một hồ sơ làm việc lại. Route có ô quyền thì ghi thêm một dòng Bị từ chối, vào báo cáo tháng của các pháp nhân người đó còn vai trò. Quy tắc này được xét trước mật khẩu tạm và ô quyền.
 
 ### Đăng nhập sai và khoá tạm
@@ -209,7 +210,7 @@ Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, status
 Quy ước viết code (luồng controller → service, cách ném lỗi, DTO, Swagger): xem [docs/conventions.md](../docs/conventions.md).
 
 ## Rate limit và IP của client
-Rate limit đếm theo IP của client (`req.ip`): mọi route dùng chung `THROTTLE_LIMIT` request mỗi `THROTTLE_TTL_MS`; riêng `login` là `AUTH_THROTTLE_LIMIT` request mỗi phút và `GET /auth/session` là `SESSION_CHECK_THROTTLE_LIMIT` request mỗi phút (mặc định 600: giao diện gọi ở mỗi lần chuyển trang, và cả văn phòng dùng chung một IP).
+Rate limit đếm theo IP của client (`req.ip`): mọi route dùng chung `THROTTLE_LIMIT` request mỗi `THROTTLE_TTL_MS`; riêng `login` là `AUTH_THROTTLE_LIMIT` request mỗi phút và `GET /auth/session`, `GET /auth/access`, mỗi route là `SESSION_CHECK_THROTTLE_LIMIT` request mỗi phút (mặc định 600: giao diện gọi ở mỗi lần chuyển trang, và cả văn phòng dùng chung một IP).
 
 Trình duyệt không gọi backend trực tiếp mà đi qua server của frontend (`finny_fe/server`). Server đó gửi IP của trình duyệt trong header `X-Forwarded-For`. Backend chỉ tin header này khi kết nối đến từ một địa chỉ nằm trong `TRUST_PROXY` (danh sách IP hoặc dải CIDR, cách nhau bằng dấu phẩy). Từ nguồn khác, header bị bỏ qua và backend dùng địa chỉ của chính kết nối.
 

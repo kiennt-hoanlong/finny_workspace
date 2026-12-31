@@ -1,4 +1,6 @@
-import { composeRehireFormSchema, resignationFormSchema } from './schemas';
+import { employeeDetailFixture } from '@/test-utils';
+
+import { composeRehireFormSchema, employeeDetailSchema, resignationFormSchema } from './schemas';
 
 const DATE_INVALID = 'common:validation.dateInvalid';
 
@@ -33,5 +35,15 @@ describe('the forms of a resignation and of a return (US-09)', () => {
       citizenId: null,
     });
     expect(resignationFormSchema.parse({ date: '' })).toEqual({ date: '' });
+  });
+});
+
+it('reads a record of the backend release before this one, which sends no phone number (H89)', () => {
+  const user = { id: 'u-qc', email: 'qc@mindra.vn' };
+
+  expect(employeeDetailSchema.parse({ ...employeeDetailFixture, user }).user).toEqual({
+    ...user,
+    phone: null,
+    isLocked: false,
   });
 });

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -57,7 +57,9 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
   // Read while rendering, so the form tracks them.
   const { errors, isDirty } = form.formState;
 
+  const refusal = serverField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
   const errorOf = (field: keyof IProjectFormValues): string | undefined => {
     const message = errors[field]?.message;
     // MSG-CHUNG-16 names the box of a date that is no real day.
@@ -67,7 +69,9 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
   };
   const handleSave = (input: ISaveProjectInput): void => {
     setSentValues(form.getValues());
-    if (project) update.mutate({ id: project.id, input });
+    // The version the form was opened on: the list may be read again behind it.
+    if (project)
+      update.mutate({ id: project.id, input: { ...input, expectedUpdatedAt: project.updatedAt } });
     else create.mutate(input);
   };
 
@@ -90,9 +94,7 @@ export const ProjectFormDialog = ({ project, onClose, onSaved }: IProjectFormDia
               project={project}
             />
             <ChoiceReadNotice describeError={errorText} reads={[options]} />
-            {save.error && serverField === null ? (
-              <Callout title={errorText(save.error)} tone="destructive" />
-            ) : null}
+            {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           </div>
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">

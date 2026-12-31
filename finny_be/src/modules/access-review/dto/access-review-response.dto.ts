@@ -7,6 +7,7 @@ import {
   ESessionDevice,
   ESessionState,
   IAccessReviewFilters,
+  IAccessReviewPrintout,
   IAccessReviewRow,
   IReviewLoginAttempt,
   IReviewSession,
@@ -57,6 +58,17 @@ export class AccessReviewRowResponseDto implements IAccessReviewRow {
 
   @ApiProperty({ enum: EAttentionNote, isArray: true })
   notes!: EAttentionNote[];
+
+  @ApiProperty({ description: 'QT-46.6 d: said beside INACTIVE_90_DAYS, no role held has a cell' })
+  isRoleWithoutScreen!: boolean;
+}
+
+export class AccessReviewPrintoutResponseDto implements IAccessReviewPrintout {
+  @ApiProperty({ format: 'date-time' })
+  printedAt!: string;
+
+  @ApiProperty({ type: AccessReviewRowResponseDto, isArray: true })
+  rows!: AccessReviewRowResponseDto[];
 }
 
 class ReviewCompanyOptionDto {

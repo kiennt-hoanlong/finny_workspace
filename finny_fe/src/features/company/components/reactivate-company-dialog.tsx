@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 
-import { getCompanyShortName } from '@/features/auth';
 import {
   Button,
   Dialog,
@@ -21,6 +20,8 @@ interface IReactivateCompanyDialogProps {
   company: ICompanyDetail;
   isOpen: boolean;
   onClose: () => void;
+  /** Answered, one way or the other: by then another dialog of the page may be open. */
+  onDone: () => void;
 }
 
 /**
@@ -31,18 +32,18 @@ export const ReactivateCompanyDialog = ({
   company,
   isOpen,
   onClose,
+  onDone,
 }: IReactivateCompanyDialogProps) => {
   const { t } = useTranslation('company');
   const { showToast } = useToast();
   const showRefusal = useCompanyRefusalToast();
   const { mutate, isPending } = useReactivateCompanyMutation();
-  const name = getCompanyShortName(company);
 
   const handleConfirm = (): void =>
     mutate(company.id, {
       onSuccess: () => showToast(t('toast.reactivated', { code: company.code })),
       onError: showRefusal,
-      onSettled: onClose,
+      onSettled: onDone,
     });
 
   return (
@@ -50,12 +51,12 @@ export const ReactivateCompanyDialog = ({
       <DialogHeader>
         <DialogTitle>{t('reactivate.title', { code: company.code })}</DialogTitle>
         <DialogDescription className={styles.wrapText}>
-          {t('reactivate.description', { name })}
+          {t('reactivate.description', { code: company.code })}
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
-          {t('form.cancel')}
+          {t('no')}
         </Button>
         <Button disabled={isPending} onClick={handleConfirm}>
           {t('action.reactivate')}

@@ -632,7 +632,8 @@ model PayrollAccountRequest {
   newAccountNoHash  String?
   /// Empty for the request a new record starts with (UC 4.8 step 4).
   reason            String?
-  /// The bank document; empty once erased with the personal numbers (QT-21b d).
+  /// The bank document; empty when sent without one (QT-44.2 f), or once erased with the personal
+  /// numbers (QT-21b d).
   documentId        String?                     @unique
   document          StoredFile?                 @relation(fields: [documentId], references: [id], onDelete: Restrict)
   /// Until TASK-1353: the role that approved. No longer read nor written; the default keeps the
@@ -2797,6 +2798,10 @@ model JournalEntryLine {
   partnerCodeAtPosting String?           @db.VarChar(30)
   employeeId           String?
   employee             Employee?         @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict)
+  /// `audit_logs.seq` of the last change of the employee's name when the line was posted: with it
+  /// the entry shows the name of that day (FIN-01 QT-21 l). Empty on a draft, and when the name had
+  /// never changed. No foreign key: the log goes at the end of its retention (QT-49).
+  employeeNameLogSeq   Int?
   departmentId         String?
   department           Department?       @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
   expenseItemId        String?

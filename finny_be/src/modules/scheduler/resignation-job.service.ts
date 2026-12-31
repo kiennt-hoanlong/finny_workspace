@@ -212,6 +212,11 @@ export class ResignationJobService {
   /** QT-43.2 to QT-43.2c for one person, then the records are marked settled (QT-43.6 c). */
   private async settle(userId: string, audit: IAuditContext): Promise<void> {
     const noticeIds = await this.prisma.serializable(async (tx) => {
+      // The account, its records, then the audit log: the order a new name of the account takes them
+      // in (`renameLinkedEmployees`). The log first would be a deadlock.
+      await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+      await tx.$queryRaw`
+        SELECT "id" FROM "employees" WHERE "userId" = ${userId} ORDER BY "id" FOR NO KEY UPDATE`;
       const [records, user, roles, companies] = await Promise.all([
         tx.employee.findMany({
           where: { userId },

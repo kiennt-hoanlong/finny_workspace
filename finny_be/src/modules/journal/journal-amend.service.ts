@@ -22,6 +22,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalAmendCashFlowService } from './journal-amend-cash-flow.service';
 import { JournalAmendCheckService } from './journal-amend-check.service';
 import { findAmendBlockers, findAmendIssues, findAmendLimits } from './journal-amend.rules';
@@ -64,8 +65,8 @@ interface IAmendActor {
 
 /**
  * "Sửa" and "Hủy" of a posted entry (UC 4.5, data-design 5.4 and 5.5), each inside
- * `LedgerWriteService.run`: the lock of the books, the entry row, its periods, its accounts, then
- * the balances taken away and, for an amendment, added again with the new lines, the revision
+ * `LedgerWriteService.run`: the lock of the books, the entry row, its periods, its accounts and
+ * fund sources, then the balances taken away and, for an amendment, added again with the new lines, the revision
  * kept and the log written last.
  */
 @Injectable()
@@ -85,6 +86,7 @@ export class JournalAmendService {
     private readonly reads: JournalEntryReadService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly payrollImports: PayrollImportStateService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   /** Route 3.2 (chốt 6a A5 to A7). */
@@ -147,23 +149,18 @@ export class JournalAmendService {
       throw journalEntryErrors.amendBlocked(blockers);
     }
     await this.posting.assertCompanyCanPost(tx, companyId);
+    // The accounts and the fund sources of the old lines and of the new ones, held before the check
+    // reads whether they are in use: both change what a source holds (FIN-02 QT-59 g).
+    const accounts = await this.lockLineCatalogues(tx, companyId, [
+      ...entry.lines,
+      ...input.entry.lines,
+    ]);
     // Step 4: the amended entry checked as a posting checks it.
     const prepared = await this.prepare(tx, entry, input);
     // Step 6: what is shown and what an accountant chose, before anything changes.
     const before = await this.readSnapshot(tx, companyId, id);
     const chosen = await this.amendCashFlow.readChosenGroups(tx, id);
     // Step 7: the old lines out of the balances.
-    const accounts = await this.catalog.readAccounts(
-      tx,
-      companyId,
-      uniqueIds([...entry.lines, ...prepared.lines].map(({ accountId }) => accountId)),
-      { lock: true },
-    );
-    await this.catalog.lockCashSources(
-      tx,
-      companyId,
-      uniqueIds(prepared.lines.map(({ fundSourceId }) => fundSourceId)),
-    );
     await this.balances.applyEntries(tx, {
       companyId,
       entryIds: [id],
@@ -297,12 +294,7 @@ export class JournalAmendService {
       throw journalEntryErrors.amendBlocked(blockers);
     }
     const before = await this.readSnapshot(tx, companyId, id);
-    const accounts = await this.catalog.readAccounts(
-      tx,
-      companyId,
-      uniqueIds(entry.lines.map(({ accountId }) => accountId)),
-      { lock: true },
-    );
+    const accounts = await this.lockLineCatalogues(tx, companyId, entry.lines);
     await this.balances.applyEntries(tx, {
       companyId,
       entryIds: [id],
@@ -377,6 +369,26 @@ export class JournalAmendService {
       throw journalEntryErrors.stale();
     }
     return entry;
+  }
+
+  /** The accounts, then the fund sources the lines name, FOR SHARE: the order of every module. */
+  private async lockLineCatalogues(
+    tx: TTx,
+    companyId: string,
+    lines: readonly { accountId: string; fundSourceId: string | null }[],
+  ): Promise<Map<string, IPostingAccount>> {
+    const accounts = await this.catalog.readAccounts(
+      tx,
+      companyId,
+      uniqueIds(lines.map(({ accountId }) => accountId)),
+      { lock: true },
+    );
+    await this.catalog.lockCashSources(
+      tx,
+      companyId,
+      uniqueIds(lines.map(({ fundSourceId }) => fundSourceId)),
+    );
+    return accounts;
   }
 
   private async readEntry(tx: TTx, companyId: string, id: string): Promise<TAmendEntry> {
@@ -479,8 +491,8 @@ export class JournalAmendService {
 
   /**
    * Step 8: the header, the lines matched by id (D-14), then what a line pointed to when posted:
-   * the code of its partner and whether its cost is deductible, for a new line or one that changed
-   * them (QT-05, QT-13).
+   * the code of its partner, whether its cost is deductible and the name of its employee, for a new
+   * line or one that changed them (QT-05, QT-13, FIN-01 QT-21 l).
    */
   private async writeContent(
     tx: TTx,
@@ -520,13 +532,18 @@ export class JournalAmendService {
     });
     const idByNo = new Map(written.map(({ id, lineNo }) => [lineNo, id]));
     const { partners, expenseItems } = prepared.references;
+    const nameChanges = await this.postingNames.findLastChanges(
+      tx,
+      prepared.lines.map(({ employeeId }) => employeeId),
+    );
     for (const line of prepared.lines) {
       const old = line.id === undefined ? undefined : saved.get(line.id);
       const lineId = idByNo.get(line.lineNo);
       if (lineId === undefined) continue;
       const isNewPartner = old === undefined || old.partnerId !== line.partnerId;
       const isNewItem = old === undefined || old.expenseItemId !== line.expenseItemId;
-      if (!isNewPartner && !isNewItem) continue;
+      const isNewEmployee = old === undefined || old.employeeId !== line.employeeId;
+      if (!isNewPartner && !isNewItem && !isNewEmployee) continue;
       const partner = line.partnerId === null ? undefined : partners.get(line.partnerId);
       const item = line.expenseItemId === null ? undefined : expenseItems.get(line.expenseItemId);
       await tx.journalEntryLine.update({
@@ -534,6 +551,12 @@ export class JournalAmendService {
         data: {
           ...(isNewPartner ? { partnerCodeAtPosting: partner?.code ?? null } : {}),
           ...(isNewItem ? { deductibleAtPosting: item?.isDeductible ?? null } : {}),
+          ...(isNewEmployee
+            ? {
+                employeeNameLogSeq:
+                  line.employeeId === null ? null : (nameChanges.get(line.employeeId) ?? null),
+              }
+            : {}),
         },
       });
     }

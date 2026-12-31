@@ -58,6 +58,11 @@ export const EApiErrorCode = {
   EmailChangeForbidden: 'EMAIL_CHANGE_FORBIDDEN',
   CannotActOnSelf: 'CANNOT_ACT_ON_SELF',
   UserLocked: 'USER_LOCKED',
+  /**
+   * The person chosen has a last working day on their record at this company (FIN-01 QT-43.7 b).
+   * `mentions`: their name, that day as `YYYY-MM-DD`, the company.
+   */
+  PersonHasResignation: 'PERSON_HAS_RESIGNATION',
   UserNotLocked: 'USER_NOT_LOCKED',
   UserNotTempLocked: 'USER_NOT_TEMP_LOCKED',
   /** Locked by a CEO in an emergency: only the administration command unlocks it (FIN-01 QT-10a e). */
@@ -73,9 +78,14 @@ export const EApiErrorCode = {
   /** One or more fields of a form break a business rule: `fieldErrors` names each, with its code. */
   FieldsRejected: 'FIELDS_REJECTED',
   // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
-  // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
+  // `UserLocked` (S1d, 3d), `PersonHasResignation` (QT-43.7 b) and `CannotActOnSelf` (QT-17 g) also
+  // are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
+  /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
+  /** A character other than letters without marks, digits and - _ . (UC 4.6, 4b). */
+  CompanyCodeInvalid: 'COMPANY_CODE_INVALID',
+  CompanyAddressTooLong: 'COMPANY_ADDRESS_TOO_LONG',
   /** `mentions`: the code of the company that holds it. */
   CompanyTaxCodeTaken: 'COMPANY_TAX_CODE_TAKEN',
   CompanyTaxCodeInvalid: 'COMPANY_TAX_CODE_INVALID',
@@ -87,6 +97,8 @@ export const EApiErrorCode = {
   CompanyRootHasNoParent: 'COMPANY_ROOT_HAS_NO_PARENT',
   /** Out of range, more than two decimals, not a number, or sent without a parent. */
   OwnershipRatioInvalid: 'OWNERSHIP_RATIO_INVALID',
+  /** Well written, but 50 or less: too little to be the parent (UC 4.6, 4c). */
+  OwnershipRatioTooLow: 'OWNERSHIP_RATIO_TOO_LOW',
   /** `mentions`: the person, who does not hold the chief accountant role at this company. */
   ChiefAccountantRoleMissing: 'CHIEF_ACCOUNTANT_ROLE_MISSING',
   /** Dual roles cannot be turned off: `mentions` lists everyone holding such a pair here (S1c). */
@@ -95,6 +107,9 @@ export const EApiErrorCode = {
   DualRoleEvidenceInvalid: 'DUAL_ROLE_EVIDENCE_INVALID',
   /** QT-80 d: an active cash source is kept by someone who is no cashier. `mentions`: its name. */
   DualRoleCustodianNotCashier: 'DUAL_ROLE_CUSTODIAN_NOT_CASHIER',
+  /** A new code has a character outside `DEPARTMENT_CODE_PATTERN`. */
+  DepartmentCodeInvalid: 'DEPARTMENT_CODE_INVALID',
+  /** `mentions`: the name of the company, the code already taken. */
   DepartmentCodeTaken: 'DEPARTMENT_CODE_TAKEN',
   /** Another company's, inactive, missing, the department itself or one below it (3c). */
   DepartmentParentInvalid: 'DEPARTMENT_PARENT_INVALID',
@@ -107,6 +122,8 @@ export const EApiErrorCode = {
    * sự". `mentions`: the name of the company, the code of that department.
    */
   DepartmentHrFlagTaken: 'DEPARTMENT_HR_FLAG_TAKEN',
+  /** UC 4.7 step 4, in `fieldErrors`: of an inactive department only that mark changes. */
+  DepartmentInactiveFieldLocked: 'DEPARTMENT_INACTIVE_FIELD_LOCKED',
 
   /** Someone else changed the company after the page was loaded, its status included. */
   CompanyChanged: 'COMPANY_CHANGED',
@@ -122,8 +139,15 @@ export const EApiErrorCode = {
   CompanyHasNoActiveAdministrator: 'COMPANY_HAS_NO_ACTIVE_ADMINISTRATOR',
   /** Someone else changed the department after the page was loaded, its status included. */
   DepartmentChanged: 'DEPARTMENT_CHANGED',
+  /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
+  DepartmentRemoved: 'DEPARTMENT_REMOVED',
   /** It still has an active child department (5a). */
   DepartmentHasActiveChildren: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
+  /**
+   * Someone works there, or it has a head (5c). `mentions`: its name. `details`: a
+   * `TDepartmentStaffIssue` each, the employees first.
+   */
+  DepartmentHasStaff: 'DEPARTMENT_HAS_STAFF',
   /** `mentions`: the code of the inactive parent (5b). */
   DepartmentParentInactive: 'DEPARTMENT_PARENT_INACTIVE',
   /** An employee record, working or not, or a child department names it (6a). */
@@ -139,7 +163,10 @@ export const EApiErrorCode = {
   AdministratorExtraRoleForbidden: 'ADMINISTRATOR_EXTRA_ROLE_FORBIDDEN',
   /** Manager or Requester with Administrator at a company without dual roles (3g). */
   AdministratorExtraRoleNeedsDualRoles: 'ADMINISTRATOR_EXTRA_ROLE_NEEDS_DUAL_ROLES',
-  /** A pair allowed by the dual-role mark: send again with the confirmation (3d, 3g). */
+  /**
+   * A pair allowed by the dual-role mark: send again with the confirmation. `mentions`: the
+   * accounting roles of the pair with Cashier (3d), or Administrator, then what goes with it (3g).
+   */
   DualRoleConfirmationRequired: 'DUAL_ROLE_CONFIRMATION_REQUIRED',
   /** Nobody assigns a role to themselves (3e, QT-45.3). */
   RoleSelfAssignment: 'ROLE_SELF_ASSIGNMENT',
@@ -147,9 +174,14 @@ export const EApiErrorCode = {
   CeoRoleNotAssignable: 'CEO_ROLE_NOT_ASSIGNABLE',
   /** The employee record there has a resignation date (3i). `mentions`: the date, the company. */
   RoleHolderResigned: 'ROLE_HOLDER_RESIGNED',
+  /**
+   * The account is linked to no working employee record, which the role needs (3j, QT-45.1 e).
+   * `mentions`: the roles of the save that need one.
+   */
+  RoleNeedsEmployeeRecord: 'ROLE_NEEDS_EMPLOYEE_RECORD',
   /** The person stands as chief accountant of the company (G2a). */
   RoleHolderIsChiefAccountant: 'ROLE_HOLDER_IS_CHIEF_ACCOUNTANT',
-  /** The manager heads departments there: send again with the confirmation (G2d). */
+  /** The manager heads departments there: send again with the confirmation (G2d). `mentions`: them. */
   DepartmentHeadConfirmationRequired: 'DEPARTMENT_HEAD_CONFIRMATION_REQUIRED',
   /** The role is not held there any more: someone removed it first. */
   RoleNotAssigned: 'ROLE_NOT_ASSIGNED',
@@ -180,11 +212,22 @@ export const EApiErrorCode = {
    * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
    */
   ChangedSinceRead: 'CHANGED_SINCE_READ',
+  /**
+   * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
+   * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
+   * others of its kind in two parts (the second may be ''), then who, the role they did it by
+   * ('' when it is not known), when.
+   */
+  RecordChanged: 'RECORD_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
+  RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
+  /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
+  RecordRemoved: 'RECORD_REMOVED',
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
-  // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
+  // `EmployeeIsLinked` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
   EmployeeCodeTaken: 'EMPLOYEE_CODE_TAKEN',
-  /** 5b (MSG-CHUNG-19): the code of a prior leaver has a character outside the rule. */
+  /** 5b (MSG-CHUNG-19): a code edited, or of a prior leaver, has a character outside the rule. */
   EmployeeCodeInvalid: 'EMPLOYEE_CODE_INVALID',
   /** The account is linked to another record of this company (5c). `mentions`: its code. */
   EmployeeUserTaken: 'EMPLOYEE_USER_TAKEN',
@@ -193,7 +236,7 @@ export const EApiErrorCode = {
   CitizenIdInvalid: 'CITIZEN_ID_INVALID',
   SocialInsuranceNoInvalid: 'SOCIAL_INSURANCE_NO_INVALID',
   PersonalTaxCodeInvalid: 'PERSONAL_TAX_CODE_INVALID',
-  /** 5e, Đ2b: 6 to 20 digits once spaces and dashes are dropped. */
+  /** 5e, Đ2b: letters without marks and digits, 34 at most once spaces and dashes are dropped. */
   BankAccountNoInvalid: 'BANK_ACCOUNT_NO_INVALID',
   /** 5k: the year is before 2000 or after next year. */
   EmployeeDateYearInvalid: 'EMPLOYEE_DATE_YEAR_INVALID',
@@ -211,10 +254,17 @@ export const EApiErrorCode = {
   EmployeeLinkResignedUnlinked: 'EMPLOYEE_LINK_RESIGNED_UNLINKED',
   /** 5i: the person resigned and the account is still open. */
   EmployeeLinkAccountOpen: 'EMPLOYEE_LINK_ACCOUNT_OPEN',
-  /** 5i: the record resigned and has a payroll account or a request. */
+  /** 5i: the record resigned and has a payroll account. */
   EmployeeLinkHasPayroll: 'EMPLOYEE_LINK_HAS_PAYROLL',
+  /** 5i: the record resigned and has had a payroll account request, in any state (QT-43.7 d). */
+  EmployeeLinkHasPayrollRequest: 'EMPLOYEE_LINK_HAS_PAYROLL_REQUEST',
   /** 5i: a payroll request waits for approval (QT-43.7 f). */
   EmployeeLinkHasPendingRequest: 'EMPLOYEE_LINK_HAS_PENDING_REQUEST',
+  /**
+   * 5i: the last working record of an account that holds accountant, chief accountant, cashier or HR
+   * (QT-43.7 h). `mentions`: the names of those it holds.
+   */
+  EmployeeLinkLastWorkingRecord: 'EMPLOYEE_LINK_LAST_WORKING_RECORD',
   /** 5i: the linked account heads a department marked "Là Bộ phận Nhân sự" (QT-43.7 c). */
   EmployeeLinkHrHead: 'EMPLOYEE_LINK_HR_HEAD',
   /** Đ2c: bank, number and holder all equal the account in use. */
@@ -226,19 +276,23 @@ export const EApiErrorCode = {
   PayrollRequestKindMismatch: 'PAYROLL_REQUEST_KIND_MISMATCH',
   /** Bảng 4.8b row 3: the bank of the new account is not one of the catalogue. */
   BankNotInCatalogue: 'BANK_NOT_IN_CATALOGUE',
-  /** Đ2h: no bank document attached. */
+  /** The upload of a bank document came without a file. */
   BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
   /**
-   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), or the file is
-   * not one this caller uploaded and may still attach.
+   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), cannot be read or
+   * asks for a password, or the file is not one this caller uploaded and may still attach.
    */
   BankDocumentInvalid: 'BANK_DOCUMENT_INVALID',
   /** Đ2h: the name does not end in .pdf, .jpg, .jpeg or .png. */
   BankDocumentTypeInvalid: 'BANK_DOCUMENT_TYPE_INVALID',
   /** N1a: the resignation date is before the hire date. */
   ResignationBeforeHire: 'RESIGNATION_BEFORE_HIRE',
+  /** 5m: the hire date is after the resignation date. `mentions`: the resignation date. */
+  HireAfterResignation: 'HIRE_AFTER_RESIGNATION',
   /** L1a: the return date is not after the resignation date. `mentions`: that date. */
   RehireNotAfterResignation: 'REHIRE_NOT_AFTER_RESIGNATION',
+  /** X1a: an entry, a balance or a payroll import names the record. */
+  EmployeeHasEntries: 'EMPLOYEE_HAS_ENTRIES',
   /** X1b: the record has a payroll account. */
   EmployeeHasPayrollAccount: 'EMPLOYEE_HAS_PAYROLL_ACCOUNT',
   /** X1c: the record has had a payroll request, in any state. */
@@ -247,9 +301,13 @@ export const EApiErrorCode = {
   EmployeeIsManager: 'EMPLOYEE_IS_MANAGER',
   /** X1e: `mentions`: the names of the departments it heads. */
   EmployeeIsDepartmentHead: 'EMPLOYEE_IS_DEPARTMENT_HEAD',
+  /** X1f: the record is linked to an account. */
+  EmployeeIsLinked: 'EMPLOYEE_IS_LINKED',
 
   /** Someone else changed the record after the page was loaded. */
   EmployeeChanged: 'EMPLOYEE_CHANGED',
+  /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
+  EmployeeRemoved: 'EMPLOYEE_REMOVED',
   /** The action does not fit the record's state now (N1b, N4a, L1b, L3a). */
   EmployeeStateChanged: 'EMPLOYEE_STATE_CHANGED',
   // Warnings that do not block: sent again with the code in `acknowledged` (`EEmployeeWarning`).
@@ -262,8 +320,14 @@ export const EApiErrorCode = {
   PayrollAccountPending: 'PAYROLL_ACCOUNT_PENDING',
   /** N1c. `mentions`: the date. */
   ResignationDateFar: 'RESIGNATION_DATE_FAR',
+  /** Step 2. `details`: every reminder at once (`IResignationReminder`), a sentence each. */
+  ResignationReminders: 'RESIGNATION_REMINDERS',
   /** Step 3. `mentions`: the code, the day it takes effect, the name of the linked account. */
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
+  /** A return date that is today or past: the record works again at once. `mentions`: its code. */
+  RehireTakesEffect: 'REHIRE_TAKES_EFFECT',
+  /** A resignation date marked as a mistake. `mentions`: the code, the date that goes. */
+  ResignationMistaken: 'RESIGNATION_MISTAKEN',
   /** X1. `mentions`: the code, the name, the company. */
   EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
   /** Đ1a, Đ2e: the record already has a request waiting for approval. */
@@ -583,8 +647,11 @@ export const EApiErrorCode = {
   FiscalYearChanged: 'FISCAL_YEAR_CHANGED',
   /** Someone else deleted the year after the form read it. `mentions`: as `FiscalYearChanged`. */
   FiscalYearRemoved: 'FISCAL_YEAR_REMOVED',
-  /** UC 4.2 nhánh 1c: a cash source still uses the account (mentions: code, then the sources). */
-  AccountUsedByCashSource: 'ACCOUNT_USED_BY_CASH_SOURCE',
+  /**
+   * UC 4.2 nhánh 1c: entries in use of other catalogues use the account. `mentions`: its code.
+   * `details`: an `IAccountCatalogueUse` for each kind there is, in the order the sentence names them.
+   */
+  AccountUsedByCatalogues: 'ACCOUNT_USED_BY_CATALOGUES',
   /** FIN-02 UC 4.13 2a (MSG-CHUNG-24). `mentions`: the code. */
   CurrencyCodeTaken: 'CURRENCY_CODE_TAKEN',
   /** 2b: only VND is the base currency (QT-52 b). */
@@ -607,8 +674,6 @@ export const EApiErrorCode = {
   CurrencyDecimalsLocked: 'CURRENCY_DECIMALS_LOCKED',
   /** FIN-01 mục 6 dòng 12: someone changed the status first. */
   CurrencyStatusChanged: 'CURRENCY_STATUS_CHANGED',
-  /** UC 4.2 nhánh 1c: an active expense item suggests the account (mentions: code, then items). */
-  AccountUsedByExpenseItem: 'ACCOUNT_USED_BY_EXPENSE_ITEM',
   // FIN-02 expense items (UC 4.8, 4.9). `mentions` are named on each code.
   /** 5b (mentions: the code). */
   ExpenseItemCodeTaken: 'EXPENSE_ITEM_CODE_TAKEN',
@@ -1004,13 +1069,8 @@ export const EApiErrorCode = {
   DefaultAccountAccountNotAllowed: 'DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED',
   /** QT-02 b: an inactive voucher type. `mentions`: its code. */
   DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
-  /** QT-93 e. `mentions`: the status the row has now. */
+  /** FIN-01 mục 6 dòng 12: someone else stopped it, or used it again, first. */
   DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
-  /**
-   * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
-   * the entry codes.
-   */
-  AccountUsedBySampleEntry: 'ACCOUNT_USED_BY_SAMPLE_ENTRY',
   /**
    * UC 4.2 nhánh 1c: an active default account row uses the account. `mentions`: the account code,
    * then each row as "voucher type name|line role" the viewer may see, or how many there are.

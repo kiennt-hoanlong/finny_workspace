@@ -10,6 +10,7 @@ import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { LoginFailureWindowService } from '../auth/login-failure-window.service';
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { renameLinkedEmployees } from '../employees/linked-employee-names';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -212,9 +213,9 @@ export class UserEditsService {
     const todo = changesEmail ? await this.applyEmailChange(tx, edit, editor) : [];
     const renamed = await this.recordNameChange(tx, edit, editor.actor);
     const reissued = changesEmail && password !== null;
-    await this.auditLog.record(
-      tx,
-      editor.audit,
+    const employeeEntries =
+      after.name === current.name ? [] : await renameLinkedEmployees(tx, id, after.name);
+    await this.auditLog.record(tx, editor.audit, [
       composeUserEntry(EAuditAction.Update, id, {
         relatedCompanyIds: await this.workingCompany.findRoleCompanyIds(tx, id),
         before: {
@@ -228,7 +229,8 @@ export class UserEditsService {
           ...(reissued ? { tempPasswordUntil: password.validUntil.toISOString() } : {}),
         },
       }),
-    );
+      ...employeeEntries,
+    ]);
     return [...todo, ...renamed];
   }
 

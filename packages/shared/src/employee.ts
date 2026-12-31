@@ -4,6 +4,7 @@
  * administrator role anywhere (QT-31.6).
  */
 import { EApiErrorCode } from './api-error';
+import type { IApiErrorDetail } from './api-response';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import type { ICodedRef } from './partner';
 import type { EPayrollRequestHint, IPayrollRequestSummary } from './payroll-account-request';
@@ -29,7 +30,7 @@ export type EEmployeePersonalField =
 
 // FIN-01 Bảng 4.8.
 export const EMPLOYEE_CODE_MAX_LENGTH = 30;
-/** The rule of every code box (FIN-01 mục 6 dòng 22 c): the record of a prior leaver keeps to it. */
+/** The rule of every code box (FIN-01 mục 6 dòng 22 c): an edit and a prior leaver keep to it. */
 export const EMPLOYEE_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const EMPLOYEE_NAME_MAX_LENGTH = 200;
 export const EMPLOYEE_JOB_TITLE_MAX_LENGTH = 100;
@@ -52,13 +53,16 @@ export const RESIGNATION_WARNING_DAYS = 90;
  */
 export const normalizePersonalNumber = (value: string): string => value.replace(/[\s-]/g, '');
 
-/** How many digits a masked number keeps (QT-21a). */
+/** How many characters a masked number keeps (QT-21a). */
 export const MASKED_VISIBLE_DIGITS = 4;
 
-/** `0011009876543` reads `*********6543`; a value of four digits or fewer stays as it is. */
+/**
+ * QT-21a a: `0011009876543` reads `*********6543` and `MINHAN6868` reads `******6868`; nothing of a
+ * value of four characters or fewer is left.
+ */
 export const maskPersonalNumber = (value: string): string =>
   value.length <= MASKED_VISIBLE_DIGITS
-    ? value
+    ? '*'.repeat(value.length)
     : `${'*'.repeat(value.length - MASKED_VISIBLE_DIGITS)}${value.slice(-MASKED_VISIBLE_DIGITS)}`;
 
 /** A person in a list: an account or an employee record, with what tells them apart. */
@@ -140,7 +144,8 @@ export interface IEmployeeDetail {
   companyName: string;
   code: string;
   fullName: string;
-  user: { id: string; email: string } | null;
+  /** The linked account. Its phone number is changed there, never on the record (Bảng 3.0). */
+  user: { id: string; email: string; phone: string | null; isLocked: boolean } | null;
   department: ICodedRef;
   jobTitle: string | null;
   manager: IEmployeeRef | null;
@@ -209,10 +214,12 @@ export interface ICreatePriorLeaverInput extends Omit<
 }
 
 /**
- * Body of `PATCH /employees/:id`. The code never changes; the payroll account changes only through
- * a request. Only a field whose value changed is checked (QT-22).
+ * Body of `PATCH /employees/:id`. The payroll account changes only through a request. Only a field
+ * whose value changed is checked (QT-22).
  */
 export interface IUpdateEmployeeInput {
+  /** Free in the company (QT-21 a); `undefined` keeps it. */
+  code?: string;
   fullName: string;
   userId: string | null;
   departmentId: string;
@@ -228,18 +235,41 @@ export interface IUpdateEmployeeInput {
 
 /**
  * The warnings that do not block: the request is sent again with the code in `acknowledged`
- * (Đ2f, Đ2g, N1c, step 3 of the resignation flow, the confirmation of a delete). Each is
- * also the error code the first answer carries.
+ * (Đ2f, Đ2g, N1c, steps 2 and 3 of the resignation flow, step 2 of the return to work, the
+ * confirmation of a delete). Each is also the error code the first answer carries.
  */
 export const EEmployeeWarning = {
   PayrollAccountInUse: EApiErrorCode.PayrollAccountInUse,
   PayrollAccountPending: EApiErrorCode.PayrollAccountPending,
   ResignationDateFar: EApiErrorCode.ResignationDateFar,
+  ResignationReminders: EApiErrorCode.ResignationReminders,
   ResignationTakesEffect: EApiErrorCode.ResignationTakesEffect,
+  RehireTakesEffect: EApiErrorCode.RehireTakesEffect,
+  ResignationMistaken: EApiErrorCode.ResignationMistaken,
   DeleteIrreversible: EApiErrorCode.EmployeeDeleteIrreversible,
 } as const;
 
 export type EEmployeeWarning = (typeof EEmployeeWarning)[keyof typeof EEmployeeWarning];
+
+/** What HR is reminded of before a resignation is saved (step 2), in the order shown. */
+export const EResignationReminder = {
+  /** The person still owes an advance (QT-23.3). The amount is never told. No `mentions`. */
+  AdvanceOutstanding: 'ADVANCE_OUTSTANDING',
+  /** `mentions`: the names of the departments the person heads. */
+  DepartmentHead: 'DEPARTMENT_HEAD',
+  /** The person is the last active administrator of the company (QT-43.2c). `mentions`: its name. */
+  LastAdministrator: 'LAST_ADMINISTRATOR',
+  /** The same for the director. `mentions`: the name of the company. */
+  LastCeo: 'LAST_CEO',
+} as const;
+
+export type EResignationReminder = (typeof EResignationReminder)[keyof typeof EResignationReminder];
+
+/** One of the `details` of `RESIGNATION_REMINDERS`. None blocks the save. */
+export interface IResignationReminder extends IApiErrorDetail {
+  code: EResignationReminder;
+  mentions: string[];
+}
 
 /** Body of `PUT /employees/:id/resignation`: record or change the last working day. */
 export interface IRecordResignationInput {
@@ -257,6 +287,14 @@ export interface IRehireInput {
   date: string | null;
   isResignationMistaken: boolean;
   citizenId: string | null;
+  /** Left out: nothing accepted yet. */
+  acknowledged?: EEmployeeWarning[];
+}
+
+/** The answer of `POST` and `PATCH /employees/:id/rehire`: the record as it is now. */
+export interface IRehireRecorded extends IEmployeeDetail {
+  /** An administrator of the company was sent the notice of a mistaken date (QT-23.4a d). */
+  isAdministratorTold: boolean;
 }
 
 /** `GET /employees/form-options`: what the add form chooses from. */
@@ -265,14 +303,18 @@ export interface IEmployeeFormOptions {
   departments: ICodedRef[];
   /** Working records of the working company. */
   managers: IEmployeeRef[];
-  /** Active accounts of the whole group, name and email only (QT-21k). */
+  /**
+   * Active accounts of the whole group, name and email only (QT-21k), without those linked to a
+   * record of the working company (5c).
+   */
   users: { id: string; name: string; email: string }[];
   banks: ICodedRef[];
 }
 
 /**
- * The answer of `PUT /employees/:id/resignation`. `headOf` lists the departments the person heads:
- * HR is reminded to choose new heads, nothing is blocked (step 2).
+ * The answer of `PUT /employees/:id/resignation`. `headOf` lists the departments the person heads.
+ * HR is reminded of them before the save (`RESIGNATION_REMINDERS`): only a page loaded from an
+ * earlier release still reads them here.
  */
 export interface IResignationRecorded {
   employee: IEmployeeDetail;

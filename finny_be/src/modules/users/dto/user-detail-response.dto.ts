@@ -143,6 +143,11 @@ export class UserDetailResponseDto implements IUserDetailView {
   actions!: UserActionsResponseDto;
 
   @ApiProperty({
+    description: 'Holds "Xem báo cáo" and has no employee record at any company (UC 4.5, step 3)',
+  })
+  isReportViewerWithoutEmployee!: boolean;
+
+  @ApiProperty({
     type: [LastHolderResponseDto],
     description: 'Not empty: a manual lock is refused, for these reasons',
   })

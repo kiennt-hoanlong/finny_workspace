@@ -98,7 +98,7 @@ export const useProjectStatusMutation = (onDone: (saved: IProject) => void) =>
   useProjectWrite(changeProjectStatus, onDone);
 
 export const useDeleteProjectMutation = (onDone: () => void) =>
-  useProjectWrite(deleteProject, onDone, (id: string) => projectKeys.detail(id));
+  useProjectWrite(deleteProject, onDone, ({ id }) => projectKeys.detail(id));
 
 export const useCreateSubItemMutation = (onDone: (saved: IProjectSubItem) => void) =>
   useProjectWrite(createSubItem, onDone);

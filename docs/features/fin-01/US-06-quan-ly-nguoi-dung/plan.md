@@ -180,7 +180,7 @@ Truy vấn chi tiết người dùng trước đây dùng `staleTime` mặc đ�
 - **Tên vai trò, pháp nhân là tên lúc xem**, như các tên khác của cơ chế này và theo QT-24 d. Vai trò có tên hiển thị khác tên gốc thì ghi kèm tên gốc trong ngoặc, ví dụ "Nhân viên (Người lập phiếu)" (FIN-21 `quy-tac.md`, dòng "Giá trị trước và giá trị sau"; E37). Máy chủ ghép bằng `composeRoleNoticeName`, hàm các tin kiểm soát đang dùng.
 - **Bảng lịch sử dùng chung đặt ở `features/record-history`**, không ở `components/common`: ESLint cấm feature import `components/`. Hai màn mới (người dùng, vai trò) cùng dùng, không viết bản thứ tư và thứ năm của `company-history.tsx`, `department-history-dialog.tsx`, `employee-history.tsx`. Ba màn cũ đã chuyển sang bảng này trong cùng TASK-1358, theo issue #129 (US-07, US-09).
 - **20 mốc và "Xem thêm"** (câu 7, chủ dự án chốt 2026-12-25; BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): áp cả năm màn): `useInfiniteQuery`, `limit` 20. Từ trang thứ hai, yêu cầu kèm `upTo` là `id` của hàng đầu trang một; máy chủ bỏ dòng nhật ký có `seq` lớn hơn, nên dòng mới ghi giữa hai lần bấm không đẩy hàng cũ sang trang sau (không lặp, không sót) và tổng số mốc khớp với danh sách đang xem. Mở lại hoặc đổi khoảng ngày thì đọc từ đầu và có dòng mới. Trang sau lỗi thì các hàng đã đọc còn nguyên, trừ khi mất quyền Xem. Ba màn cũ dùng cùng cách đọc.
-- **Khoảng ngày ngược** (R29): `DateRange` của mindra-ui đang chặn bằng `min`, `max`; khi làm phải kiểm ô có nhận ngày gõ tay ngoài khoảng không, rồi hiện câu của Bảng 3.8 và không gọi API. Ba màn cũ dùng cùng hai ô này.
+- **Khoảng ngày ngược** (R29): `DateRange` của mindra-ui đang chặn bằng `min`, `max`; khi làm phải kiểm ô có nhận ngày gõ tay ngoài khoảng không, rồi hiện câu của Bảng 3.8 và bỏ lọc theo ngày (TASK-1459). Ba màn cũ dùng cùng hai ô này.
 - **Giới hạn dòng**: `user-detail.tsx` 69 dòng, thêm hai thẻ vẫn dưới 200; `features/user/format.ts` đã 232 dòng nên nhãn lịch sử nằm ở file mới `history-format.ts`; `hooks.ts` 48 dòng, thêm một hook; `user-directory.service.ts` 234 dòng nên việc đọc lịch sử nằm ở service mới; `record-history.rules.ts` 267 dòng nên quy tắc của tài khoản nằm ở file mới.
 - **Figma** (đối chiếu 2026-12-25): khung 1474:196180 trong 382:1101 vẽ hai thẻ "Thông tin chung" và "Lịch sử thay đổi"; không có khung cho nội dung thẻ lịch sử nên dựng theo thẻ của pháp nhân (823:12096).
 
@@ -262,3 +262,32 @@ Cột Phòng ban và Vai trò của các dòng quản trị viên được giữ
 
 - `finny_be/test/users.e2e-spec.ts`, test `H19 lets an active director open an administrator without the View cell, and nothing else (QT-10a)`: giữ ba khẳng định về trang chi tiết; bỏ hai khẳng định `GET /users` trả `PERMISSION_DENIED` và `GET /users/filters` trả 403, thay bằng kết quả của H41, H44. Test `R15` và test H19 thứ nhất giữ nguyên.
 - Test của `navigation.ts`, `PermissionGate`, `useScreenPermission`, `AdminTabs`, trang Hệ thống và dữ liệu mẫu của phiên thêm trường mới với giá trị `false`; kết quả cũ không đổi.
+
+## Sửa bug TASK-1419: đổi họ tên không tới hồ sơ nhân viên (2026-12-29)
+
+Nguyên nhân: lưu người dùng chỉ ghi bảng tài khoản; hồ sơ giữ bản chép họ tên từ lúc nối. Trái QT-21 l (finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0).
+
+Cách làm: đổi tên thì ghi luôn mọi hồ sơ đang nối, mỗi hồ sơ một dòng nhật ký. Dòng bút toán đã ghi giữ id của lần đổi tên gần nhất lúc ghi (`journal_entry_lines.employeeNameLogSeq`); họ tên lúc ghi tra từ nhật ký. Chủ dự án chọn cách lưu id này ngày 2026-12-29. Dòng nhật ký hết hạn 10 năm bị xóa thì chứng từ hiện họ tên của lần đổi kế tiếp.
+
+### Bảng ảnh hưởng
+
+Tìm bằng `git grep fullName`, nơi ghi bảng `employees`, và nơi dùng `useEditUser`.
+
+| Màn hoặc luồng | Story | Chạm vào | Hiện tên nào | Case |
+| --- | --- | --- | --- | --- |
+| Danh sách và hồ sơ nhân viên | US-09 | `employees.fullName` | hiện tại | X1, E60 |
+| Thêm hồ sơ, nối tài khoản | US-09 | đọc tên tài khoản, khóa dòng tài khoản | hiện tại | E54, TC-09 H05 |
+| Việc nền 00:00 (nghỉ việc) | US-09 | thứ tự khóa tài khoản, hồ sơ, nhật ký | — | E58 |
+| Phòng ban, Trưởng phòng | US-07 | `employees.fullName` | hiện tại | H63, X1 |
+| Lịch sử thay đổi của hồ sơ | US-09 | dòng nhật ký mới | trước, sau | H63 |
+| Rà soát quyền, báo cáo cuối tháng | US-08 | `employees.fullName` | hiện tại | chỉ đọc cột đã có, không đổi code: chạy lại `access-review.e2e-spec.ts`, `scheduled-jobs.e2e-spec.ts` |
+| Tìm nhân viên khi lập bút toán | FIN-02 | `employees.fullName` | hiện tại | X1 |
+| Bút toán, sửa, đảo, lịch sử bút toán | FIN-02 | cột mới | lúc ghi | H64, E51, E52 |
+| Sổ chi tiết, xuất sổ | FIN-02 | cột mới; tiêu đề lọc theo người | dòng: lúc ghi; tiêu đề: hiện tại | H64, X1 |
+| Số dư theo đối tượng, đối soát số dư | FIN-02 | số gộp theo người | hiện tại | không đổi code: chạy lại `ledger-books.e2e-spec.ts`, `balance-reconciliation.e2e-spec.ts` |
+| Nhập bảng lương | FIN-02 | cột mới | bản nháp: hiện tại; đã ghi: lúc ghi | E56 |
+| Xóa nhật ký hết hạn | US-01 | dòng nhật ký mà bút toán dựa vào | — | E57 |
+| Đề nghị chờ tôi duyệt, hộp duyệt tài khoản nhận lương | US-14, US-09 | `employees.fullName` | hiện tại | không đổi code: chạy lại `payroll-requests.e2e-spec.ts` |
+| Thư báo nghỉ việc, thư báo trùng tài khoản nhận lương | US-09 | `employees.fullName` lúc gửi | lúc gửi | không đổi code: chạy lại `employees.e2e-spec.ts`, `payroll-requests.e2e-spec.ts` |
+| Câu từ chối nêu người còn số dư ở màn Tài khoản | FIN-02 | `employees.fullName` | hiện tại | không đổi code: chạy lại `accounts-deactivate-balance.e2e-spec.ts` |
+| Lệnh cập nhật dữ liệu | vận hành | thêm một bước | — | H65 |

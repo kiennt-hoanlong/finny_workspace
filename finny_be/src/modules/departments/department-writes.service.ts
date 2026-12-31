@@ -3,13 +3,14 @@ import {
   EAuditAction,
   EDepartmentStatus,
   IApiFieldError,
-  IDepartment,
+  IDepartmentSaved,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { calendarDateOfColumn } from '../../common/rules/calendar';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { isAtOrBelow } from '../../common/rules/tree';
 import { PrismaService } from '../../database/prisma.service';
@@ -21,20 +22,26 @@ import { DepartmentNoticesService } from './department-notices.service';
 import {
   composeDepartmentEntry,
   composeWriter,
-  findCurrentDepartment,
   IDepartmentValues,
   IWriter,
 } from './department-store';
+import { DepartmentVersionsService } from './department-versions.service';
 import {
   departmentRefusal,
   isDepartmentCodeTaken,
   isDepartmentReferenceBroken,
   isHrFlagTaken,
 } from './department.errors';
-import { checkDepartmentFields, checkHeadCandidate } from './department.rules';
-import { DEPARTMENT_SELECT, toDepartment } from './department.view';
+import { checkDepartmentFields, checkHeadCandidate, checkInactiveLocks } from './department.rules';
+import { DEPARTMENT_SELECT, TDepartmentRow, toDepartment } from './department.view';
 import { CreateDepartmentDto } from './dto/create-department.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
+
+/** `roleNoticeIds`: what the administrators were told about the new head (3e). */
+const toSaved = (row: TDepartmentRow, roleNoticeIds: string[]): IDepartmentSaved => ({
+  ...toDepartment(row),
+  isHeadWithoutRoleReported: roleNoticeIds.length > 0,
+});
 
 /**
  * Adding and editing departments of the working company (FIN-01 UC 4.7, steps 2 to 4, sequence
@@ -47,6 +54,7 @@ export class DepartmentWritesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
+    private readonly versions: DepartmentVersionsService,
     private readonly notifications: NotificationsService,
     private readonly notices: DepartmentNoticesService,
     private readonly auditLog: AuditLogService,
@@ -57,9 +65,9 @@ export class DepartmentWritesService {
     user: IAuthUser,
     dto: CreateDepartmentDto,
     audit: IAuditContext,
-  ): Promise<IDepartment> {
+  ): Promise<IDepartmentSaved> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
-    return this.save(writer.companyId, () =>
+    return this.save(writer.companyId, dto.code, () =>
       this.prisma.serializable(async (tx) => {
         const errors = checkDepartmentFields(dto, () => true);
         if (errors.every(({ field }) => field !== 'code')) {
@@ -88,12 +96,15 @@ export class DepartmentWritesService {
           },
           select: DEPARTMENT_SELECT,
         });
+        const headChange = {
+          departmentName: created.name,
+          fromUserId: null,
+          toUserId: head.userId,
+        };
+        const roleNoticeIds = await this.notices.recordHeadWithoutRole(tx, writer, headChange);
         const noticeIds = [
-          ...(await this.notices.recordHeadChange(tx, writer, {
-            departmentName: created.name,
-            fromUserId: null,
-            toUserId: head.userId,
-          })),
+          ...roleNoticeIds,
+          ...(await this.notices.recordHeadChange(tx, writer, headChange)),
           ...(await this.notices.recordHrFlagChange(tx, writer, {
             departmentName: created.name,
             headUserId: head.userId,
@@ -115,25 +126,26 @@ export class DepartmentWritesService {
             },
           }),
         );
-        return { department: toDepartment(created), noticeIds };
+        return { department: toSaved(created, roleNoticeIds), noticeIds };
       }),
     );
   }
 
   /**
    * Step 4: the code and the company stay; only the fields whose value changed are checked, so a
-   * head kept as is stays even when no longer eligible (QT-17 f, g).
+   * head kept as is stays even when no longer eligible (QT-17 f, g). An inactive department takes only
+   * the mark "Là Bộ phận Nhân sự".
    */
   async update(
     user: IAuthUser,
     id: string,
     dto: UpdateDepartmentDto,
     audit: IAuditContext,
-  ): Promise<IDepartment> {
+  ): Promise<IDepartmentSaved> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
-    return this.save(writer.companyId, () =>
+    return this.save(writer.companyId, null, () =>
       this.prisma.serializable(async (tx) => {
-        const current = await findCurrentDepartment(tx, writer.companyId, id);
+        const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
         if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
           throw departmentRefusal.changed();
         }
@@ -144,6 +156,10 @@ export class DepartmentWritesService {
           head: dto.headEmployeeId !== (current.head?.id ?? null),
           hrFlag: isHrDepartment !== current.isHrDepartment,
         };
+        const locked = checkInactiveLocks(current.status, changed);
+        if (locked.length > 0) {
+          throw fieldsRejected(locked);
+        }
         const errors = checkDepartmentFields(dto, (key) => key === 'name' && changed.name);
         if (changed.parentId && dto.parentId !== null) {
           errors.push(...(await this.checkParent(tx, writer.companyId, id, dto.parentId)));
@@ -159,7 +175,7 @@ export class DepartmentWritesService {
           throw fieldsRejected(errors);
         }
         if (!changed.name && !changed.parentId && !changed.head && !changed.hrFlag) {
-          return { department: toDepartment(current), noticeIds: [] };
+          return { department: toSaved(current, []), noticeIds: [] };
         }
         const { count } = await tx.department.updateMany({
           where: { id, updatedAt: current.updatedAt },
@@ -173,14 +189,15 @@ export class DepartmentWritesService {
         if (count === 0) {
           throw departmentRefusal.changed();
         }
+        const headChange = {
+          departmentName: dto.name,
+          fromUserId: current.headUserId,
+          toUserId: head.userId,
+        };
+        const roleNoticeIds = await this.notices.recordHeadWithoutRole(tx, writer, headChange);
         const noticeIds = [
-          ...(changed.head
-            ? await this.notices.recordHeadChange(tx, writer, {
-                departmentName: dto.name,
-                fromUserId: current.headUserId,
-                toUserId: head.userId,
-              })
-            : []),
+          ...roleNoticeIds,
+          ...(await this.notices.recordHeadChange(tx, writer, headChange)),
           ...(await this.notices.recordHrFlagChange(tx, writer, {
             departmentName: dto.name,
             headUserId: head.userId,
@@ -209,16 +226,17 @@ export class DepartmentWritesService {
           where: { id },
           select: DEPARTMENT_SELECT,
         });
-        return { department: toDepartment(saved), noticeIds };
+        return { department: toSaved(saved, roleNoticeIds), noticeIds };
       }),
     );
   }
 
-  /** Sends the notices of a save once it is committed. */
+  /** Sends the notices of a save once it is committed. `code` is the new one, `null` on an edit. */
   private async save(
     companyId: string,
-    work: () => Promise<{ department: IDepartment; noticeIds: string[] }>,
-  ): Promise<IDepartment> {
+    code: string | null,
+    work: () => Promise<{ department: IDepartmentSaved; noticeIds: string[] }>,
+  ): Promise<IDepartmentSaved> {
     try {
       const { department, noticeIds } = await work();
       this.notifications.dispatchAll(noticeIds);
@@ -231,8 +249,9 @@ export class DepartmentWritesService {
         throw errors.length > 0 ? fieldsRejected(errors) : departmentRefusal.changed();
       }
       // QT-17 b, E07: the unique index decides between two saves of one code.
-      if (isDepartmentCodeTaken(error)) {
-        throw fieldsRejected([fieldError('code', EApiErrorCode.DepartmentCodeTaken)]);
+      if (code !== null && isDepartmentCodeTaken(error)) {
+        const errors = await this.checkCodeFree(this.prisma, companyId, code);
+        throw errors.length > 0 ? fieldsRejected(errors) : departmentRefusal.changed();
       }
       // E09: the parent was deleted by a save that committed first.
       if (isDepartmentReferenceBroken(error)) {
@@ -265,14 +284,24 @@ export class DepartmentWritesService {
       : [];
   }
 
-  /** QT-17 b: the code is free in the working company (3b). */
+  /** QT-17 b: the code is free in the working company; the sentence of 3b names both. */
   private async checkCodeFree(
     tx: Prisma.TransactionClient,
     companyId: string,
     code: string,
   ): Promise<IApiFieldError[]> {
-    const taken = await tx.department.count({ where: { companyId, code } });
-    return taken > 0 ? [fieldError('code', EApiErrorCode.DepartmentCodeTaken)] : [];
+    const taken = await tx.department.findUnique({
+      where: { companyId_code: { companyId, code } },
+      select: { code: true, company: { select: { name: true, shortName: true } } },
+    });
+    return taken
+      ? [
+          fieldError('code', EApiErrorCode.DepartmentCodeTaken, [
+            displayCompanyName(taken.company),
+            taken.code,
+          ]),
+        ]
+      : [];
   }
 
   /**
@@ -308,7 +337,13 @@ export class DepartmentWritesService {
     }
     const record = await tx.employee.findFirst({
       where: { id: employeeId, companyId },
-      select: { status: true, userId: true, user: { select: { name: true } } },
+      select: {
+        status: true,
+        userId: true,
+        resignationDate: true,
+        user: { select: { name: true } },
+        company: { select: { name: true, shortName: true } },
+      },
     });
     const userId = record?.userId ?? null;
     const isUserActive =
@@ -319,6 +354,9 @@ export class DepartmentWritesService {
         userId,
         userName: record.user?.name ?? null,
         isUserActive,
+        resignationDate:
+          record.resignationDate === null ? null : calendarDateOfColumn(record.resignationDate),
+        companyName: displayCompanyName(record.company),
       },
       user.id,
     );

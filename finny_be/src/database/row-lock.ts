@@ -137,10 +137,41 @@ export const writeBehindRowLock = async <T>(
   }
 };
 
+/** Waits for the row 2 seconds at most; the transaction keeps the wait it had for what follows. */
+const lockRowBriefly = async (
+  tx: Prisma.TransactionClient,
+  table: TLockedTable,
+  id: string,
+): Promise<void> => {
+  const [setting] = await tx.$queryRaw<{ before: string }[]>`
+    SELECT current_setting('lock_timeout') AS "before"`;
+  await tx.$executeRaw`
+    SELECT set_config('lock_timeout', ${String(JOINED_LOCK_TIMEOUT_MS)}, true)`;
+  await lockRow(tx, table, id);
+  await tx.$executeRaw`SELECT set_config('lock_timeout', ${setting?.before ?? '0'}, true)`;
+};
+
 /**
- * The same question from inside a transaction another service opened with `prisma.serializable`: a
- * decision of the CEO checks again before it is applied. The row stays held until that transaction
- * ends. A turn is taken for the read alone, with one connection held already: decisions are few,
+ * `lockRow` inside a transaction another service opened, for a decision of the CEO that changes the
+ * row after it wrote the log: a correction of the books holds the row, then waits for the log, so
+ * the decision takes them in the same order. A row held for too long answers `LEDGER_BUSY`.
+ */
+export const lockRowForDecision = async (
+  tx: Prisma.TransactionClient,
+  table: TLockedTable,
+  id: string,
+): Promise<void> => {
+  try {
+    await lockRowBriefly(tx, table, id);
+  } catch (error) {
+    throw toBusyError(error);
+  }
+};
+
+/**
+ * What `writeBehindRowLock` asks, from inside a transaction another service opened with
+ * `prisma.serializable`: a decision of the CEO checks again before it is applied. The row stays
+ * held until that transaction ends. A turn is taken for the read alone, with one connection held already: decisions are few,
  * and whoever waits gives up before the transaction does (`LEDGER_BUSY`).
  */
 export const readBehindRowLock = async <T>(
@@ -152,12 +183,7 @@ export const readBehindRowLock = async <T>(
 ): Promise<T> => {
   const deadline = Date.now() + JOINED_TIMEOUT_MS;
   try {
-    const [setting] = await tx.$queryRaw<{ before: string }[]>`
-      SELECT current_setting('lock_timeout') AS "before"`;
-    await tx.$executeRaw`
-      SELECT set_config('lock_timeout', ${String(JOINED_LOCK_TIMEOUT_MS)}, true)`;
-    await lockRow(tx, table, id);
-    await tx.$executeRaw`SELECT set_config('lock_timeout', ${setting?.before ?? '0'}, true)`;
+    await lockRowBriefly(tx, table, id);
     return await runUntil(deadline, () =>
       turns.run(() => composeReadBooks(prisma, deadline)(read)),
     );

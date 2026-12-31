@@ -4,6 +4,7 @@ import {
   EAuditObjectType,
   EReviewAccountStatus,
   IAccessReviewFilters,
+  IAccessReviewPrintout,
   IAccessReviewQuery,
   IAccessReviewRow,
 } from '@finny/shared';
@@ -39,7 +40,7 @@ export class AccessReviewService {
     user: IAuthUser,
     query: Required<Pick<IAccessReviewQuery, 'page' | 'limit'>> & IAccessReviewQuery,
   ): Promise<PaginatedResult<IAccessReviewRow>> {
-    const rows = filterReviewRows(await this.findRows(user), query);
+    const rows = await this.findRows(user, query);
     const skip = (query.page - 1) * query.limit;
     return new PaginatedResult(rows.slice(skip, skip + query.limit), rows.length, query);
   }
@@ -59,6 +60,12 @@ export class AccessReviewService {
     };
   }
 
+  /** Step 5: what a print shows, every row at once, as of the time it carries. */
+  async findPrintout(user: IAuthUser, query: IAccessReviewQuery): Promise<IAccessReviewPrintout> {
+    const printedAt = new Date().toISOString();
+    return { printedAt, rows: await this.findRows(user, query) };
+  }
+
   /** Step 5: a print is logged, with the filters it was made under. */
   async recordPrint(
     user: IAuthUser,
@@ -74,6 +81,7 @@ export class AccessReviewService {
         companyId: user.activeCompanyId,
         after: {
           screen: 'access-review',
+          q: query.q ?? null,
           companyId: query.companyId ?? null,
           role: query.role ?? null,
           accountStatus: query.accountStatus ?? null,
@@ -83,7 +91,8 @@ export class AccessReviewService {
     );
   }
 
-  private async findRows(user: IAuthUser): Promise<IAccessReviewRow[]> {
+  /** Every row the search and the filters of step 2 keep, in order. */
+  private async findRows(user: IAuthUser, query: IAccessReviewQuery): Promise<IAccessReviewRow[]> {
     const companies = await this.access.findViewedCompanies(user.id);
     const companyIds = companies.map(({ id }) => id);
     const [assignments, evidences, employees, roleNames] = await Promise.all([
@@ -110,12 +119,13 @@ export class AccessReviewService {
       findRoleNames(this.prisma),
     ]);
     const userIds = [...new Set(assignments.map(({ userId }) => userId))];
-    const [accounts, resigned] = await Promise.all([
+    const [accounts, resigned, withCells] = await Promise.all([
       this.prisma.user.findMany({
         where: { id: { in: userIds } },
         select: {
           id: true,
           name: true,
+          email: true,
           status: true,
           lastLoginAt: true,
           createdAt: true,
@@ -126,13 +136,21 @@ export class AccessReviewService {
         where: { id: { in: userIds }, ...RESIGNED_USER_WHERE },
         select: { id: true },
       }),
+      this.prisma.user.findMany({
+        where: {
+          id: { in: userIds },
+          companyRoles: { some: { roleDefinition: { permissions: { some: {} } } } },
+        },
+        select: { id: true },
+      }),
     ]);
+    const withCellsIds = new Set(withCells.map(({ id }) => id));
     const resignedIds = new Set(resigned.map(({ id }) => id));
     const custodianships = await this.findCustodianships(companyIds);
     const newestEvidence = new Map(
       evidences.map(({ companyId, _max }) => [companyId, _max.uploadedAt]),
     );
-    return composeReviewRows({
+    const rows = composeReviewRows({
       accounts: accounts.map((account) => ({
         id: account.id,
         name: account.name,
@@ -142,6 +160,7 @@ export class AccessReviewService {
             : EReviewAccountStatus.Active,
         isResigned: resignedIds.has(account.id),
         hasEmployeeRecord: account._count.employees > 0,
+        hasPermissionCell: withCellsIds.has(account.id),
         lastSeenAt: account.lastLoginAt ?? account.createdAt,
       })),
       assignments: assignments.map(({ assignedBy, ...assignment }) => ({
@@ -164,6 +183,7 @@ export class AccessReviewService {
       roleNames,
       now: new Date(),
     });
+    return filterReviewRows(rows, query, new Map(accounts.map(({ id, email }) => [id, email])));
   }
 
   /** QT-36, QT-37.3 e: the cash sources in use, and whether their custodian may still keep them. */

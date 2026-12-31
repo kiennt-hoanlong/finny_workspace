@@ -1,6 +1,5 @@
 import {
   composePermissionCode,
-  EApiErrorCode,
   EAuditModule,
   ECompanyRole,
   EPermissionAction,
@@ -51,6 +50,7 @@ const reviewRow: IAccessReviewRow = {
   assignedByName: 'Trung Anh',
   assignedAt: '2027-01-05T02:00:00.000Z',
   notes: [],
+  isRoleWithoutScreen: false,
 };
 
 const renderApp = (route: string, locale: 'vi' | 'en'): void => {
@@ -110,13 +110,15 @@ const WORDS = {
     reviewFilter: 'Vai trò',
     managers: 'Vai trò: Quản lý',
     save: 'Lưu',
-    password: /Mật khẩu/,
+    passwordField: 'Mật khẩu hiện tại',
     dualRole: /giữ cả hai việc Kế toán trưởng và Thủ quỹ,/,
     assignAnyway: 'Vẫn gán',
-    assignDone: 'Đã gán vai trò Kế toán trưởng cho Trưởng bộ phận QC tại Mindra',
+    assignDone:
+      'Đã gán vai trò Kế toán trưởng, Thủ quỹ cho Trưởng bộ phận QC tại Mindra. Người này đã bị đăng xuất khỏi mọi thiết bị',
     removeSubmit: 'Gỡ',
+    confirmPassword: 'Xác nhận',
     removeDone: 'Đã gỡ vai trò Quản lý của Trưởng bộ phận QC tại Mindra',
-    leave: 'Có 1 ô quyền của vai trò Người lập phiếu chưa lưu.',
+    leave: 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?',
     stay: 'Ở lại',
     preview: 'Lưu quyền của vai trò Người lập phiếu',
     deed: /Gán vai trò Kế toán trưởng/,
@@ -161,13 +163,15 @@ const WORDS = {
     reviewFilter: 'Role',
     managers: 'Role: Manager',
     save: 'Save',
-    password: /password/i,
+    passwordField: 'Current password',
     dualRole: /hold both Chief accountant and Cashier,/,
     assignAnyway: 'Assign anyway',
-    assignDone: 'Assigned the role Chief accountant to Trưởng bộ phận QC at Mindra',
+    assignDone:
+      'Assigned the role Chief accountant, Cashier to Trưởng bộ phận QC at Mindra. This person has been signed out on every device',
     removeSubmit: 'Remove',
+    confirmPassword: 'Confirm',
     removeDone: 'Removed the role Manager of Trưởng bộ phận QC at Mindra',
-    leave: '1 permission cells of the role Requester are not saved.',
+    leave: 'Unsaved data will be lost. Leave anyway?',
     stay: 'Stay',
     preview: 'Save the permissions of the role Requester',
     deed: /Assign the role Chief accountant/,
@@ -357,8 +361,9 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     await press(words.assign);
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.click(dialog.getByRole('checkbox', { name: words.names.CHIEF_ACCOUNTANT }));
+    await userEvent.click(dialog.getByRole('button', { name: words.save }));
 
-    expect(dialog.getByText(words.deed)).toBeInTheDocument();
+    expect(await screen.findByText(words.deed)).toBeInTheDocument();
   });
 
   it('names both roles in the question of a dual role, then what was assigned', async () => {
@@ -366,29 +371,23 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
       http.get('*/api/backend/users/:id/company-roles', () =>
         HttpResponse.json([{ ...companyRolesFixture, roles: [] }]),
       ),
-      http.post('*/api/backend/users/:id/company-roles/:companyId', async ({ request }) => {
-        const sent: unknown = await request.json();
-        if (typeof sent === 'object' && sent !== null && 'isDualRoleConfirmed' in sent) {
-          return new HttpResponse(null, { status: 204 });
-        }
-        return HttpResponse.json(
-          {
-            code: EApiErrorCode.DualRoleConfirmationRequired,
-            mentions: [ROLE_ORIGINAL_NAMES.CHIEF_ACCOUNTANT],
-          },
-          { status: 409 },
-        );
-      }),
+      http.post(
+        '*/api/backend/users/:id/company-roles/:companyId',
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
     renderApp('/system/users/u-qc', locale);
     await press(words.assign);
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.click(dialog.getByRole('checkbox', { name: words.names.CHIEF_ACCOUNTANT }));
-    await userEvent.type(dialog.getByLabelText(words.password), 'password123');
-    await userEvent.click(dialog.getByRole('button', { name: words.save }));
+    await userEvent.click(dialog.getByRole('checkbox', { name: words.names.CASHIER }));
 
     expect(await screen.findByText(words.dualRole)).toBeInTheDocument();
     await press(words.assignAnyway);
+    await userEvent.click(dialog.getByRole('button', { name: words.save }));
+    await screen.findByText(words.deed);
+    await userEvent.type(screen.getByLabelText(words.passwordField), 'password123');
+    await press(words.confirmPassword);
     expect(await screen.findByText(words.assignDone)).toBeInTheDocument();
   });
 
@@ -408,7 +407,7 @@ describe.each(['vi', 'en'] as const)('the names of the roles on the screens in %
     expect(await screen.findByText(words.removeDone)).toBeInTheDocument();
   });
 
-  it('names the role whose cells are being saved, or left', async () => {
+  it('names the role whose cells are being saved, and asks before they are left', async () => {
     renderApp('/system/roles', locale);
     const grid = within(await screen.findByRole('table', { name: words.names.REQUESTER }));
     const [box] = grid.getAllByRole('checkbox').filter((each) => !each.hasAttribute('disabled'));

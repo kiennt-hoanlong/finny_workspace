@@ -1,12 +1,8 @@
-import { useState } from 'react';
-
-import { EApiErrorCode, ERoleOptionBlock, isImmediateNoticeRole } from '@finny/shared';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { OwnPasswordField, PasswordConfirmationError } from '@/features/auth';
-import { hasErrorCode, useRoleNames } from '@/lib';
+import { LeaveFormQuestion } from '@/features/approval';
+import { ConfirmPasswordDialog, PasswordConfirmationError } from '@/features/auth';
+import { useRoleNames } from '@/lib';
 import {
   Button,
   Callout,
@@ -19,102 +15,50 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import {
-  findDualRolePair,
-  formatRoleDate,
-  getErrorMentions,
-  hasErrorText,
-  joinNames,
-} from '../format';
-import { useAssignRoles } from '../hooks';
-import { assignRolesFormSchema } from '../schemas';
+import { useAssignRolesForm } from '../use-assign-roles-form';
 import styles from './company-roles.module.css';
 import { DualRoleDialog } from './dual-role-dialog';
 
-import type { ECompanyRole, ICompanyRoles, IRoleOption, IUserDetail } from '@finny/shared';
+import type { ICompanyRoles, IRoleOption, IUserDetail } from '@finny/shared';
 
-import type { TAssignRolesForm } from '../schemas';
-import type { IAssignRolesVariables, IRoleNotice } from '../types';
+import type { IRoleNotice } from '../types';
 
 interface IAssignRolesDialogProps {
   block: ICompanyRoles;
   user: IUserDetail;
   onClose: () => void;
-  onNotice: (notice: IRoleNotice) => void;
+  /** The roles are assigned, this dialog open or left since. */
+  onDone: (notice: IRoleNotice) => void;
 }
-
-const EMPTY_FORM: TAssignRolesForm = { roles: [], password: '' };
 
 /**
  * "Gán vai trò" at one company (FIN-01 UC 4.9, steps 2 to 4; Figma 739:104866): the nine roles,
- * greyed with why where they cannot be chosen, the hint of step 2, the caller's password when a
- * role of the seven is chosen (QT-03b), the frame of 3i, and the question of 3d.
+ * greyed with why where they cannot be chosen, the hint of step 2, why the choice cannot be saved,
+ * then the question of 3d and 3g and the password (QT-03b), each in a dialog of its own. Left with a
+ * role chosen, it asks first (mục 6 dòng 19 g).
  */
-export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRolesDialogProps) => {
+export const AssignRolesDialog = ({ block, user, onClose, onDone }: IAssignRolesDialogProps) => {
   const { t } = useTranslation('role');
-  const form = useForm<TAssignRolesForm>({
-    resolver: zodResolver(assignRolesFormSchema),
-    defaultValues: EMPTY_FORM,
-  });
-  const [roles, password] = useWatch({ control: form.control, name: ['roles', 'password'] });
-  const [dismissed, setDismissed] = useState<unknown>(null);
   const { nameOf } = useRoleNames();
-  const sayRole = (role: ECompanyRole): string => {
-    const option = block.options.find((each) => each.role === role);
-    return option ? nameOf(role, option.name) : role;
-  };
-  const assign = useAssignRoles((variables) => {
-    onNotice({
-      tone: 'success',
-      text: t('assign.done', {
-        roles: joinNames(variables.roles.map(sayRole)),
-        name: user.name,
-        company: block.companyName,
-      }),
-      detail: t('assign.doneDetail'),
-    });
-    onClose();
-  });
-  const sensitiveRoles = roles.filter(isImmediateNoticeRole);
-  const needsPassword = sensitiveRoles.length > 0;
-  const deed = t('assign.deed', { roles: joinNames(sensitiveRoles.map(sayRole)) });
-  const pair =
-    assign.error === dismissed ? null : findDualRolePair(assign.error, block.options, sayRole);
-  const isResigned = hasErrorCode(assign.error, EApiErrorCode.RoleHolderResigned);
-  const send = (values: TAssignRolesForm, isDualRoleConfirmed?: boolean): void => {
-    const variables: IAssignRolesVariables = {
-      userId: user.id,
-      companyId: block.companyId,
-      roles: values.roles,
-      isDualRoleConfirmed,
-    };
-    assign.submit(variables, needsPassword ? values.password : '');
-  };
+  const form = useAssignRolesForm({ block, user, onClose, onDone });
 
   const renderError = () => {
-    if (isResigned) {
-      const [date = '', company = block.companyName] = getErrorMentions(assign.error);
-      return (
-        <Callout
-          className={styles.wrap}
-          title={t('assign.resigned', { name: user.name, date: formatRoleDate(date), company })}
-          tone="destructive"
-        >
-          {t('assign.notSaved')}
-        </Callout>
-      );
-    }
-    if (!hasErrorText(assign.error)) return null;
-    return <PasswordConfirmationError attemptedAt={assign.attemptedAt} error={assign.error} />;
+    if (form.otherError) return <PasswordConfirmationError isForm {...form.otherError} />;
+    if (form.errorText === null) return null;
+    return (
+      <Callout className={styles.wrap} title={form.errorText} tone="destructive">
+        {form.isResigned ? t('assign.notSaved') : null}
+      </Callout>
+    );
   };
 
   const renderOption = ({ role, name, block: why }: IRoleOption) => (
     <label key={role} className={cn(styles.option, why !== null && styles.optionBlocked)}>
-      {why === null ? (
-        <Checkbox value={role} {...form.register('roles')} />
-      ) : (
-        <Checkbox disabled readOnly checked={why === ERoleOptionBlock.Assigned} />
-      )}
+      <Checkbox
+        checked={form.isChecked(role, why)}
+        disabled={why !== null || form.isSending}
+        onChange={() => form.toggle(role)}
+      />
       <span className={styles.optionText}>
         <span className="mindra-text-sm-medium">{nameOf(role, name)}</span>
         {why === null ? null : (
@@ -127,44 +71,33 @@ export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRol
   );
 
   return (
-    <Dialog open onOpenChange={onClose}>
-      <form
-        noValidate
-        className={styles.dialogForm}
-        onSubmit={form.handleSubmit((values) => send(values))}
-      >
-        <DialogHeader>
-          <DialogTitle>{t('assign.title', { company: block.companyName })}</DialogTitle>
-          <DialogDescription className={styles.wrap}>
-            {t('assign.subtitle', { name: user.name, email: user.email })}
-          </DialogDescription>
-        </DialogHeader>
-        {renderError()}
-        <fieldset aria-label={t('assign.roles')} className={styles.options}>
-          {block.options.map(renderOption)}
-        </fieldset>
-        <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{t('assign.hint')}</p>
-        {needsPassword ? (
-          <OwnPasswordField deed={deed} registration={form.register('password')} />
-        ) : null}
-        <DialogFooter className={styles.footer}>
-          <Button onClick={onClose} type="button" variant="outline">
-            {t('assign.cancel')}
-          </Button>
-          <Button
-            disabled={assign.isPending || roles.length === 0 || (needsPassword && password === '')}
-            type="submit"
-          >
-            {t('assign.save')}
-          </Button>
-        </DialogFooter>
-      </form>
-      <DualRoleDialog
-        isPending={assign.isPending}
-        onCancel={() => setDismissed(assign.error)}
-        onConfirm={() => send(form.getValues(), true)}
-        pair={pair}
-      />
-    </Dialog>
+    <>
+      <Dialog open onOpenChange={form.leaving.requestClose}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.submit}>
+          <DialogHeader>
+            <DialogTitle>{t('assign.title', { company: block.companyName })}</DialogTitle>
+            <DialogDescription className={styles.wrap}>
+              {t('assign.subtitle', { name: user.name, email: user.email })}
+            </DialogDescription>
+          </DialogHeader>
+          {renderError()}
+          <fieldset aria-label={t('assign.roles')} className={styles.options}>
+            {block.options.map(renderOption)}
+          </fieldset>
+          <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{t('assign.hint')}</p>
+          <DialogFooter className={styles.footer}>
+            <Button onClick={form.leaving.requestClose} type="button" variant="outline">
+              {t('assign.cancel')}
+            </Button>
+            <Button disabled={!form.canSave} type="submit">
+              {t('assign.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <DualRoleDialog {...form.pairQuestion} />
+      <ConfirmPasswordDialog {...form.passwordDialog} />
+      <LeaveFormQuestion {...form.leaving.question} />
+    </>
   );
 };

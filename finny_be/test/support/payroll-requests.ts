@@ -3,8 +3,9 @@ import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../../src/storage/file
 import { ISession, openSession, PASSWORD } from './actors';
 import { IReply } from './api';
 import { ITestApp } from './app';
+import { BLANK_PDF } from './documents';
 
-export const PDF = Buffer.from('%PDF-1.7 bank document');
+export const PDF = BLANK_PDF;
 
 /** A bank document as an upload leaves it: stored, not attached yet. */
 export const storeDocument = async (app: ITestApp, userId: string): Promise<string> => {

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApprovalTextField, ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { getCompanyShortName, useWorkingCompaniesQuery } from '@/features/auth';
-import { useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -90,11 +90,18 @@ export const AttachmentRuleDialog = ({
         type: type.name,
       })
     : t('rule.add');
+  const refusal = getStandingRefusal(form.formState, save.error);
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
 
   const handleSave = ({ companyId, attachmentRequired, note }: TRuleOutput): void => {
     if (rule)
-      update.mutate({ typeId: type.id, ruleId: rule.id, input: { attachmentRequired, note } });
+      update.mutate({
+        typeId: type.id,
+        ruleId: rule.id,
+        // The version the dialog was opened on: the type may be read again behind it.
+        input: { attachmentRequired, note, expectedUpdatedAt: rule.updatedAt },
+      });
     else create.mutate({ typeId: type.id, input: { companyId, attachmentRequired, note } });
   };
 
@@ -141,7 +148,7 @@ export const AttachmentRuleDialog = ({
             })}
             {...form.register('note')}
           />
-          {save.error ? <Callout title={errorText(save.error)} tone="destructive" /> : null}
+          {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>
             <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}

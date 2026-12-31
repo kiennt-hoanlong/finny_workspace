@@ -5,8 +5,14 @@ import {
   IUnlockFacts,
 } from './admin-command.rules';
 
-const MINDRA = { id: 'mdr', code: 'MDR', name: 'Mindra' };
-const HOAN_LONG = { id: 'hl', code: 'HL', name: 'Hoàn Long' };
+const MINDRA = { id: 'mdr', code: 'MDR', name: 'Mindra', isActive: true, chiefAccountantId: null };
+const HOAN_LONG = {
+  id: 'hl',
+  code: 'HL',
+  name: 'Hoàn Long',
+  isActive: true,
+  chiefAccountantId: null,
+};
 
 describe('the rules of the administration command', () => {
   it('takes two spellings of one document number for the same document (E04)', () => {

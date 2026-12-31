@@ -40,13 +40,17 @@
     "changeResignation": "Change resignation date",
     "cancelResignation": "Cancel resignation",
     "rehire": "Rehire",
+    "bringBack": "Bring back",
     "markMistaken": "Correct a mistaken resignation",
     "changeRehire": "Change rehire date",
     "cancelRehire": "Cancel rehire",
     "reveal": "Show",
+    "hide": "Hide",
+    "retype": "Enter again",
     "cancel": "Cancel",
     "close": "Close",
     "save": "Save",
+    "saving": "Saving…",
     "confirm": "Confirm",
     "saveAnyway": "Save anyway",
     "fixAgain": "Fix it",
@@ -56,6 +60,7 @@
     "no": "No"
   },
   "viewOnly": "Only the HR role can add or edit",
+  "noDepartment": "{{company}} has no department in use. Add one on the Departments screen first",
   "tab": {
     "general": "General",
     "history": "Change history"
@@ -64,6 +69,7 @@
     "title": "Employee information",
     "company": "Legal entity",
     "user": "User account",
+    "phone": "Phone number",
     "department": "Department",
     "jobTitle": "Job title",
     "manager": "Manager",
@@ -106,8 +112,7 @@
     "CEO": "CEO"
   },
   "requests": {
-    "title": "Payroll account requests",
-    "empty": "No requests yet"
+    "title": "Payroll account requests"
   },
   "form": {
     "createTitle": "Add employee",
@@ -118,8 +123,10 @@
     "fullNamePlaceholder": "Enter the full name",
     "fullNameFromUser": "Taken from the user account",
     "user": "User account",
+    "phone": "Phone number",
     "userNone": "No account",
     "department": "Department",
+    "departmentPlaceholder": "Choose a department",
     "jobTitle": "Job title",
     "manager": "Manager",
     "managerNone": "None",
@@ -129,7 +136,8 @@
     "hireDate": "Hire date",
     "resignationDate": "Resignation date",
     "isPriorLeaver": "Left before {{date}}",
-    "keepNumber": "Leave empty to keep the stored number"
+    "keepNumber": "Leave empty to keep the stored number",
+    "departmentNote": "A change of department takes effect when you save. Save on the day the employee moves"
   },
   "resignation": {
     "title": "Record resignation",
@@ -137,11 +145,11 @@
     "description": "{{code}} {{name}} · the resignation date is the last working day",
     "date": "Resignation date",
     "cancelTitle": "Cancel resignation",
-    "cancelConfirm": "Cancel the resignation date {{date}} of {{code}}? The record keeps working and the account owner is emailed",
-    "headReminder": "This person heads {{departments}}. Choose a new head"
+    "cancelConfirm": "Cancel the resignation date {{date}} of {{code}}? The record keeps working and the account owner is emailed"
   },
   "rehire": {
     "title": "Record rehire",
+    "mistakenTitle": "Correct a mistaken resignation",
     "changeTitle": "Change rehire date",
     "description": "{{code}} {{name}} · resigned since {{date}}",
     "date": "Rehire date",
@@ -166,6 +174,7 @@
       "REHIRED": "Back to working"
     },
     "field": {
+      "CODE": "Employee code",
       "NAME": "Full name",
       "ACCOUNT": "User account",
       "DEPARTMENT": "Department",
@@ -191,7 +200,10 @@
     "submittedBy": "Sent by",
     "reason": "Reason",
     "document": "Bank document",
+    "holderDiffers": "Note: the account holder is not named as the employee on the record",
     "inUse": "Note: the new account number is the payroll account of {{code}} at {{company}}",
+    "linkChanged": "Note: the user account linked to this record was last changed at {{time}}",
+    "senderEmailChanged": "Note: an administrator changed the email of the employee's account at {{time}}",
     "checkTitle": "Check it against the bank document the employee gave",
     "checkDetail": "Confirm asks for your password again. Reject needs a reason.",
     "rejectReason": "Reason",
@@ -206,7 +218,9 @@
     "resignationCancelled": "Resignation of {{code}} cancelled",
     "rehireSaved": "Rehire date {{date}} of {{code}} saved",
     "rehireCancelled": "Rehire of {{code}} cancelled",
-    "backToWork": "{{code}} is working again",
+    "backToWork": "{{code}} is working again. If this person is still leaving, record the right resignation date",
+    "backToWorkLocked": "{{code}} is working again. If this person is still leaving, record the right resignation date. The account is still locked",
+    "backToWorkTold": "{{code}} is working again. If this person is still leaving, record the right resignation date. The account is still locked, the administrators have been told",
     "deleted": "Employee record {{code}} deleted",
     "approved": "Confirmed the request to {{kind}} the payroll account of {{code}}",
     "rejected": "Rejected the request to {{kind}} the payroll account of {{code}}"
@@ -215,7 +229,15 @@
     "RESIGNATION_DATE_FAR": "The resignation date {{date}} is more than 90 days from today. Check it before saving",
     "RESIGNATION_TAKES_EFFECT": "Record {{code}} turns resigned at 00:00 on {{day}}. The account {{name}} is only locked when the person has no other working record. Ask an administrator to lock it now if needed",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Record {{code}} turns resigned at 00:00 on {{day}}. Ask an administrator to lock it now if needed",
-    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone"
+    "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone",
+    "REHIRE_TAKES_EFFECT": "Let {{code}} work again from today? The record turns to working at once",
+    "RESIGNATION_MISTAKEN": "Bring record {{code}} back to work? The resignation date {{date}} will be removed"
+  },
+  "reminder": {
+    "ADVANCE_OUTSTANDING": "The employee has an advance not returned to the company. If you still record it, the accountants will be told",
+    "DEPARTMENT_HEAD": "This person heads {{mention}}. Choose a new head",
+    "LAST_ADMINISTRATOR": "{{mention}} will have no active administrator left. Tell the CEO",
+    "LAST_CEO": "{{mention}} will have no active CEO left. Tell the administrator"
   },
   "error": {
     "FIELD_REQUIRED": "{{label}} is missing. Enter {{label}}",
@@ -226,7 +248,7 @@
     "CITIZEN_ID_INVALID": "The citizen ID is not valid. Enter exactly 12 digits",
     "SOCIAL_INSURANCE_NO_INVALID": "The social insurance number is not valid. Enter exactly 10 digits",
     "PERSONAL_TAX_CODE_INVALID": "The personal tax code has 10 or 12 digits. Enter it again",
-    "BANK_ACCOUNT_NO_INVALID": "The account number is not valid. Enter 6 to 20 digits",
+    "BANK_ACCOUNT_NO_INVALID": "An account number has only letters without marks and digits, 34 at most. Please type it again",
     "EMPLOYEE_DATE_YEAR_INVALID": "The year of {{label}} is not plausible. Check the year",
     "PRIOR_LEAVER_DATE_TOO_LATE": "Only someone who left before {{adoptionDate}} gets a resigned record. Add an ordinary record, then record the resignation",
     "EMPLOYEE_MANAGER_SELF": "The manager cannot be this employee. Choose someone else",
@@ -237,15 +259,22 @@
     "EMPLOYEE_LINK_RESIGNED_UNLINKED": "The login account of this record cannot change because the record resigned and has no account. Keep it as it is",
     "EMPLOYEE_LINK_ACCOUNT_OPEN": "The login account of this record cannot change because the person resigned while the account is open. Keep the account",
     "EMPLOYEE_LINK_HAS_PAYROLL": "The login account of this record cannot change because the record resigned and has a payroll account. Keep the account",
+    "EMPLOYEE_LINK_HAS_PAYROLL_REQUEST": "The login account of this record cannot change because the record resigned and has had a payroll account request. Keep the account",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "The sign-in account of this record cannot be changed because the record has a payroll account request awaiting confirmation. Please keep the sign-in account",
+    "EMPLOYEE_LINK_LAST_WORKING_RECORD": "The login account of this record cannot change because this is the last working record of an account that holds the role {{mention}}. Keep the account",
     "EMPLOYEE_LINK_HR_HEAD": "The sign-in account of this record cannot be changed because the record is linked to the account of the head of the HR department. Please keep the sign-in account",
+    "HIRE_AFTER_RESIGNATION": "The hire date is after the resignation date {{mention}}. Enter the hire date again",
     "RESIGNATION_BEFORE_HIRE": "The resignation date is before the hire date. Enter it again",
     "REHIRE_NOT_AFTER_RESIGNATION": "The rehire date is not after the resignation date {{mention}}. Enter a later date",
+    "EMPLOYEE_HAS_ENTRIES": "This employee already has entries, vouchers, documents or a balance, so the record cannot be deleted. Record a resignation instead",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "The record has a payroll account, so it cannot be deleted. Record a resignation",
     "EMPLOYEE_HAS_PAYROLL_REQUESTS": "The record has payroll account requests, so it cannot be deleted. Record a resignation",
     "EMPLOYEE_IS_MANAGER": "This record manages {{mention}}. Change their manager first",
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "This record heads {{mention}}. Change the head of those departments first",
+    "EMPLOYEE_IS_LINKED": "This record is linked to a user account. Unlink the account before deleting it",
     "EMPLOYEE_CHANGED": "Someone else just changed this record. Reload the page",
+    "EMPLOYEE_REMOVED": "Employee record {{code}} was deleted by {{name}}, {{role}}, at {{time}}. Please reload the page",
+    "EMPLOYEE_REMOVED_NO_ROLE": "Employee record {{code}} was deleted by {{name}} at {{time}}. Please reload the page",
     "EMPLOYEE_STATE_CHANGED": "The record just changed state, so this cannot be done. Reload the page",
     "PAYROLL_REQUEST_CLOSED": "The request is no longer awaiting confirmation. Please reload the page to see the result",
     "PAYROLL_CONFIRMER_NO_LONGER_VALID": "You are no longer the confirmer of this request. Please reload the page",

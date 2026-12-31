@@ -20,6 +20,7 @@ import { composePartyBalances, composeTrialBalance } from './ledger-balance-tabl
 import { composeBalanceUnits, IBalanceSums, IBalanceUnit } from './ledger-balance-units.rules';
 import { ledgerErrors } from './ledger-books.errors';
 import { LedgerScopeService } from './ledger-scope.service';
+import { PartnerMergeScopeService } from './partner-merge-scope.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -69,6 +70,7 @@ export class LedgerBalanceTablesService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly scope: LedgerScopeService,
+    private readonly partners: PartnerMergeScopeService,
   ) {}
 
   readTrialBalance(user: IAuthUser, query: ITrialBalanceQuery): Promise<ITrialBalance> {
@@ -103,7 +105,11 @@ export class LedgerBalanceTablesService {
     const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
     return this.inSnapshot(async (tx) => {
       const range = await this.scope.readRange(tx, companyId, periodsOf(query));
-      const { account, accountIds } = await this.scope.readAccount(tx, companyId, query.accountId);
+      const { account, accountIds, accounts } = await this.scope.readAccount(
+        tx,
+        companyId,
+        query.accountId,
+      );
       if (!account.tracksParty) {
         throw ledgerErrors.notPartyTracked(account.code);
       }
@@ -116,12 +122,15 @@ export class LedgerBalanceTablesService {
       return {
         account,
         range,
-        ...composePartyBalances(units, parties, {
-          showsForeign: currencyCode !== null,
-          includeZero: query.includeZero === true,
-          hidesEmployees: !canSeePayroll,
-          partyKind: query.partyKind,
-        }),
+        ...composePartyBalances(
+          { accounts, units, parties },
+          {
+            showsForeign: currencyCode !== null,
+            includeZero: query.includeZero === true,
+            hidesEmployees: !canSeePayroll,
+            partyKind: query.partyKind,
+          },
+        ),
       };
     });
   }
@@ -146,32 +155,26 @@ export class LedgerBalanceTablesService {
       endDate: { lte: toDateColumn(scope.range.to) },
     });
     const lines = [...opening.parties, ...period.parties];
-    const partners = await tx.partner.findMany({
-      where: { id: { in: distinct(lines.map(({ partnerId }) => partnerId)) } },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        mergedInto: { select: { id: true, code: true, name: true } },
-      },
-    });
+    const partnerIds = distinct(lines.map(({ partnerId }) => partnerId));
+    const { from: firstDay, to: lastDay } = scope.range;
+    const { countedOf } = await this.partners.read(
+      tx,
+      { companyId: scope.companyId, from: firstDay, to: lastDay, partnerScope },
+      partnerIds,
+    );
     const employees = await tx.employee.findMany({
       where: { id: { in: distinct(lines.map(({ employeeId }) => employeeId)) } },
       select: { id: true, code: true, fullName: true },
     });
-    const keptOf = new Map(
-      partners.map(({ mergedInto, ...partner }) => [
-        partner.id,
-        partnerScope === ELedgerPartnerScope.OriginalOnly ? partner : (mergedInto ?? partner),
-      ]),
-    );
     return {
       units: composeBalanceUnits(
         { opening, period },
-        { currencyCode, keptPartnerOf: (id) => keptOf.get(id)?.id ?? id },
+        { currencyCode, countedPartnerOf: (id) => countedOf(id)?.id ?? id },
       ),
       parties: [
-        ...[...keptOf.values()].map((partner) => ({ kind: ELedgerPartyKind.Partner, ...partner })),
+        ...partnerIds
+          .flatMap((id) => countedOf(id) ?? [])
+          .map((partner) => ({ kind: ELedgerPartyKind.Partner, ...partner })),
         ...employees.map(({ id, code, fullName }) => ({
           kind: ELedgerPartyKind.Employee,
           id,

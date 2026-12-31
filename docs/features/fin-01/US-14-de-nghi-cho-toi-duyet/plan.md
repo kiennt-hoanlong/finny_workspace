@@ -41,6 +41,42 @@ Chỉ sửa `finny_fe`. Không đổi API, quyền, schema, migration. Làm thà
 - **Câu gợi ý dưới bảng** đổi thành "Bấm nội dung của một dòng để mở đề nghị", vì dòng đổi mã mở trang yêu cầu chứ không mở hộp duyệt.
 - **Ô trang chủ chỉ hiện sau khi đọc xong vai trò**, theo khung ô của TASK-1323. Đọc vai trò bị lỗi thì trang chủ hiện báo lỗi kèm nút "Thử lại", chưa có ô nào; số ở nút tài khoản vẫn hiện và menu vẫn dẫn tới danh sách.
 
+
+## Change request TASK-1334: đề nghị của pháp nhân đang ngừng hoạt động
+
+Căn cứ: issue #119 ở finny-tai-lieu-ba (BA trả lời 25/12/2026), story mục 5 và 6. Sửa cả `finny_be`, `packages/shared` và `finny_fe`. Không đổi schema, migration, quyền. Phần trên của tệp này (TASK-1319) giữ nguyên.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Máy chủ, đổi mã: `findWaitingFor` bỏ điều kiện pháp nhân đang hoạt động ở câu truy vấn. Chọn dòng bằng quyền "nếu pháp nhân hoạt động"; dòng trả về mang quyền thật theo trạng thái pháp nhân, tức cùng hàm với `present` của `GET /:id`. Sửa test e2e đang mong danh sách rỗng | H11, E20, E22, E25 | `finny_be/src/modules/partners/partner-code-changes.service.ts`, `finny_be/test/partner-code-change-reminders.e2e-spec.ts` (dòng 594 đến 598), `partner-code-changes.e2e-spec.ts` |
+| 2 | Máy chủ, đổi mã: test e2e giữ việc nhắc 08:00 không gửi, không chuyển bước khi yêu cầu đã có trong danh sách; lệnh duyệt, từ chối, rút vẫn bị từ chối. Không sửa code của việc nhắc | E27, R13 | `finny_be/test/partner-code-change-reminders.e2e-spec.ts`, `partner-code-changes.e2e-spec.ts` |
+| 3 | Kiểu dùng chung: dòng "đề nghị lương chờ tôi" có pháp nhân kèm `isActive`; build lại `@finny/shared` | — | `packages/shared/src/payroll-account-request.ts` |
+| 4 | Máy chủ, lương: `findPendingForMe` đọc và trả trạng thái pháp nhân của hồ sơ; DTO của dòng; test e2e cho pháp nhân ngừng và đang hoạt động, và bốn lệnh ghi vẫn bị từ chối | H14, E26, R14 | `finny_be/src/modules/employees/payroll/payroll-request-reads.service.ts`, `dto/payroll-request-response.dto.ts`, `finny_be/test/payroll-requests.e2e-spec.ts` |
+| 5 | Giao diện: schema zod của dòng lương thêm `isActive` (bắt buộc); handler MSW và dữ liệu mẫu của test | R15 | `finny_fe/src/features/employee/schemas.ts`, `src/test-utils/msw/*` |
+| 6 | Giao diện: dòng gộp giữ `isActive` của pháp nhân cho cả hai loại (hàm đổi tên pháp nhân không làm mất trường này); test hàm thuần | E17, E18, E19, E29 | `finny_fe/src/features/pending-approval/types.ts`, `pending-approval-view.ts` (+ test) |
+| 7 | Giao diện: ô Pháp nhân của bảng hiện `Badge` với chữ `common:company.inactive` khi pháp nhân ngừng hoạt động; CSS cho ô có nhãn ở màn hình hẹp | H11, H14, E20, E28 | `src/features/pending-approval/components/pending-approvals-table.tsx`, `pending-approval.module.css` |
+| 8 | Giao diện, trang yêu cầu đổi mã: câu khi pháp nhân ngừng hoạt động và câu khi lệnh bị từ chối vì `COMPANY_INACTIVE` đổi sang `common:company.inactiveNotice` kèm tên pháp nhân của yêu cầu; bỏ khoá `codeChange.notice.companyInactive` ở `vi` và `en`; chạy `pnpm i18n:check` | H13, E21, E24, R16 | `src/features/partner/components/partner-code-change-notices.tsx`, `code-change-format.ts`, `src/i18n/locales/{vi,en}/partner.json` (+ test đang có) |
+| 9 | Test trang: ba nơi đếm theo ví dụ của BA (1 + 2 = 3), hộp xác nhận lương mở từ dòng có nhãn vẫn theo D3c, pháp nhân hoạt động lại thì mất nhãn | H12, H15, H16, H17 | `src/pages/payroll-approvals-page.test.tsx`, `src/pages/home-page.test.tsx`, `employee-pages.test.tsx` |
+| 10 | Sửa tại chỗ hai case của fin-03 US-05 theo issue #119 (đã làm ở bước /plan, xem mục dưới); `/release` chạy lại hai case này cùng H11 đến H17, E23, E24, E28 trên trình duyệt với MDR ngừng hoạt động | H11 đến H17, E23 | `docs/features/fin-03/US-05-doi-ma-doi-tac/TC-05-doi-ma-doi-tac.md`, `artifacts/` |
+| 11 | **Làm cuối, thành commit riêng (đã quyết 2026-12-29: làm trong TASK-1334).** Máy chủ, lương: người xác nhận thay của hồ sơ ở pháp nhân ngừng hoạt động vẫn xét Trưởng bộ phận nhân sự của công ty mẹ (QT-44.5 d) | E30, E31 | `finny_be/src/modules/employees/payroll/payroll-request-store.ts`, `payroll-request.rules.ts` (+ spec), `finny_be/test/payroll-confirmers.e2e-spec.ts` |
+
+### Quyết định kỹ thuật (TASK-1334)
+
+- **Quyền của dòng trong danh sách đổi mã khớp với `GET /partner-code-changes/:id`.** Chọn dòng: `decidableRole` tính với giả định pháp nhân hoạt động khác null. Dữ liệu trả về: tính lại bằng trạng thái thật, nên dòng của pháp nhân ngừng hoạt động có `decidableRole` null và `canWithdraw` false, như `present`. Đã dò giao diện: `features/pending-approval` không đọc `viewer`; chỉ `partner-code-change-view.tsx` (dòng 30, 33) đọc, và dùng dữ liệu của `GET /:id`. Không dòng nào bị loại ở giao diện vì null. Số đếm lấy theo độ dài mảng.
+- **Việc nhắc không đổi.** `partner-code-change-reminders.service.ts` có điều kiện riêng ở dòng 189 và 228, không gọi `findWaitingFor`. Việc 2 chỉ thêm test.
+- **Đề nghị lương chỉ thêm trường.** API này đã trả đề nghị của pháp nhân ngừng hoạt động và giao diện đã đếm. Hộp xác nhận, nút Rút đề nghị và case E61 của US-09 giữ nguyên (D3c). `IPayrollApproval` của hộp xác nhận không thêm trường.
+- **Tên trường: `company.isActive`**, cùng tên với dòng đổi mã (`IPartnerCodeChangeCompany`), để dòng gộp đọc một kiểu.
+- **Trường mới là bắt buộc ở zod.** `docs/conventions.md` và `docs/operations.md` không yêu cầu giao diện mới chạy với máy chủ cũ. Gặp máy chủ cũ thì nguồn lương báo "chưa tải được" kèm Thử lại (R15), không hiện dòng thiếu nhãn như thể pháp nhân đang hoạt động. Backend và frontend của task này vào cùng một PR.
+- **Chữ dùng lại, không thêm khoá.** Nhãn: `common:company.inactive`. Câu: `common:company.inactiveNotice`, đúng MSG-CHUNG-08, đã có ở `vi` và `en`. Tên pháp nhân trong câu là tên hiện ở cột Pháp nhân. Đúng nguyên văn ở finny-tai-lieu-ba@d195d9e: FIN-01 QT-16.2 b, FIN-03 4.10 4f.
+- **Bổ sung khi làm (2026-12-29).** (1) Khoá `codeChange.notice.companyInactive` còn được hộp gửi yêu cầu đổi mã dùng; bỏ khoá thì hộp này cũng hiện `common:company.inactiveNotice` kèm tên pháp nhân đang làm việc. (2) Trang yêu cầu đổi mã đọc lại mỗi lần mở (`staleTime: 0`): trước đó bản đọc cũ giữ một phút nên pháp nhân hoạt động lại mà trang vẫn chỉ xem (H16). (3) Tên pháp nhân trong câu lấy từ danh sách pháp nhân ở thanh trên cùng như ở danh sách (`findCompanyName` của `features/auth`), vì API đổi mã trả tên đầy đủ.
+- **Bộ lọc Pháp nhân không kèm nhãn**: Bảng 3.8 chỉ ghi nhãn ở cột.
+- **Việc 11 (đã quyết 2026-12-29: làm trong TASK-1334).** Hiện `findConfirmerDirectory` chỉ nạp pháp nhân đang hoạt động vào `companies`, nên `chooseConfirmer` không tìm ra công ty mẹ của pháp nhân của hồ sơ đang ngừng hoạt động. Thiết kế: danh bạ trả thêm riêng công ty mẹ của từng pháp nhân, đọc không lọc trạng thái, và chỉ dùng để tra công ty mẹ của pháp nhân của hồ sơ. `companies` vẫn chỉ gồm pháp nhân đang hoạt động, nên pháp nhân ngừng hoạt động không thành ứng viên ở thứ tự Tổng giám đốc. Trưởng bộ phận nhân sự của công ty mẹ chỉ được chọn khi công ty mẹ đang hoạt động. Ba nơi dùng danh bạ: gửi đề nghị (`payroll-request-submissions.service.ts:421`, đã bị chặn trước đó khi pháp nhân ngừng hoạt động, không đổi kết quả), kiểm người xác nhận khi mở hộp và khi quyết định (`payroll-request-decisions.service.ts:147`), danh sách (`payroll-request-reads.service.ts:181`); hai nơi sau đổi cùng nhau nên danh sách và hộp xác nhận vẫn khớp. Pháp nhân của hồ sơ đang hoạt động thì cách tìm không đổi. Đề nghị kiểu cũ (không có vai trò chốt) của hồ sơ ở pháp nhân ngừng hoạt động đi cùng thứ tự người xác nhận thay (QT-44.9 c).
+
+### Hai case của fin-03 US-05 sửa tại chỗ
+
+- **H08**: vế cuối "công ty ngừng hoạt động thì mục rỗng" đổi thành yêu cầu vẫn có trong mục kèm trạng thái pháp nhân không hoạt động. Căn cứ: issue #119. Kết quả PASS cũ về PENDING vì kết quả mong đợi đã đổi.
+- **R14**: câu khi mở yêu cầu của công ty ngừng hoạt động đổi sang MSG-CHUNG-08 nêu tên pháp nhân. Căn cứ: issue #119, story mục 6.
+
 ## Nguyên nhân lỗi
 
 - **Danh sách và số ở mục menu thiếu yêu cầu đổi mã: sai sót khi code** (bài học L-003 của `/work`). Đặc tả v2.39 lấy ngày 10/12/2026 (`docs/product/release-0/fin-01`: Bảng 3.8 ở `rules.md`, UC 4.2) đã ghi đủ hai loại. Code ngày 11/12 (`56ea9255`) chỉ đọc đề nghị lương và ghi trong comment là để lại cho story FIN-03, dù API đổi mã đã có từ 10/12 (`f1f38597`); không task nào nhận phần nối vào màn hình.

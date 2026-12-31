@@ -1,48 +1,50 @@
 import {
   composePermissionCode,
   EApiErrorCode,
-  ECompanyRole,
   EPermissionAction,
   hasCell,
+  isRefusedOnOwnRole,
   ROLE_SEEDED_DESCRIPTIONS,
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { formatVnDate, formatVnMomentText, hasErrorCode, isApiError } from '@/lib';
+import { formatVnDate, formatVnMomentText, getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import { MATRIX_ACTIONS } from './config';
 
-import type { EAuditModule, IRoleCellChange, IRoleMatrixCell, IRoleOption } from '@finny/shared';
+import type { EAuditModule, ECompanyRole, IRoleCellChange, IRoleMatrixCell } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
-import type { TCellChanges, TCellKey } from './types';
+import type { TCellChanges, TCellKey, TCellRefusal } from './types';
 
 /**
- * Refusals the design has no sentence for yet (plan.md, "Chờ design"): the dialog says nothing
- * of them, as the owner decided.
+ * Why the server refused a change of the matrix (UC 4.11), in the words the screen has for the same
+ * click; `null` for a failure of another kind. No password helps against one of these.
  */
-const REFUSALS_WITHOUT_DESIGN: EApiErrorCode[] = [
-  EApiErrorCode.RoleAlreadyAssigned,
-  EApiErrorCode.RolePairForbidden,
-  EApiErrorCode.AdministratorExtraRoleForbidden,
-  EApiErrorCode.AdministratorExtraRoleNeedsDualRoles,
-  EApiErrorCode.DualRoleConfirmationRequired,
-  EApiErrorCode.RoleSelfAssignment,
-  EApiErrorCode.CeoRoleNotAssignable,
-  EApiErrorCode.LastHolder,
-  EApiErrorCode.RoleHolderIsChiefAccountant,
-  EApiErrorCode.DepartmentHeadConfirmationRequired,
-  EApiErrorCode.RoleNotAssigned,
-  EApiErrorCode.RoleChanged,
-  EApiErrorCode.ViewCellRequired,
-  EApiErrorCode.CellHardLocked,
-  EApiErrorCode.OwnRoleCellForbidden,
-  EApiErrorCode.CellNotInCatalogue,
-];
+export const composeMatrixRefusalText = (
+  error: unknown,
+  t: TFunction<['role', 'common']>,
+): string | null => {
+  if (hasErrorCode(error, EApiErrorCode.ViewCellRequired)) return t('matrix.refusal.viewRequired');
+  if (hasErrorCode(error, EApiErrorCode.OwnRoleCellForbidden)) return t('matrix.refusal.ownRole');
+  // MSG-CHUNG-01 (4.11 kiểm thêm 2): the screen offers no click on such a cell.
+  if (hasErrorCode(error, EApiErrorCode.CellHardLocked)) {
+    return t('error.forbidden', { ns: 'common' });
+  }
+  if (hasErrorCode(error, EApiErrorCode.RoleChanged)) {
+    return t('error.changedSinceRead', { ns: 'common' });
+  }
+  if (hasErrorCode(error, EApiErrorCode.CellNotInCatalogue)) {
+    return t(getErrorTextKey(error), { ns: 'common' });
+  }
+  return null;
+};
 
-/** Whether the screen has words for `error`: its own, the password's, or the common ones. */
-export const hasErrorText = (error: unknown): boolean =>
-  error !== null && !hasErrorCode(error, ...REFUSALS_WITHOUT_DESIGN);
+interface IMatrixDraftView {
+  cells: ReadonlyMap<TCellKey, IRoleMatrixCell>;
+  changes: TCellChanges;
+  isHeldByCaller: boolean;
+}
 
 const ACCESS_REFUSED = [401, 403];
 
@@ -100,35 +102,6 @@ const LIST_SEPARATOR = ', ';
 
 export const joinNames = (names: readonly string[]): string => names.join(LIST_SEPARATOR);
 
-const ACCOUNTING_ROLES: readonly ECompanyRole[] = [
-  ECompanyRole.Accountant,
-  ECompanyRole.ChiefAccountant,
-];
-
-/**
- * The roles of a dual-role question (3d): the accounting roles it names, and Cashier. `null` for
- * the administrator's question (3g), which has no design yet.
- */
-export const findDualRolePair = (
-  error: unknown,
-  options: IRoleOption[],
-  sayRole: (role: ECompanyRole) => string,
-): { accounting: string; cashier: string } | null => {
-  if (!hasErrorCode(error, EApiErrorCode.DualRoleConfirmationRequired)) return null;
-  const mentions = getErrorMentions(error);
-  const accounting = mentions.flatMap((name) =>
-    options.flatMap((option) =>
-      option.name === name && ACCOUNTING_ROLES.includes(option.role) ? [option.role] : [],
-    ),
-  );
-  const isAccountingPair = mentions.length > 0 && accounting.length === mentions.length;
-  if (!isAccountingPair || !options.some(({ role }) => role === ECompanyRole.Cashier)) return null;
-  return {
-    accounting: joinNames(accounting.map(sayRole)),
-    cashier: sayRole(ECompanyRole.Cashier),
-  };
-};
-
 export const composeCellKey = (module: EAuditModule, action: EPermissionAction): TCellKey =>
   composePermissionCode(module, action);
 
@@ -143,6 +116,37 @@ export const isCellOn = (
   return changes.get(key)?.isOn ?? cells.get(key)?.isOn ?? false;
 };
 
+/** The actions of the row that are on, View aside: what View has to stay on for (QT-30 b). */
+const hasOtherActionOn = (
+  cells: ReadonlyMap<TCellKey, IRoleMatrixCell>,
+  changes: TCellChanges,
+  module: EAuditModule,
+): boolean =>
+  MATRIX_ACTIONS.some(
+    (action) =>
+      action !== EPermissionAction.View &&
+      hasCell(module, action) &&
+      isCellOn(cells, changes, module, action),
+  );
+
+/**
+ * Why a click on a cell changes nothing (UC 4.11, 4a and 4f), `null` when it does. A cell of the
+ * caller's own role that was read as on, and is off in the draft alone, goes back on: that gives
+ * them nothing more.
+ */
+export const findCellRefusal = (
+  { cells, changes, isHeldByCaller }: IMatrixDraftView,
+  module: EAuditModule,
+  action: EPermissionAction,
+): TCellRefusal | null => {
+  if (isCellOn(cells, changes, module, action)) {
+    const isNeeded = action === EPermissionAction.View && hasOtherActionOn(cells, changes, module);
+    return isNeeded ? 'viewRequired' : null;
+  }
+  const isReadAsOn = cells.get(composeCellKey(module, action))?.isOn ?? false;
+  return isHeldByCaller && !isReadAsOn && isRefusedOnOwnRole(module, action) ? 'ownRole' : null;
+};
+
 /** Sets `value` in the draft, dropping the change when it matches what was read. */
 const setCell = (
   draft: Map<TCellKey, IRoleCellChange>,
@@ -152,6 +156,18 @@ const setCell = (
   const key = composeCellKey(change.module, change.action);
   if (cells.get(key)?.isOn === change.isOn) draft.delete(key);
   else draft.set(key, change);
+};
+
+/**
+ * The draft once `sent` is saved: what was switched while the server was answering is not saved, and
+ * stays in it.
+ */
+export const dropSentCells = (
+  changes: TCellChanges,
+  sent: readonly IRoleCellChange[],
+): TCellChanges => {
+  const sentKeys = new Set(sent.map(({ module, action }) => composeCellKey(module, action)));
+  return new Map([...changes].filter(([key]) => !sentKeys.has(key)));
 };
 
 /**
@@ -165,12 +181,8 @@ export const toggleCell = (
   action: EPermissionAction,
 ): TCellChanges => {
   const { View } = EPermissionAction;
-  const isOn = (each: EPermissionAction) => isCellOn(cells, changes, module, each);
-  const next = !isOn(action);
-  const hasOtherOn = MATRIX_ACTIONS.some(
-    (each) => each !== View && hasCell(module, each) && isOn(each),
-  );
-  if (action === View && !next && hasOtherOn) return changes;
+  const next = !isCellOn(cells, changes, module, action);
+  if (action === View && !next && hasOtherActionOn(cells, changes, module)) return changes;
   const draft = new Map(changes);
   setCell(draft, cells, { module, action, isOn: next });
   if (next && action !== View) setCell(draft, cells, { module, action: View, isOn: true });

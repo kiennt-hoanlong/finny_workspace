@@ -3,11 +3,14 @@ import {
   ECompanyRole,
   EEmployeeStatus,
   EEmployeeWarning,
+  EResignationReminder,
   EPayrollRequestHint,
 } from '@finny/shared';
 import {
+  checkCodeCharacters,
   checkDeletion,
   checkEmployeeFields,
+  checkHireDate,
   checkLinkChange,
   checkRehire,
   checkResignation,
@@ -16,7 +19,9 @@ import {
   computePayrollRequestHint,
   IEmployeeFieldsInput,
   IEmployeeState,
+  ILinkState,
   isLifecycleActionAllowed,
+  listResignationReminders,
   TLifecycleAction,
 } from './employee.rules';
 
@@ -35,6 +40,33 @@ const valid: IEmployeeFieldsInput = {
 
 const codesOf = (errors: { field: string; code: string }[]): string[] =>
   errors.map(({ field, code }) => `${field}:${code}`);
+
+describe('checkCodeCharacters (UC 4.8, 5b, MSG-CHUNG-19)', () => {
+  it.each(['NV99', 'nv-0_1.A', ''])('takes "%s": a blank code is a missing field', (code) => {
+    expect(checkCodeCharacters(code)).toEqual([]);
+  });
+
+  it.each(['NV 99', 'NVĐ9', 'NV/9'])('refuses "%s" (R102)', (code) => {
+    expect(codesOf(checkCodeCharacters(code))).toEqual(['code:EMPLOYEE_CODE_INVALID']);
+  });
+});
+
+describe('checkHireDate (UC 4.8, 5m)', () => {
+  it('refuses a hire date after the last working day and names that day (R107)', () => {
+    expect(checkHireDate('2027-01-21', '2027-01-20', TODAY)).toEqual([
+      { field: 'hireDate', code: 'HIRE_AFTER_RESIGNATION', mentions: ['2027-01-20'] },
+    ]);
+  });
+
+  it.each([
+    ['the last working day itself', '2027-01-20', '2027-01-20'],
+    ['no hire date', null, '2027-01-20'],
+    ['no last working day', '2027-01-21', null],
+    ['a year refused by 5k already', '2099-01-21', '2027-01-20'],
+  ])('says nothing of %s (E107)', (_case, hired, resigned) => {
+    expect(checkHireDate(hired, resigned, TODAY)).toEqual([]);
+  });
+});
 
 describe('checkEmployeeFields (UC 4.8, 5a, 5e, 5g, 5k)', () => {
   const all = (): boolean => true;
@@ -119,104 +151,164 @@ describe('checkEmployeeFields (UC 4.8, 5a, 5e, 5g, 5k)', () => {
 });
 
 describe('checkLinkChange (5i, QT-43.7)', () => {
-  const free = {
+  const free: ILinkState = {
     status: EEmployeeStatus.Active,
     resignationDate: null,
+    isLinked: true,
     isAccountOpen: true,
-    hasPayrollAccountOrRequest: false,
+    hasPayrollAccount: false,
+    hasPayrollRequest: false,
     hasPendingRequest: false,
+    rolesOnLastRecord: [],
     isHrHead: false,
   };
+  const resigned: ILinkState = {
+    ...free,
+    status: EEmployeeStatus.Resigned,
+    resignationDate: '2027-01-20',
+    isAccountOpen: false,
+  };
+  const codeOf = (state: ILinkState) => checkLinkChange(state)?.code ?? null;
 
-  it('lets a working record without anything pending change its account', () => {
+  it('lets a working record without anything pending link, change or drop its account', () => {
     expect(checkLinkChange(free)).toBeNull();
-  });
-
-  it('keeps the account of a record with a resignation date, even a past one', () => {
-    expect(checkLinkChange({ ...free, resignationDate: '2027-01-20' })).toEqual({
-      field: 'userId',
-      code: EApiErrorCode.EmployeeLinkHasResignation,
-      mentions: ['2027-01-20'],
-    });
-  });
-
-  it('keeps the account of a resigned record while the account is open', () => {
-    expect(
-      checkLinkChange({ ...free, status: EEmployeeStatus.Resigned, resignationDate: '2027-01-20' })
-        ?.code,
-    ).toBe(EApiErrorCode.EmployeeLinkAccountOpen);
-  });
-
-  it('keeps the account of a resigned record that has a payroll account or a request', () => {
-    expect(
-      checkLinkChange({
-        ...free,
-        status: EEmployeeStatus.Resigned,
-        resignationDate: '2027-01-20',
-        isAccountOpen: false,
-        hasPayrollAccountOrRequest: true,
-      })?.code,
-    ).toBe(EApiErrorCode.EmployeeLinkHasPayroll);
+    expect(checkLinkChange({ ...free, isLinked: false, isAccountOpen: false })).toBeNull();
   });
 
   it('lets a resigned record with a locked account and no payroll data change it', () => {
+    expect(checkLinkChange(resigned)).toBeNull();
+  });
+
+  it('names the resignation date, on a first link as well (reason 1, QT-43.7 a)', () => {
+    const refusal = {
+      field: 'userId',
+      code: EApiErrorCode.EmployeeLinkHasResignation,
+      mentions: ['2027-01-20'],
+    };
+    const leaving = { ...free, resignationDate: '2027-01-20' };
+
+    expect(checkLinkChange(leaving)).toEqual(refusal);
+    expect(checkLinkChange({ ...leaving, isLinked: false, isAccountOpen: false })).toEqual(refusal);
+  });
+
+  it('names the roles that need the last working record (reason 7, QT-43.7 h)', () => {
+    expect(checkLinkChange({ ...free, rolesOnLastRecord: ['Kế toán', 'Kế toán trưởng'] })).toEqual({
+      field: 'userId',
+      code: EApiErrorCode.EmployeeLinkLastWorkingRecord,
+      mentions: ['Kế toán', 'Kế toán trưởng'],
+    });
+  });
+
+  it('gives the first reason only, in the order (1) to (8) of 5i', () => {
+    const everyWorking = {
+      ...free,
+      resignationDate: '2027-01-20',
+      hasPayrollAccount: true,
+      hasPayrollRequest: true,
+      hasPendingRequest: true,
+      rolesOnLastRecord: ['Nhân sự'],
+      isHrHead: true,
+    };
     expect(
-      checkLinkChange({
-        ...free,
-        status: EEmployeeStatus.Resigned,
-        resignationDate: '2027-01-20',
-        isAccountOpen: false,
-      }),
-    ).toBeNull();
-  });
-
-  it('keeps the account while a request waits (QT-43.7 f), and of an HR head (c, H77)', () => {
-    expect(checkLinkChange({ ...free, hasPendingRequest: true })?.code).toBe(
-      EApiErrorCode.EmployeeLinkHasPendingRequest,
-    );
-    expect(checkLinkChange({ ...free, isHrHead: true })?.code).toBe(
-      EApiErrorCode.EmployeeLinkHrHead,
-    );
-  });
-
-  it('names the HR head last, after every other reason (5i, reason 8)', () => {
-    expect(checkLinkChange({ ...free, isHrHead: true, resignationDate: '2027-01-20' })?.code).toBe(
+      [
+        everyWorking,
+        { ...everyWorking, resignationDate: null },
+        { ...everyWorking, resignationDate: null, hasPendingRequest: false },
+        {
+          ...everyWorking,
+          resignationDate: null,
+          hasPendingRequest: false,
+          rolesOnLastRecord: [],
+        },
+      ].map(codeOf),
+    ).toEqual([
       EApiErrorCode.EmployeeLinkHasResignation,
-    );
+      EApiErrorCode.EmployeeLinkHasPendingRequest,
+      EApiErrorCode.EmployeeLinkLastWorkingRecord,
+      EApiErrorCode.EmployeeLinkHrHead,
+    ]);
+
+    const everyResigned = {
+      ...resigned,
+      isAccountOpen: true,
+      hasPayrollAccount: true,
+      hasPayrollRequest: true,
+      hasPendingRequest: true,
+      isHrHead: true,
+    };
+    expect(
+      [
+        { ...everyResigned, isLinked: false },
+        everyResigned,
+        { ...everyResigned, isAccountOpen: false },
+        { ...everyResigned, isAccountOpen: false, hasPayrollAccount: false },
+        { ...resigned, isHrHead: true },
+      ].map(codeOf),
+    ).toEqual([
+      EApiErrorCode.EmployeeLinkResignedUnlinked,
+      EApiErrorCode.EmployeeLinkAccountOpen,
+      EApiErrorCode.EmployeeLinkHasPayroll,
+      EApiErrorCode.EmployeeLinkHasPayrollRequest,
+      EApiErrorCode.EmployeeLinkHrHead,
+    ]);
   });
 });
 
-describe('checkDeletion (X1b to X1e, QT-23.2)', () => {
+describe('checkDeletion (X1a to X1f, QT-23.2)', () => {
   const unused = {
+    hasEntries: false,
     hasPayrollAccount: false,
     hasPayrollRequests: false,
     managedCodes: [],
     headedDepartments: [],
+    isLinked: false,
   };
 
   it('lets a record nothing uses go', () => {
     expect(checkDeletion(unused)).toEqual([]);
   });
 
-  it('lists every reason at once, in the order X1b to X1e (R26)', () => {
+  it('lists every reason at once, in the order X1a to X1f (R26, R127)', () => {
     const errors = checkDeletion({
+      hasEntries: true,
       hasPayrollAccount: true,
       hasPayrollRequests: true,
       managedCodes: ['NV012', 'NV013'],
       headedDepartments: ['Bộ phận QC'],
+      isLinked: true,
     });
 
     expect(errors.map(({ code, mentions }) => [code, mentions])).toEqual([
+      [EApiErrorCode.EmployeeHasEntries, []],
       [EApiErrorCode.EmployeeHasPayrollAccount, []],
       [EApiErrorCode.EmployeeHasPayrollRequests, []],
       [EApiErrorCode.EmployeeIsManager, ['NV012', 'NV013']],
       [EApiErrorCode.EmployeeIsDepartmentHead, ['Bộ phận QC']],
+      [EApiErrorCode.EmployeeIsLinked, []],
+    ]);
+  });
+
+  it('refuses a linked record that nothing else uses (X1f)', () => {
+    expect(checkDeletion({ ...unused, isLinked: true }).map(({ code }) => code)).toEqual([
+      EApiErrorCode.EmployeeIsLinked,
     ]);
   });
 });
 
 describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
-  const record = { code: 'NV012', hireDate: '2027-01-05', linkedUserName: 'Trưởng bộ phận QC' };
+  const record = {
+    code: 'NV012',
+    hireDate: '2027-01-05',
+    linkedUserName: 'Trưởng bộ phận QC',
+    reminders: [],
+  };
+  const reminders = listResignationReminders({
+    companyName: 'Mindra',
+    hasAdvance: true,
+    headedDepartments: ['Bộ phận QC'],
+    isLastAdministrator: true,
+    isLastCeo: true,
+  });
 
   it('saves a future last working day without asking anything (H24)', () => {
     expect(
@@ -303,10 +395,87 @@ describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
     });
     expect(next.warning?.code).toBe(EEmployeeWarning.ResignationTakesEffect);
   });
+
+  it('lists every reminder of step 2 at once, in its order (H141)', () => {
+    expect(reminders).toEqual([
+      { code: EResignationReminder.AdvanceOutstanding, mentions: [] },
+      { code: EResignationReminder.DepartmentHead, mentions: ['Bộ phận QC'] },
+      { code: EResignationReminder.LastAdministrator, mentions: ['Mindra'] },
+      { code: EResignationReminder.LastCeo, mentions: ['Mindra'] },
+    ]);
+    expect(
+      listResignationReminders({
+        companyName: 'Mindra',
+        hasAdvance: false,
+        headedDepartments: [],
+        isLastAdministrator: false,
+        isLastCeo: false,
+      }),
+    ).toEqual([]);
+  });
+
+  it('asks the far date, then the reminders, then the one about today, one at a time (H142)', () => {
+    const accepted: EEmployeeWarning[] = [];
+    const asked: (EEmployeeWarning | undefined)[] = [];
+    for (let step = 0; step < 4; step += 1) {
+      const { warning } = checkResignation({
+        ...record,
+        hireDate: '2026-01-01',
+        reminders,
+        date: '2026-09-01',
+        today: TODAY,
+        acknowledged: accepted,
+      });
+      asked.push(warning?.code);
+      if (warning) {
+        accepted.push(warning.code);
+      }
+    }
+
+    expect(asked).toEqual([
+      EEmployeeWarning.ResignationDateFar,
+      EEmployeeWarning.ResignationReminders,
+      EEmployeeWarning.ResignationTakesEffect,
+      undefined,
+    ]);
+  });
+
+  it('reminds before a future day too (H140)', () => {
+    expect(
+      checkResignation({
+        ...record,
+        reminders,
+        date: '2027-01-20',
+        today: TODAY,
+        acknowledged: [],
+      }).warning,
+    ).toEqual({ code: EEmployeeWarning.ResignationReminders, mentions: [], details: reminders });
+  });
+
+  it.each([
+    ['5k', '1999-12-31', EApiErrorCode.EmployeeDateYearInvalid],
+    ['N1a', '2027-01-04', EApiErrorCode.ResignationBeforeHire],
+  ])('refuses a date by %s before it asks anything (R140)', (_step, date, code) => {
+    const check = checkResignation({
+      ...record,
+      reminders,
+      date,
+      today: TODAY,
+      acknowledged: [],
+    });
+
+    expect(codesOf(check.errors)).toEqual([`date:${code}`]);
+    expect(check.warning).toBeNull();
+  });
 });
 
 describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
-  const resigned = { resignationDate: '2027-01-20', isErased: false };
+  const resigned = {
+    code: 'NV012',
+    resignationDate: '2027-01-20',
+    isErased: false,
+    acknowledged: [],
+  };
 
   it('takes a day after the resignation date, now or later', () => {
     expect(
@@ -319,6 +488,7 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
       }),
     ).toEqual({
       errors: [],
+      warning: null,
       isImmediate: false,
     });
     expect(
@@ -330,6 +500,26 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
         today: '2027-02-01',
       }).isImmediate,
     ).toBe(true);
+  });
+
+  it('asks before a day that is today or past, and not before a later one (H143, E141)', () => {
+    const ask = (date: string, acknowledged: EEmployeeWarning[] = []) =>
+      checkRehire({
+        ...resigned,
+        date,
+        isResignationMistaken: false,
+        citizenId: null,
+        today: '2027-02-01',
+        acknowledged,
+      }).warning;
+    const question = { code: EEmployeeWarning.RehireTakesEffect, mentions: ['NV012'] };
+
+    expect(ask('2027-02-01')).toEqual(question);
+    expect(ask('2027-01-21')).toEqual(question);
+    expect(ask('2027-02-02')).toBeNull();
+    expect(ask('2027-02-01', [EEmployeeWarning.RehireTakesEffect])).toBeNull();
+    // L1a comes first: nothing is asked about a day that is refused.
+    expect(ask('2027-01-20')).toBeNull();
   });
 
   it('refuses the resignation date itself or a day before it (R25)', () => {
@@ -368,6 +558,10 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
       }),
     ).toEqual({
       errors: [],
+      warning: {
+        code: EEmployeeWarning.ResignationMistaken,
+        mentions: ['NV012', '2027-01-20'],
+      },
       isImmediate: true,
     });
   });
@@ -376,7 +570,7 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
     expect(
       codesOf(
         checkRehire({
-          resignationDate: '2027-01-20',
+          ...resigned,
           isErased: true,
           date: null,
           isResignationMistaken: true,
@@ -387,7 +581,7 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
     ).toEqual(['citizenId:FIELD_REQUIRED']);
     expect(
       checkRehire({
-        resignationDate: '2027-01-20',
+        ...resigned,
         isErased: true,
         date: null,
         isResignationMistaken: true,

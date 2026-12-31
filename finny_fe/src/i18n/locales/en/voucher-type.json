@@ -163,11 +163,6 @@
     "VOUCHER_TYPE_SYSTEM": "The accounting voucher is the type Finny uses to make vouchers itself; it cannot be deactivated or deleted. It is always available",
     "VOUCHER_TYPE_IN_USE": "The voucher type is in use, so it cannot be deleted. Deactivate it instead",
     "VOUCHER_TYPE_FIELD_LOCKED": "This item is locked or preloaded, so it cannot be changed. Keep it as it is",
-    "VOUCHER_ATTACHMENT_RULE_TAKEN": "{{company}} already has its own rule for {{type}}. Edit the existing rule",
-    "statusChanged": {
-      "ACTIVE": "Voucher type {{code}} is active. Reload the page to see the new status",
-      "INACTIVE": "Voucher type {{code}} is already inactive. Reload the page to see the new status"
-    },
-    "statusChangedAny": "Someone has just done this. Reload the page to see the new status"
+    "VOUCHER_ATTACHMENT_RULE_TAKEN": "{{company}} already has its own rule for {{type}}. Edit the existing rule"
   }
 }

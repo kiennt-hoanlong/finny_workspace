@@ -9,5 +9,5 @@ export const SESSIONS_TABS = ['sessions', 'attempts'] as const;
 
 export type TSessionsTab = (typeof SESSIONS_TABS)[number];
 
-/** How long the email box waits after the last keystroke before it searches. */
-export const ATTEMPT_EMAIL_DEBOUNCE_MS = 300;
+/** How long a search box waits after the last keystroke before it searches. */
+export const SEARCH_DEBOUNCE_MS = 300;

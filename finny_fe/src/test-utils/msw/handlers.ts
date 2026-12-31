@@ -387,6 +387,8 @@ export const handlers = [
     HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
   ),
   http.get('*/api/backend/auth/session', () => new HttpResponse(null, { status: 204 })),
+  // The tab keeps the permissions of `/auth/me`; a test that changes them answers here.
+  http.get('*/api/backend/auth/access', () => HttpResponse.json({}, { status: 404 })),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
   http.get('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
   // The home page asks for it: linked, so it has nothing to remind of.
@@ -430,7 +432,7 @@ export const handlers = [
     HttpResponse.json(companyEditOptionsFixture),
   ),
   http.get('*/api/backend/companies/:id/deactivation-preview', () =>
-    HttpResponse.json({ openSessionCount: 3 }),
+    HttpResponse.json({ openSessionCount: 3, openPeriods: [] }),
   ),
   http.post('*/api/backend/companies', () =>
     HttpResponse.json(companyDetailFixture, { status: 201 }),
@@ -459,6 +461,10 @@ export const handlers = [
   ),
   http.patch('*/api/backend/departments/:id', department),
   http.post('*/api/backend/departments/:id/deactivate', department),
+  http.post(
+    '*/api/backend/departments/:id/deactivate/checks',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
   http.get('*/payroll-imports', () => HttpResponse.json(payrollImportPageFixture)),
   // Before `*/payroll-imports/:id`, which would take `template` for an id.

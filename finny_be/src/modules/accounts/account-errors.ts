@@ -1,4 +1,4 @@
-import { EApiErrorCode, IAccountBalanceRefusal } from '@finny/shared';
+import { EApiErrorCode, IAccountBalanceRefusal, IAccountCatalogueUse } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
@@ -67,6 +67,18 @@ export const accountHasBalanceError = (refusal: IAccountBalanceRefusal): AppExce
     EApiErrorCode.AccountHasBalance,
     'The account still has a balance',
     { details: [refusal] },
+  );
+
+/** 1c: every entry in use of the other catalogues that uses it, at once. */
+export const accountUsedByCataloguesError = (
+  accountCode: string,
+  uses: IAccountCatalogueUse[],
+): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.AccountUsedByCatalogues,
+    'Entries in use of other catalogues use the account',
+    { mentions: [accountCode], details: uses },
   );
 
 /** 1b. */

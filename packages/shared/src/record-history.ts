@@ -46,6 +46,7 @@ export const ERecordHistoryField = {
   DualRoleAllowed: 'DUAL_ROLE_ALLOWED',
   Head: 'HEAD',
   // An employee record (FIN-01 Bảng 4.8). Personal numbers show their last four digits only.
+  Code: 'CODE',
   Account: 'ACCOUNT',
   Department: 'DEPARTMENT',
   JobTitle: 'JOB_TITLE',

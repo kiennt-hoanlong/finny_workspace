@@ -1010,6 +1010,11 @@ describe("the browser's description of itself on every backend call", () => {
     { method: 'POST', path: '/api/auth/logout', backendPath: '/auth/logout' },
     { method: 'GET', path: '/api/backend/things', backendPath: '/things' },
     { method: 'POST', path: '/api/backend/things', backendPath: '/things' },
+    {
+      method: 'POST',
+      path: '/api/backend/departments/d-qc/deactivate/checks',
+      backendPath: '/departments/d-qc/deactivate/checks',
+    },
   ])('$method $path', (route) => {
     it('forwards what the browser sent', async () => {
       expect(await sendWith(PHONE, route)).toBe(PHONE);

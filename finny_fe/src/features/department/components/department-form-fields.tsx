@@ -1,4 +1,4 @@
-import { DEPARTMENT_CODE_MAX_LENGTH, DEPARTMENT_NAME_MAX_LENGTH } from '@finny/shared';
+import { DEPARTMENT_NAME_MAX_LENGTH, EDepartmentStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -8,14 +8,17 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  LimitedInput,
   Select,
   SelectOption,
 } from '@mindra-ui';
 
 import { formatDepartmentRef } from '../format';
+import { DepartmentCodeField } from './department-code-field';
 import styles from './department.module.css';
+import { LockedDepartmentFields } from './locked-department-fields';
 
-import type { IDepartmentFormOptions } from '@finny/shared';
+import type { IDepartment, IDepartmentFormOptions } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 import type { TDepartmentErrorsApi } from '../use-department-errors';
@@ -26,6 +29,8 @@ interface IDepartmentFormFieldsProps {
   options: IDepartmentFormOptions;
   /** The working company, which the department always belongs to (QT-17 a). */
   companyLabel: string;
+  /** The one being edited: not in use, it opens only "Là Bộ phận Nhân sự" (step 4). */
+  department?: IDepartment;
   /** The code of a saved department never changes (QT-17 a). */
   isCodeLocked: boolean;
   /** What shows under "Trưởng phòng": the hint, and note 3e once the head is chosen. */
@@ -42,12 +47,13 @@ export const DepartmentFormFields = ({
   form,
   options,
   companyLabel,
+  department,
   isCodeLocked,
   headNote,
   errorText,
 }: IDepartmentFormFieldsProps) => {
   const { t } = useTranslation('department');
-  const codeError = errorText('code', t('form.code'));
+  const { t: tCommon } = useTranslation('common');
   const nameError = errorText('name', t('form.name'));
   const parentError = errorText('parentId');
   const headError = errorText('headEmployeeId');
@@ -61,71 +67,70 @@ export const DepartmentFormFields = ({
         </FieldLabel>
         <Input readOnly className={styles.readOnly} id="department-company" value={companyLabel} />
       </Field>
-      <Field data-invalid={Boolean(codeError)}>
-        <FieldLabel className={styles.required} htmlFor="department-code">
-          {t('form.code')}
-        </FieldLabel>
-        <Input
-          aria-invalid={Boolean(codeError)}
-          aria-required="true"
-          autoComplete="off"
-          className={cn(isCodeLocked && styles.readOnly)}
-          id="department-code"
-          maxLength={DEPARTMENT_CODE_MAX_LENGTH}
-          readOnly={isCodeLocked}
-          {...form.register('code')}
-        />
-        <FieldError>{codeError}</FieldError>
-      </Field>
-      <Field className={styles.wide} data-invalid={Boolean(nameError)}>
-        <FieldLabel className={styles.required} htmlFor="department-name">
-          {t('form.name')}
-        </FieldLabel>
-        <Input
-          aria-invalid={Boolean(nameError)}
-          aria-required="true"
-          autoComplete="off"
-          id="department-name"
-          maxLength={DEPARTMENT_NAME_MAX_LENGTH}
-          {...form.register('name')}
-        />
-        <FieldError>{nameError}</FieldError>
-      </Field>
-      <Field className={styles.wide} data-invalid={Boolean(parentError)}>
-        <FieldLabel htmlFor="department-parent">{t('form.parent')}</FieldLabel>
-        <Select
-          aria-invalid={Boolean(parentError)}
-          className={styles.select}
-          id="department-parent"
-          {...form.register('parentId')}
-        >
-          <SelectOption value="" />
-          {options.parents.map((parent) => (
-            <SelectOption key={parent.id} value={parent.id}>
-              {formatDepartmentRef(parent)}
-            </SelectOption>
-          ))}
-        </Select>
-        <FieldError>{parentError}</FieldError>
-      </Field>
-      <Field className={styles.wide} data-invalid={Boolean(headError)}>
-        <FieldLabel htmlFor="department-head">{t('form.head')}</FieldLabel>
-        <Select
-          aria-invalid={Boolean(headError)}
-          className={styles.select}
-          id="department-head"
-          {...form.register('headEmployeeId')}
-        >
-          <SelectOption value="">{t('form.headPlaceholder')}</SelectOption>
-          {options.heads.map((head) => (
-            <SelectOption key={head.employeeId} value={head.employeeId}>
-              {head.name}
-            </SelectOption>
-          ))}
-        </Select>
-        <FieldError>{headError}</FieldError>
-        {headNote}
-      </Field>
+      <DepartmentCodeField
+        errorText={errorText('code', t('form.code'))}
+        form={form}
+        isLocked={isCodeLocked}
+      />
+      {department?.status === EDepartmentStatus.Inactive ? (
+        <LockedDepartmentFields department={department} />
+      ) : (
+        <>
+          <Field className={styles.wide} data-invalid={Boolean(nameError)}>
+            <FieldLabel className={styles.required} htmlFor="department-name">
+              {t('form.name')}
+            </FieldLabel>
+            <LimitedInput
+              aria-invalid={Boolean(nameError)}
+              aria-required="true"
+              autoComplete="off"
+              id="department-name"
+              maxLength={DEPARTMENT_NAME_MAX_LENGTH}
+              cutNote={tCommon('input.cut', {
+                field: t('form.name'),
+                max: DEPARTMENT_NAME_MAX_LENGTH,
+              })}
+              {...form.register('name')}
+            />
+            <FieldError>{nameError}</FieldError>
+          </Field>
+          <Field className={styles.wide} data-invalid={Boolean(parentError)}>
+            <FieldLabel htmlFor="department-parent">{t('form.parent')}</FieldLabel>
+            <Select
+              aria-invalid={Boolean(parentError)}
+              className={styles.select}
+              id="department-parent"
+              {...form.register('parentId')}
+            >
+              <SelectOption value="">{t('form.parentPlaceholder')}</SelectOption>
+              {options.parents.map((parent) => (
+                <SelectOption key={parent.id} value={parent.id}>
+                  {formatDepartmentRef(parent)}
+                </SelectOption>
+              ))}
+            </Select>
+            <FieldError>{parentError}</FieldError>
+          </Field>
+          <Field className={styles.wide} data-invalid={Boolean(headError)}>
+            <FieldLabel htmlFor="department-head">{t('form.head')}</FieldLabel>
+            <Select
+              aria-invalid={Boolean(headError)}
+              className={styles.select}
+              id="department-head"
+              {...form.register('headEmployeeId')}
+            >
+              <SelectOption value="">{t('form.headPlaceholder')}</SelectOption>
+              {options.heads.map((head) => (
+                <SelectOption key={head.employeeId} value={head.employeeId}>
+                  {head.name}
+                </SelectOption>
+              ))}
+            </Select>
+            <FieldError>{headError}</FieldError>
+            {headNote}
+          </Field>
+        </>
+      )}
       <Field className={styles.wide} data-invalid={Boolean(hrFlagError)}>
         <label className={cn(styles.checkboxField, 'mindra-text-sm-regular')}>
           <Checkbox aria-invalid={Boolean(hrFlagError)} {...form.register('isHrDepartment')} />

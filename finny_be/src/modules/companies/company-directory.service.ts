@@ -1,6 +1,7 @@
 import {
   EAuditModule,
   EAuditObjectType,
+  ECompanyRole,
   ECompanyStatus,
   EPermissionAction,
   hasPermission,
@@ -15,17 +16,23 @@ import {
   IRecordHistoryEntry,
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { LockStatus, Prisma, UserStatus } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import {
+  calendarDateOf,
+  calendarDateOfColumn,
+  columnOfCalendarDate,
+} from '../../common/rules/calendar';
 import { collectSubtree } from '../../common/rules/tree';
+import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
 import { RecordHistoryService } from '../audit-log/record-history.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { SessionsService } from '../sessions/sessions.service';
-import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { ACTIVE_USER_WHERE, notLeavingWhere } from '../users/active-user';
 import { computeCompanyActions, IRoleHolding, mayChangeCompanies } from './company.rules';
 import {
   CODED_REF_SELECT,
@@ -67,10 +74,13 @@ export class CompanyDirectoryService {
     page,
     limit,
     skip,
+    q,
     status,
     evidenceMissing,
   }: CompanyListQueryDto): Promise<PaginatedResult<ICompanyListItem>> {
+    const term = q?.trim();
     const where: Prisma.CompanyWhereInput = {
+      ...(term ? { id: { in: await this.findMatchingIds(term) } } : {}),
       status,
       ...(evidenceMissing ? EVIDENCE_MISSING_WHERE : {}),
     };
@@ -133,8 +143,9 @@ export class CompanyDirectoryService {
 
   /**
    * The Edit dialog. The parent is chosen among active companies that are neither this one nor
-   * below it (QT-15 c), none for the root. People are the active users; the person a field names
-   * now stays offered, marked, when locked (S1d, QT-38 d).
+   * below it (QT-15 c), none for the root. The legal representative is any active user, the chief
+   * accountant one who holds that role at this company (S1d), neither with a last working day here
+   * (QT-43.7 b). The person a field names now stays offered, marked when locked (S1d, QT-38 d).
    */
   async findEditOptions(id: string): Promise<ICompanyEditOptions> {
     const company = await this.prisma.company.findUnique({
@@ -151,18 +162,39 @@ export class CompanyDirectoryService {
       id,
       new Map(companies.map((row) => [row.id, row.parentCompanyId])),
     );
-    const people = await this.findActivePeople();
+    const [people, chiefAccountants] = await Promise.all([
+      this.findActivePeople(notLeavingWhere(id)),
+      this.findActivePeople({
+        ...notLeavingWhere(id),
+        companyRoles: { some: { companyId: id, role: ECompanyRole.ChiefAccountant } },
+      }),
+    ]);
     return {
       parentCompanies:
         company.parentCompanyId === null ? [] : await this.findActiveCompanies(below),
-      chiefAccountants: await this.withCurrent(people, company.chiefAccountantId),
+      chiefAccountants: await this.withCurrent(chiefAccountants, company.chiefAccountantId),
       legalRepresentatives: await this.withCurrent(people, company.legalRepId),
     };
   }
 
   async findDeactivationPreview(id: string): Promise<ICompanyDeactivationPreview> {
     await this.assertExists(id);
-    return { openSessionCount: await this.sessions.countOpenAt(id) };
+    const [openSessionCount, periods] = await Promise.all([
+      this.sessions.countOpenAt(id),
+      this.prisma.accountingPeriod.findMany({
+        where: {
+          companyId: id,
+          status: LockStatus.OPEN,
+          endDate: { lt: columnOfCalendarDate(calendarDateOf(new Date())) },
+        },
+        orderBy: { startDate: 'asc' },
+        select: { startDate: true },
+      }),
+    ]);
+    return {
+      openSessionCount,
+      openPeriods: periods.map(({ startDate }) => calendarDateOfColumn(startDate).slice(0, 7)),
+    };
   }
 
   async findHistory(
@@ -171,6 +203,17 @@ export class CompanyDirectoryService {
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
     await this.assertExists(id);
     return this.history.findPage({ objectType: EAuditObjectType.Company, id }, query);
+  }
+
+  /** Bảng 3.8: by code, name or tax code; both sides lose their accents and case. */
+  private async findMatchingIds(term: string): Promise<string[]> {
+    const pattern = `%${escapeLikePattern(term)}%`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "companies"
+      WHERE unaccent(lower("code")) LIKE unaccent(lower(${pattern}))
+         OR unaccent(lower("name")) LIKE unaccent(lower(${pattern}))
+         OR lower("taxCode") LIKE lower(${pattern})`;
+    return rows.map(({ id }) => id);
   }
 
   /**
@@ -218,9 +261,11 @@ export class CompanyDirectoryService {
     return byCompany;
   }
 
-  private async findActivePeople(): Promise<{ id: string; name: string }[]> {
+  private async findActivePeople(
+    where: Prisma.UserWhereInput = {},
+  ): Promise<{ id: string; name: string }[]> {
     return this.prisma.user.findMany({
-      where: ACTIVE_USER_WHERE,
+      where: { ...where, ...ACTIVE_USER_WHERE },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true },
     });
@@ -237,9 +282,18 @@ export class CompanyDirectoryService {
     }
     const current = await this.prisma.user.findUnique({
       where: { id: currentId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, status: true },
     });
-    return current ? [...options, { ...current, isLocked: true }] : options;
+    return current
+      ? [
+          ...options,
+          {
+            id: current.id,
+            name: current.name,
+            isLocked: current.status !== UserStatus.ACTIVE,
+          },
+        ]
+      : options;
   }
 
   private async assertExists(id: string): Promise<void> {

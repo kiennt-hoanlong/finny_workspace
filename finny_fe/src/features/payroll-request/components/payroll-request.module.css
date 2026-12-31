@@ -33,9 +33,44 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* A long holder name wraps instead of pushing its label out. */
+.pairValue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+/* "Đề nghị bỏ": the account the request takes away, above the form. */
+.accountInUse {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.accountInUse p {
+  margin: 0;
+}
+
 .note {
   margin: 0;
   color: var(--mindra-muted-foreground);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2) var(--mindra-space-4);
+}
+
+.checkboxFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-input-height);
 }
 
 /* The requests of the record (Bảng 3.8): nine columns scroll sideways in a narrow card. */
@@ -113,4 +148,26 @@
 .fileInput:focus-visible + .fileButton {
   outline: var(--mindra-border-width-2) solid var(--mindra-ring);
   outline-offset: var(--mindra-border-width-2);
+}
+
+/* The request is on its way: a ring beside the words of the button. */
+.waiting {
+  width: 1em;
+  height: 1em;
+  border: var(--mindra-border-width-2) solid var(--mindra-primary-foreground);
+  border-inline-end-color: transparent;
+  border-radius: var(--mindra-radius-full);
+  animation: turn 1s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting {
+    animation: none;
+  }
 }

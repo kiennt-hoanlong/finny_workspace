@@ -142,6 +142,14 @@ export class ControlRecipientsService {
   }
 
   /**
+   * FIN-01 Bảng 3.3c: the active administrators of a company, asked to give someone a role. The
+   * table leaves nobody out and names nobody in their place.
+   */
+  async findRoleGivers(tx: Prisma.TransactionClient, companyId: string): Promise<string[]> {
+    return this.findActiveHolders(tx, companyId, CompanyRole.COMPANY_ADMIN);
+  }
+
+  /**
    * FIN-02 QT-84 b, Bảng 3.1 dòng 14: a CEO option of a company changed. Every active CEO and
    * chief accountant of the company, the CEO who changed it included.
    */
@@ -222,6 +230,28 @@ export class ControlRecipientsService {
     });
   }
 
+  /**
+   * FIN-01 QT-23.3 c: the active accountants and chief accountants of a company, about someone
+   * leaving with an advance. Never that person; with nobody else, the directors (QT-46.7).
+   */
+  async findAccountants(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    subjectId: string | null,
+  ): Promise<string[]> {
+    const roles = [CompanyRole.ACCOUNTANT, CompanyRole.CHIEF_ACCOUNTANT];
+    return (await this.findOthersOrDirectors(tx, companyId, roles, subjectId)).recipientIds;
+  }
+
+  /** FIN-01 QT-23.4a d: the administrators, about someone back at work; the same way. */
+  async findUnlockers(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    subjectId: string,
+  ): Promise<{ recipientIds: string[]; isInPlace: boolean }> {
+    return this.findOthersOrDirectors(tx, companyId, [CompanyRole.COMPANY_ADMIN], subjectId);
+  }
+
   /** Every active director: a change to what the whole group shares (QT-40 d, QT-24). */
   async findEveryDirector(tx: Prisma.TransactionClient): Promise<string[]> {
     return [...new Set([...(await this.findDirectors(tx)).values()].flat())];
@@ -238,6 +268,28 @@ export class ControlRecipientsService {
       directorsByCompany: await this.findDirectors(tx),
       rootCompanyId: await this.findRootCompanyId(tx),
     });
+  }
+
+  /** QT-46.7 a b: `isInPlace` when a director hears instead of the roles. */
+  private async findOthersOrDirectors(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    roles: readonly CompanyRole[],
+    subjectId: string | null,
+  ): Promise<{ recipientIds: string[]; isInPlace: boolean }> {
+    const holders = new Set<string>();
+    for (const role of roles) {
+      (await this.findActiveHolders(tx, companyId, role)).forEach((id) => holders.add(id));
+    }
+    const others = [...holders].filter((id) => id !== subjectId);
+    if (others.length > 0) {
+      return { recipientIds: others, isInPlace: false };
+    }
+    const subjects = subjectId === null ? [] : [subjectId];
+    return {
+      recipientIds: await this.findForCompanyChange(tx, companyId, subjects),
+      isInPlace: true,
+    };
   }
 
   private async findActiveHolders(

@@ -21,6 +21,9 @@
     },
     "cardTitle": "Pháp nhân",
     "count": "{{count}} pháp nhân · sắp theo mã",
+    "search": "Tìm theo mã, tên, mã số thuế",
+    "searchField": "Ô tìm",
+    "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc",
     "statusFilter": "Trạng thái",
     "allStatuses": "Tất cả trạng thái",
     "dualRoleCount": "{{count}} người",
@@ -82,26 +85,34 @@
     "currency": "Đồng tiền hạch toán",
     "address": "Địa chỉ",
     "parent": "Công ty mẹ",
+    "parentPlaceholder": "Chọn công ty mẹ",
     "ownershipRatio": "Tỷ lệ sở hữu của công ty mẹ (%)",
     "chiefAccountant": "Kế toán trưởng",
+    "chiefAccountantPlaceholder": "Chọn kế toán trưởng",
     "legalRepresentative": "Người đại diện theo pháp luật",
+    "legalRepresentativePlaceholder": "Chọn người đại diện theo pháp luật",
     "regime": "Chế độ kế toán",
     "dualRole": "Được kiêm nhiệm",
     "dualRoleHint": "Cho phép một người giữ cặp Kế toán hoặc Kế toán trưởng với Thủ quỹ, và quản trị viên giữ thêm Quản lý, Người lập phiếu",
     "evidence": "Tệp căn cứ",
     "evidenceDrop": "Kéo tệp vào đây hoặc bấm Chọn tệp",
     "save": "Lưu",
+    "saving": "Đang lưu…",
     "cancel": "Hủy",
     "error": {
-      "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
-      "codeTaken": "Mã pháp nhân đã được dùng. Hãy chọn mã khác",
-      "taxCodeInvalid": "Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001",
+      "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
+      "codeTaken": "Mã pháp nhân {{name}} đã có. Hãy nhập mã pháp nhân khác",
+      "codeInvalid": "Mã pháp nhân chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+      "taxCodeInvalid": "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0123456789-001",
+      "addressTooLong": "Địa chỉ tối đa 500 ký tự. Hãy rút gọn",
       "chiefAccountantRoleMissing": "{{name}} chưa giữ vai trò Kế toán trưởng tại pháp nhân này. Hãy gán vai trò trước khi chọn",
       "taxCodeTaken": "Mã số thuế đã được khai báo cho pháp nhân {{name}}. Hãy kiểm tra lại",
       "parentRequired": "Chưa chọn công ty mẹ. Hãy chọn một pháp nhân đang hoạt động",
       "parentCycle": "Công ty mẹ không hợp lệ vì tạo vòng lặp giữa các pháp nhân. Hãy chọn pháp nhân khác",
-      "ratioInvalid": "Tỷ lệ sở hữu không hợp lệ. Hãy nhập số lớn hơn 0 và không quá 100, tối đa hai chữ số thập phân. Chỉ nhập khi đã chọn công ty mẹ",
+      "ratioInvalid": "Tỷ lệ sở hữu không hợp lệ. Hãy nhập số lớn hơn 50 và không quá 100, tối đa hai chữ số thập phân. Chỉ nhập khi đã chọn công ty mẹ",
+      "ratioTooLow": "Tỷ lệ sở hữu chưa đủ để là công ty mẹ. Hãy nhập trên 50",
       "userLocked": "Tài khoản {{name}} đã bị khóa. Hãy chọn người khác",
+      "personLeaving": "{{person}} đã có ngày nghỉ việc {{date}} tại {{company}}. Hãy chọn người khác",
       "dualRoleHoldersRemain": "Không bỏ được Được kiêm nhiệm: {{name}} đang giữ cặp vai trò được kiêm nhiệm tại pháp nhân này. Hãy gỡ bớt một vai trò trước",
       "dualRoleCustodianNotCashier": "Nguồn tiền {{name}} đang do kế toán giữ quỹ. Hãy đổi người giữ quỹ sang thủ quỹ trước",
       "evidenceTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
@@ -116,12 +127,13 @@
     "evidenceChoose": "Chọn tệp",
     "evidenceHint": "PDF hoặc ảnh, tối đa 20 MB",
     "evidenceRemove": "Bỏ tệp",
-    "evidenceRemoveFile": "Bỏ tệp {{name}}"
+    "evidenceRemoveFile": "Bỏ tệp {{name}}",
+    "chiefAccountantNobody": "Chưa ai giữ vai trò Kế toán trưởng tại {{name}}. Hãy gán vai trò ở trang chi tiết người dùng trước"
   },
   "deactivate": {
-    "title": "Ngừng hoạt động pháp nhân {{code}}?",
-    "description": "{{sessions}} phiên đang làm việc ở {{name}} sẽ kết thúc. Mọi việc ghi dữ liệu của {{name}} bị chặn, trừ bốn việc vẫn được làm khi ngừng hoạt động.",
-    "reactivate": "Muốn dùng lại, bấm Hoạt động lại ở trang này."
+    "title": "Ngừng hoạt động pháp nhân {{name}}?",
+    "description": "{{sessions}} phiên đang làm việc ở {{name}} sẽ kết thúc. {{name}} sẽ chỉ xem được, trừ các việc về tài khoản người dùng",
+    "openPeriods": "{{name}} còn {{total}} kỳ kế toán chưa khóa ({{periods}}). Hãy hỏi kế toán trưởng trước khi ngừng hoạt động"
   },
   "no": "Không",
   "history": {
@@ -159,6 +171,6 @@
   },
   "reactivate": {
     "title": "Cho pháp nhân {{code}} hoạt động lại?",
-    "description": "{{name}} ghi dữ liệu được như trước. Tổng giám đốc nhận thông báo ngay. Người có vai trò ở {{name}} chọn lại {{name}} để làm việc."
+    "description": "Mọi việc ghi dữ liệu của {{code}} được mở lại và đề nghị đang chờ được nhắc tiếp"
   }
 }

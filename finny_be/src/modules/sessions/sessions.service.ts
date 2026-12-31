@@ -5,7 +5,7 @@ import { Prisma, SessionEndReason } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
-import { HAS_RESIGNED_SQL } from '../users/active-user';
+import { HAS_RESIGNED_SQL, isResignedEverywhere } from '../users/active-user';
 
 export interface INewSession {
   id: string;
@@ -265,6 +265,9 @@ export class SessionsService {
   /**
    * The sessions of these users, newest first, narrowed to one state: open (live), expired (its
    * time ran out) or ended (by logout or by someone). For the review screen of FIN-01 UC 4.12.
+   *
+   * The open session of someone who resigned everywhere works in no company, as `findUser` answers
+   * it (UC 4.1 5c), whatever the row keeps. A session already over keeps the company it worked in.
    */
   async findPageOf(
     userIds: string[],
@@ -284,7 +287,7 @@ export class SessionsService {
         select: {
           id: true,
           userId: true,
-          user: { select: { name: true } },
+          user: { select: { name: true, employees: { select: { status: true } } } },
           ip: true,
           userAgent: true,
           activeCompany: { select: { name: true, shortName: true } },
@@ -296,20 +299,27 @@ export class SessionsService {
       }),
       this.prisma.session.count({ where }),
     ]);
-    const sessions = rows.map((row) => ({
-      id: row.id,
-      userId: row.userId,
-      userName: row.user.name,
-      ip: row.ip,
-      userAgent: row.userAgent,
-      workingCompanyName: row.activeCompany
-        ? (row.activeCompany.shortName ?? row.activeCompany.name)
-        : null,
-      startedAt: row.createdAt,
-      lastActivityAt: row.lastActivityAt,
-      endsBy: new Date(row.createdAt.getTime() + this.maxSeconds * 1000),
-      state: this.findState(row, now),
-    }));
+    const sessions = rows.map((row) => {
+      const sessionState = this.findState(row, now);
+      const worksInNoCompany =
+        sessionState === ESessionState.Open &&
+        isResignedEverywhere(row.user.employees.map(({ status }) => status));
+      return {
+        id: row.id,
+        userId: row.userId,
+        userName: row.user.name,
+        ip: row.ip,
+        userAgent: row.userAgent,
+        workingCompanyName:
+          row.activeCompany && !worksInNoCompany
+            ? (row.activeCompany.shortName ?? row.activeCompany.name)
+            : null,
+        startedAt: row.createdAt,
+        lastActivityAt: row.lastActivityAt,
+        endsBy: new Date(row.createdAt.getTime() + this.maxSeconds * 1000),
+        state: sessionState,
+      };
+    });
     return { sessions, total };
   }
 

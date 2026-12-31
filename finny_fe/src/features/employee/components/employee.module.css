@@ -217,10 +217,19 @@
   gap: var(--mindra-space-3);
 }
 
+.warningLine {
+  display: block;
+}
+
 .fieldGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--mindra-space-3);
+}
+
+/* A stored number and its two buttons: half a row would cut the last four digits (QT-21a). */
+.wholeRow {
+  grid-column: 1 / -1;
 }
 
 .dialogFooter {

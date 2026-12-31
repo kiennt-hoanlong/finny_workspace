@@ -6,7 +6,7 @@ const AT = new Date('2027-01-12T03:05:00.000Z');
 
 describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
   const auditLog = { findLastChange: jest.fn() };
-  const permissions = { findRolesAt: jest.fn() };
+  const permissions = { findRoleOfChange: jest.fn() };
   const tx = {} as Prisma.TransactionClient;
   const context = { actorId: 'me', companyId: 'company-hl' };
   const record = { objectType: EAuditObjectType.CashFlowMapping, objectId: 'row-1' };
@@ -18,11 +18,12 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
       actorId,
       actorName: 'Trần Thị B',
       before,
+      companyId: null,
     });
 
   beforeEach(() => {
     jest.resetAllMocks();
-    permissions.findRolesAt.mockResolvedValue(['CHIEF_ACCOUNTANT']);
+    permissions.findRoleOfChange.mockResolvedValue('CHIEF_ACCOUNTANT');
   });
 
   it('E39 names who else saved the record, their role and when (MSG-CHUNG-02)', async () => {
@@ -69,6 +70,8 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
     lastChange('other', { code: '331' });
 
     expect(await service.describeRemoval(tx, record, context as never)).toEqual({
+      isOwn: false,
+      companyId: null,
       values: { code: '331' },
       mentions: ['Trần Thị B', 'CHIEF_ACCOUNTANT', AT.toISOString()],
     });

@@ -1,11 +1,16 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  ECompanyStatus,
   EPayrollConfirmerRole,
   EPayrollRequestKind,
+  EPayrollRequestStatus,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, User } from '@prisma/client';
+import { z } from 'zod';
 import {
+  createEmployee,
+  createUser,
   grantRole,
   IGroup,
   openSession,
@@ -16,7 +21,8 @@ import {
 } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { PDF, recordIdOf, submitOwnRequest } from './support/payroll-requests';
+import { PDF, recordIdOf, sendRequestAs, submitOwnRequest } from './support/payroll-requests';
+import { pendingApprovalRowSchema } from './support/schemas';
 
 /**
  * FIN-01 UC 4.8, sequence diagram 9 over HTTP: one decision when two meet (D3b, E37), who may
@@ -111,6 +117,135 @@ describe('Payroll account requests (e2e)', () => {
         ({ to, text }) => to === SETUP_SAMPLE.people.qcHead.email && text.includes('*********9012'),
       ),
     );
+  });
+
+  describe('the account linked to the record changed (QT-44.7b f, TASK-1498)', () => {
+    const linkTo = async (userId: string | null): Promise<void> => {
+      const record = await app.prisma.employee.findUniqueOrThrow({ where: { id: linkedRecordId } });
+      const reply = await app.api.patch(`/employees/${linkedRecordId}`, {
+        ...(await hrAtMindra()),
+        body: {
+          fullName: record.fullName,
+          userId,
+          departmentId: record.departmentId,
+          jobTitle: null,
+          managerId: null,
+          citizenId: '001190012345',
+          hireDate: null,
+          updatedAt: record.updatedAt.toISOString(),
+        },
+      });
+      expect(reply.status).toBe(200);
+    };
+    const linkChangedAtOf = async (id: string): Promise<unknown> => {
+      const { token } = await confirmer();
+      const dialog = await app.api.get(`/payroll-requests/${id}`, { token });
+      expect(dialog.status).toBe(200);
+      return (dialog.data as { linkChangedAt: unknown }).linkChangedAt;
+    };
+    const unlinkedAt = async (): Promise<Date | null> =>
+      (await app.prisma.employee.findUniqueOrThrow({ where: { id: linkedRecordId } }))
+        .formerUserUnlinkedAt;
+
+    let first: User;
+    let second: User;
+    let linkedRecordId: string;
+
+    beforeEach(async () => {
+      [first, second] = await Promise.all([
+        createUser(app, { name: 'Test Người đề nghị' }),
+        createUser(app, { name: 'Test Thủ kho' }),
+      ]);
+      await createEmployee(app, first.id, group.mindra.id);
+      const record = await app.prisma.employee.findFirstOrThrow({ where: { userId: first.id } });
+      linkedRecordId = record.id;
+    });
+
+    it('says nothing while the first account linked is still the one', async () => {
+      const id = await sendRequestAs(app, first.email, linkedRecordId);
+
+      expect(await linkChangedAtOf(id)).toBeNull();
+    });
+
+    it('gives the moment of the last change only', async () => {
+      await linkTo(second.id);
+      const earlier = await unlinkedAt();
+      await linkTo(first.id);
+      const last = await unlinkedAt();
+      const id = await sendRequestAs(app, first.email, linkedRecordId);
+
+      expect(last?.getTime()).toBeGreaterThan(earlier?.getTime() ?? Infinity);
+      expect(await linkChangedAtOf(id)).toBe(last?.toISOString());
+    });
+
+    it('gives the moment the account was removed when another is linked later', async () => {
+      await linkTo(null);
+      const removedAt = await unlinkedAt();
+      await linkTo(second.id);
+      const id = await sendRequestAs(app, second.email, linkedRecordId);
+
+      expect(await linkChangedAtOf(id)).toBe(removedAt?.toISOString());
+    });
+
+    it('no longer says it after 90 days', async () => {
+      await linkTo(second.id);
+      const id = await sendRequestAs(app, second.email, linkedRecordId);
+      await app.prisma.employee.update({
+        where: { id: linkedRecordId },
+        data: { formerUserUnlinkedAt: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000) },
+      });
+
+      expect(await linkChangedAtOf(id)).toBeNull();
+    });
+  });
+
+  describe("the sender's email changed by someone else (QT-44.7b e, TASK-1532)", () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const sender = () => group.people.qcHead;
+    /** An old address of the sender, given up `daysAgo` days ago by a save of `changedById`. */
+    const changeEmail = (daysAgo: number, changedById = group.people.administrator.id) =>
+      app.prisma.userEmailHistory.create({
+        data: {
+          userId: sender().id,
+          email: `old-${daysAgo}@example.com`,
+          usedUntil: new Date(Date.now() - daysAgo * DAY_MS),
+          changedById,
+        },
+      });
+    const senderEmailChangedAtOf = async (id: string): Promise<unknown> => {
+      const { token } = await confirmer();
+      const dialog = await app.api.get(`/payroll-requests/${id}`, { token });
+      expect(dialog.status).toBe(200);
+      return (dialog.data as { senderEmailChangedAt: unknown }).senderEmailChangedAt;
+    };
+
+    it('gives the moment of the last change of the 90 days before the request', async () => {
+      await changeEmail(80);
+      const last = await changeEmail(2);
+      const id = requestIdOf(await submit());
+
+      expect(await senderEmailChangedAtOf(id)).toBe(last.usedUntil.toISOString());
+    });
+
+    it('says nothing of a change after the request, an older one, or one of their own', async () => {
+      await changeEmail(91);
+      await changeEmail(1, sender().id);
+      const id = requestIdOf(await submit());
+      await changeEmail(0);
+
+      expect(await senderEmailChangedAtOf(id)).toBeNull();
+    });
+
+    it('counts the 90 days back from the request, not from the day it is read', async () => {
+      const change = await changeEmail(100);
+      const id = requestIdOf(await submit());
+      await app.prisma.payrollAccountRequest.update({
+        where: { id },
+        data: { submittedAt: new Date(Date.now() - 20 * DAY_MS) },
+      });
+
+      expect(await senderEmailChangedAtOf(id)).toBe(change.usedUntil.toISOString());
+    });
   });
 
   it('lets one of two approvals through (E37, D3b)', async () => {
@@ -212,5 +347,76 @@ describe('Payroll account requests (e2e)', () => {
     });
 
     expect(reply.code).toBe(EApiErrorCode.PayrollRequestClosed);
+  });
+
+  describe('waiting at a company that stopped (QT-16.2 b, issue #119)', () => {
+    const { chiefAccountant } = SETUP_SAMPLE.people;
+    const setMindra = (status: ECompanyStatus) =>
+      app.prisma.company.update({ where: { id: group.mindra.id }, data: { status } });
+    const waitingForHead = async () => {
+      const { token } = await confirmer();
+      const reply = await app.api.get('/payroll-requests/pending-for-me', { token });
+      expect(reply.status).toBe(200);
+      return z.array(pendingApprovalRowSchema).parse(reply.data);
+    };
+
+    it('says in the list whether the company of each record is active (TASK-1334 H14, E26)', async () => {
+      const atMindra = requestIdOf(await submit());
+      const atHoanLong = await sendRequestAs(
+        app,
+        chiefAccountant.email,
+        await recordIdOf(app, group.hoanLong.id, chiefAccountant.employeeCode),
+        { accountNo: '1903-4567-89013' },
+      );
+      const { mindra, hoanLong } = group;
+      const companyOf = ({ id, code }: typeof mindra, name: string, isActive: boolean) => ({
+        id,
+        code,
+        name,
+        isActive,
+      });
+
+      await setMindra(ECompanyStatus.Inactive);
+      const stopped = await waitingForHead();
+      await setMindra(ECompanyStatus.Active);
+      const active = await waitingForHead();
+
+      expect(stopped.map(({ id, company }) => ({ id, company }))).toEqual([
+        { id: atMindra, company: companyOf(mindra, 'Mindra', false) },
+        { id: atHoanLong, company: companyOf(hoanLong, 'Hoàn Long', true) },
+      ]);
+      expect(active.map(({ id, company }) => ({ id, company }))).toEqual([
+        { id: atMindra, company: companyOf(mindra, 'Mindra', true) },
+        { id: atHoanLong, company: companyOf(hoanLong, 'Hoàn Long', true) },
+      ]);
+    });
+
+    it('is not decided nor withdrawn: it waits in the list and the account stays (TASK-1334 R14)', async () => {
+      const id = requestIdOf(await submit());
+      const { token } = await confirmer();
+      const sender = await owner();
+      await setMindra(ECompanyStatus.Inactive);
+
+      const replies = [
+        await app.api.post(`/payroll-requests/${id}/approve/checks`, { token }),
+        await app.api.post(`/payroll-requests/${id}/approve`, { token, confirmPassword: PASSWORD }),
+        await app.api.post(`/payroll-requests/${id}/reject`, {
+          token,
+          body: { reason: 'Sai tên' },
+        }),
+        await app.api.post(`/me/payroll-requests/${id}/withdraw`, { token: sender.token }),
+      ];
+
+      expect(replies.map(({ code }) => code)).toEqual(
+        Array.from({ length: 4 }, () => EApiErrorCode.CompanyInactive),
+      );
+      expect((await waitingForHead()).map((row) => row.id)).toEqual([id]);
+      expect(
+        await app.prisma.payrollAccountRequest.findUniqueOrThrow({
+          where: { id },
+          select: { status: true, employee: { select: { bankAccountNo: true } } },
+        }),
+      ).toEqual({ status: EPayrollRequestStatus.Pending, employee: { bankAccountNo: null } });
+    });
   });
 });

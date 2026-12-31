@@ -1,6 +1,7 @@
 export * from './api';
 export * from './components';
-export { hasErrorText, isAccessRefused } from './format';
+export { COMPANY_ROLES_HASH } from './config';
+export { composeMatrixRefusalText, isAccessRefused } from './format';
 export * from './hooks';
 export * from './queries';
 export * from './schemas';

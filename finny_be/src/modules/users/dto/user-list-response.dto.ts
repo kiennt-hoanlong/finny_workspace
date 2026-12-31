@@ -29,6 +29,13 @@ export class UserListItemResponseDto implements IUserListItemView {
   @ApiProperty({ type: Date, nullable: true })
   lastLoginAt!: Date | null;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'End of the temporary password still waiting to be used, past or not',
+  })
+  temporaryPasswordUntil!: Date | null;
+
   @ApiProperty({ enum: EUserAccountStatus })
   status!: EUserAccountStatus;
 }

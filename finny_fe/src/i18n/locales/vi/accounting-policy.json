@@ -221,7 +221,8 @@
     }
   },
   "error": {
-    "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
+    "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
+    "notPicked": "Chưa chọn {{field}}. Hãy chọn {{field}}",
     "tooLong": "{{field}} quá dài. Hãy rút ngắn",
     "reasonCut": "Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
     "POLICY_REASON_TOO_LONG": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",

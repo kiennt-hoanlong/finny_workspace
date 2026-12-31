@@ -146,7 +146,7 @@ export const findProjectClosedLock = (
     : null;
 };
 
-/** QT-93 e: the project is no longer in the status the action starts from. */
+/** FIN-01 mục 6 dòng 12: someone else has moved the project already. */
 export const projectStatusChanged = ({
   code,
   status,
@@ -216,7 +216,8 @@ export const findSubItemCodeLock = (
     ? conflict(EApiErrorCode.ProjectSubItemCodeLocked)
     : null;
 
-const subItemStatusChanged = ({ name, status }: ISubItemFacts): IProjectConflict =>
+/** FIN-01 mục 6 dòng 12: someone else has moved the sub item already. */
+export const subItemStatusChanged = ({ name, status }: ISubItemFacts): IProjectConflict =>
   conflict(EApiErrorCode.ProjectSubItemStatusChanged, [name, status]);
 
 /** Hạng mục con bước 3. */

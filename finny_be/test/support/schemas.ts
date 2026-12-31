@@ -8,8 +8,19 @@ import {
   EBalanceNature,
   ECashSourceKind,
   ECatalogStatus,
+  EAssignBlock,
+  EAuditModule,
   ECompanyRole,
+  EHardLock,
+  EPermissionAction,
+  ERoleOptionBlock,
+  ICompanyRoles,
+  IRoleConflict,
+  IRoleMatrix,
+  ISessionAccess,
+  ROLE_CONFLICT_CODES,
   ECompanyStatus,
+  EDepartmentStaffIssue,
   EDepartmentStatus,
   ELastHolderKind,
   ELockStatus,
@@ -31,6 +42,7 @@ import {
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
+  EPayrollRequestKind,
   EReconciliationRunKind,
   ERecordHistoryChange,
   ERecordHistoryField,
@@ -73,6 +85,7 @@ import {
   ILoginResult,
   IPaginationMeta,
   IPartner,
+  IPendingApprovalRow,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
@@ -144,6 +157,14 @@ export const sessionUserSchema = userSchema.extend({
   isActiveDirector: z.boolean(),
   hasResigned: z.boolean(),
 }) satisfies z.ZodType<TSessionUser>;
+
+export const sessionAccessSchema = z.strictObject({
+  activeCompanyId: z.uuid().nullable(),
+  permissions: z.array(z.string()),
+  rootPermissions: z.array(z.string()),
+  isAdministrator: z.boolean(),
+  isActiveDirector: z.boolean(),
+}) satisfies z.ZodType<ISessionAccess>;
 
 export const loginResultSchema = tokenPairSchema.extend({
   user: sessionUserSchema,
@@ -333,6 +354,18 @@ export const createPartnerMergeSuggestionResultSchema = z.strictObject({
   isExisting: z.boolean(),
 }) satisfies z.ZodType<ICreatePartnerMergeSuggestionResult>;
 
+/** One row of `GET /payroll-requests/pending-for-me`. */
+export const pendingApprovalRowSchema = z.strictObject({
+  id: z.uuid(),
+  kind: z.enum(EPayrollRequestKind),
+  company: codedRefSchema.extend({ isActive: z.boolean() }),
+  employee: codedRefSchema,
+  submittedBy: z.string(),
+  submittedAt: z.iso.datetime(),
+  daysWaiting: z.number().int(),
+  isMissingFile: z.boolean(),
+}) satisfies z.ZodType<IPendingApprovalRow>;
+
 const codeChangeCompanySchema = codedRefSchema.extend({ isActive: z.boolean() });
 
 const codeChangeStepRoleSchema = z.enum(PARTNER_CODE_CHANGE_STEP_ROLES);
@@ -389,6 +422,7 @@ export const userListItemSchema = z.strictObject({
   departmentName: z.string().nullable(),
   roles: z.array(userRoleLabelSchema),
   lastLoginAt: z.iso.datetime().nullable(),
+  temporaryPasswordUntil: z.iso.datetime().nullable(),
   status: z.enum(EUserAccountStatus),
 }) satisfies z.ZodType<IUserListItem>;
 
@@ -449,6 +483,7 @@ export const userDetailSchema = z.strictObject({
     canEndSessions: z.boolean(),
     canRemoveLarkLink: z.boolean(),
   }),
+  isReportViewerWithoutEmployee: z.boolean(),
   lockBlockers: z.array(
     z.strictObject({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()).min(1) }),
   ),
@@ -497,6 +532,19 @@ export const fieldsRejectedSchema = z.looseObject({
 
 /** The body of a refusal that names what its message quotes. */
 export const mentionsSchema = z.looseObject({ code: z.string(), mentions: z.array(z.string()) });
+
+/** A stop refused because of the people left in the department (UC 4.7, 5c). */
+export const departmentStaffRefusalSchema = mentionsSchema.extend({
+  details: z.array(
+    z.discriminatedUnion('code', [
+      z.strictObject({
+        code: z.literal(EDepartmentStaffIssue.ActiveEmployees),
+        count: z.number().int().positive(),
+      }),
+      z.strictObject({ code: z.literal(EDepartmentStaffIssue.Head) }),
+    ]),
+  ),
+});
 
 /** An error answer read only for its code: errors with nothing to name carry no `mentions`. */
 export const errorCodeSchema = z.looseObject({ code: z.string() });
@@ -573,6 +621,7 @@ export const companyEditOptionsSchema = z.strictObject({
 
 export const companyDeactivationPreviewSchema = z.strictObject({
   openSessionCount: z.number().int().nonnegative(),
+  openPeriods: z.array(z.string().regex(/^\d{4}-\d{2}$/)),
 }) satisfies z.ZodType<ICompanyDeactivationPreview>;
 
 export const recordHistoryEntrySchema = z.strictObject({
@@ -597,6 +646,8 @@ export const recordHistoryPageSchema = z.strictObject({
 });
 
 export const departmentSchema = z.strictObject({
+  /** Only in the answer of a save (3e). */
+  isHeadWithoutRoleReported: z.boolean().optional(),
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
@@ -651,6 +702,12 @@ export const accessReviewRowSchema = z.strictObject({
   assignedByName: z.string().nullable(),
   assignedAt: z.iso.datetime().nullable(),
   notes: z.array(z.string()),
+  isRoleWithoutScreen: z.boolean(),
+});
+
+export const accessReviewPrintoutSchema = z.strictObject({
+  printedAt: z.iso.datetime(),
+  rows: z.array(accessReviewRowSchema),
 });
 
 export const reviewSessionSchema = z.strictObject({
@@ -686,10 +743,58 @@ export const reviewLoginAttemptSchema = z.strictObject({
 
 export const sessionsEndedSchema = z.strictObject({ endedCount: z.number().int() });
 
+const roleConflictSchema = z.strictObject({
+  code: z.enum(ROLE_CONFLICT_CODES),
+  roles: z.array(z.enum(ECompanyRole)),
+}) satisfies z.ZodType<IRoleConflict>;
+
+export const companyRolesListSchema = z.array(
+  z.strictObject({
+    companyId: z.uuid(),
+    companyCode: z.string(),
+    companyName: z.string(),
+    isCompanyActive: z.boolean(),
+    isDualRoleAllowed: z.boolean(),
+    roles: z.array(
+      z.strictObject({
+        role: z.enum(ECompanyRole),
+        name: z.string(),
+        assignedByName: z.string().nullable(),
+        assignedAt: z.string(),
+        headOfDepartmentNames: z.array(z.string()),
+        canRemove: z.boolean(),
+      }),
+    ),
+    options: z.array(
+      z.strictObject({
+        role: z.enum(ECompanyRole),
+        name: z.string(),
+        block: z.enum(ERoleOptionBlock).nullable(),
+        conflict: roleConflictSchema.nullable(),
+      }),
+    ),
+    assignBlock: z.enum(EAssignBlock).nullable(),
+  }),
+) satisfies z.ZodType<ICompanyRoles[]>;
+
 export const roleMatrixSavedSchema = z.strictObject({
   switchedOnCount: z.number().int(),
   switchedOffCount: z.number().int(),
 });
+
+export const roleMatrixSchema = z.strictObject({
+  role: z.enum(ECompanyRole),
+  version: z.number().int(),
+  cells: z.array(
+    z.strictObject({
+      module: z.enum(EAuditModule),
+      action: z.enum(EPermissionAction),
+      isOn: z.boolean(),
+      hardLock: z.enum(EHardLock).nullable(),
+    }),
+  ),
+  isHeldByCaller: z.boolean(),
+}) satisfies z.ZodType<IRoleMatrix>;
 
 export const roleMatrixPageSchema = z.strictObject({
   roles: z.array(
@@ -1028,6 +1133,7 @@ export const currencySchema = z.strictObject({
   isBase: z.boolean(),
   status: z.enum(['ACTIVE', 'INACTIVE']),
   isUsed: z.boolean(),
+  updatedAt: z.iso.datetime(),
 });
 
 const storedFileRefSchema = z.strictObject({
@@ -1049,6 +1155,7 @@ export const regulationSchema = z.strictObject({
   isReferenced: z.boolean(),
   isReferencedByPolicy: z.boolean(),
   unlockedAccountCodes: z.array(z.string()),
+  updatedAt: z.iso.datetime(),
 });
 
 export const regulationDetailSchema = regulationSchema.extend({

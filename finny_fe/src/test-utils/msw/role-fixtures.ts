@@ -26,6 +26,7 @@ export const roleOptionsFixture: IRoleOption[] = Object.values(ECompanyRole).map
   role,
   name: ROLE_ORIGINAL_NAMES[role],
   block: role === ECompanyRole.Ceo ? ERoleOptionBlock.Ceo : null,
+  conflict: null,
 }));
 
 export const managerRoleFixture: IAssignedRole = {
@@ -62,9 +63,14 @@ export const roleMatrixPageFixture: IRoleMatrixPage = {
 };
 
 /** The matrix of `role` as Finny is set up (Bảng 4.11c), with its hard locks (Bảng 3.1a). */
-export const composeRoleMatrixFixture = (role: ECompanyRole, version = 1): IRoleMatrix => ({
+export const composeRoleMatrixFixture = (
+  role: ECompanyRole,
+  version = 1,
+  isHeldByCaller = false,
+): IRoleMatrix => ({
   role,
   version,
+  isHeldByCaller,
   cells: Object.values(EAuditModule).flatMap((module) =>
     PERMISSION_CATALOGUE[module].map((action: EPermissionAction) => {
       const lock = findHardLock(role, module, action);

@@ -1,5 +1,5 @@
 import { EVoucherTypeStatusFilter } from '@finny/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
 import { refreshAfterWrite } from '@/lib';
@@ -51,9 +51,11 @@ export const useSelectedVoucherType = () => {
 const useVoucherTypeWrite = <TVariables, TData>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   onDone: (data: TData, variables: TVariables) => void,
+  mutationKey?: readonly string[],
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey,
     mutationFn,
     onSuccess: async (data, variables) => {
       await refreshAfterWrite(queryClient, [voucherTypeKeys.all]);
@@ -69,7 +71,14 @@ export const useCreateVoucherTypeMutation = (
 
 export const useUpdateVoucherTypeMutation = (
   onDone: (saved: IVoucherTypeDetail, sent: object) => void,
-) => useVoucherTypeWrite(updateVoucherType, onDone);
+) => useVoucherTypeWrite(updateVoucherType, onDone, voucherTypeKeys.save());
+
+/** A save of the type is on its way, the one of a form left since included. */
+export const useIsSavingVoucherType = (id: string | null): boolean =>
+  useIsMutating({
+    mutationKey: voucherTypeKeys.save(),
+    predicate: ({ state }) => (state.variables as { id: string } | undefined)?.id === id,
+  }) > 0;
 
 export const useDeactivateVoucherTypeMutation = (onDone: (saved: IVoucherType) => void) =>
   useVoucherTypeWrite(deactivateVoucherType, onDone);

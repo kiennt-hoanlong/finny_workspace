@@ -2,6 +2,7 @@ import {
   EAuditModule,
   EPermissionAction,
   IEmployeeDetail,
+  IRehireRecorded,
   IResignationRecorded,
   IEmployeeFormOptions,
   IEmployeeListActions,
@@ -41,6 +42,7 @@ import {
   EmployeeFormOptionsResponseDto,
   EmployeeListActionsResponseDto,
   EmployeeListRowResponseDto,
+  RehireRecordedResponseDto,
   ResignationRecordedResponseDto,
   RevealedEmployeeFieldResponseDto,
 } from './dto/employee-response.dto';
@@ -226,7 +228,7 @@ export class EmployeesController {
 
   /** "Làm việc lại" and "Sửa ngày nghỉ ghi nhầm" (biểu đồ 17): a resigned record, no return date. */
   @HttpCode(HttpStatus.OK)
-  @ApiEnvelope(EmployeeDetailResponseDto)
+  @ApiEnvelope(RehireRecordedResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequireEmployeeWrite(Update)
   @Post(':id/rehire')
@@ -235,12 +237,12 @@ export class EmployeesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RehireDto,
     @AuditContext() audit: IAuditContext,
-  ): Promise<IEmployeeDetail> {
+  ): Promise<IRehireRecorded> {
     return this.lifecycle.rehire(user, id, dto, audit, 'rehire');
   }
 
   /** "Sửa ngày làm việc lại" (QT-23.4 c): before that day. */
-  @ApiEnvelope(EmployeeDetailResponseDto)
+  @ApiEnvelope(RehireRecordedResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequireEmployeeWrite(Update)
   @Patch(':id/rehire')
@@ -249,7 +251,7 @@ export class EmployeesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RehireDto,
     @AuditContext() audit: IAuditContext,
-  ): Promise<IEmployeeDetail> {
+  ): Promise<IRehireRecorded> {
     return this.lifecycle.rehire(user, id, dto, audit, 'changeRehire');
   }
 

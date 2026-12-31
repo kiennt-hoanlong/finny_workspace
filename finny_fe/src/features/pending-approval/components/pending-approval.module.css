@@ -42,6 +42,21 @@
   width: 100%;
 }
 
+.checkboxFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-input-height);
+}
+
+/* A narrow column puts "Thiếu tệp" under the name of the employee. */
+.payrollContent {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1) var(--mindra-space-2);
+}
+
 .failure {
   display: flex;
   flex-direction: column;
@@ -79,6 +94,14 @@
 
 .table td {
   overflow-wrap: anywhere;
+}
+
+/* A narrow column puts the label of an inactive company under its name. */
+.company {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1) var(--mindra-space-2);
 }
 
 .link {

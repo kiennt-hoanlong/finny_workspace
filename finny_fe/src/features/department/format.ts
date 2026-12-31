@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, isApiError, pickDrawnFieldErrors } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isApiError, isSaveLost, pickDrawnFieldErrors } from '@/lib';
 
 import type { IDepartment, IDepartmentFormOptions, IUpdateDepartmentInput } from '@finny/shared';
 
@@ -50,13 +50,18 @@ const REQUIRED = { [EApiErrorCode.FieldRequired]: 'form.error.required' };
  * backend, as UC 4.7 words it (3a to 3d, 3f). Figma draws 3b; the others take the same place.
  */
 export const DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInput> = {
-  code: { ...REQUIRED, [EApiErrorCode.DepartmentCodeTaken]: 'form.error.codeTaken' },
+  code: {
+    ...REQUIRED,
+    [EApiErrorCode.DepartmentCodeInvalid]: 'form.error.codeChars',
+    [EApiErrorCode.DepartmentCodeTaken]: 'form.error.codeTaken',
+  },
   name: REQUIRED,
   parentId: { [EApiErrorCode.DepartmentParentInvalid]: 'form.error.parentInvalid' },
   headEmployeeId: {
     [EApiErrorCode.DepartmentHeadNotEmployed]: 'form.error.headNotEmployed',
     [EApiErrorCode.DepartmentHeadNotLinked]: 'form.error.headNotLinked',
     [EApiErrorCode.UserLocked]: 'form.error.headLocked',
+    [EApiErrorCode.PersonHasResignation]: 'form.error.headLeaving',
     [EApiErrorCode.CannotActOnSelf]: 'form.error.headIsSelf',
   },
   isHrDepartment: { [EApiErrorCode.DepartmentHrFlagTaken]: 'form.error.hrFlagTaken' },
@@ -75,7 +80,7 @@ export const getDepartmentSaveErrorKey = (error: unknown): string | undefined =>
       : 'common:error.unexpected';
   }
   if (hasErrorCode(error, EApiErrorCode.DepartmentChanged)) return 'common:error.changedSinceRead';
-  return `common:${getErrorTextKey(error)}`;
+  return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };
 
 /** The refusals the design draws as a red toast: 5a (824:13663), 5b (824:13399), 6a (824:14633). */
@@ -96,6 +101,9 @@ export interface IDepartmentRefusalText {
 /** The sentence of a refused stop, reuse or delete. */
 export const getDepartmentRefusalText = (error: unknown): IDepartmentRefusalText => {
   const parent = isApiError(error) ? (error.mentions[0] ?? '') : '';
+  if (hasErrorCode(error, EApiErrorCode.DepartmentChanged)) {
+    return { key: 'error.changedSinceRead', ns: 'common', parent };
+  }
   const refusal = REFUSAL_KEYS.find(([code]) => hasErrorCode(error, code));
   return refusal
     ? { key: refusal[1], ns: 'department', parent }

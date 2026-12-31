@@ -21,6 +21,7 @@ export const AUTH_ENDPOINTS = {
   larkOpen: '/auth/lark/open',
   /** FIN-04: the app of Finny on Lark, which such a page names to Lark. Open to anyone. */
   larkApp: '/auth/lark/app',
+  access: '/auth/access',
 } as const;
 
 export const PROFILE_ENDPOINTS = {

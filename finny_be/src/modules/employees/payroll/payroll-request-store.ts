@@ -38,22 +38,31 @@ export const composeOtherPersonWhere = (record: {
   ...(record.userId === null ? {} : { OR: [{ userId: null }, { userId: { not: record.userId } }] }),
 });
 
+/** The filter "Thiếu tệp" (Bảng 3.8): the requests `isMissingFile` marks. */
+export const MISSING_FILE_WHERE = {
+  documentId: null,
+  employee: { personalDataErasedAt: null },
+} as const satisfies Prisma.PayrollAccountRequestWhereInput;
+
 /** Who may confirm across the group now, whatever the request: read once, used for each. */
-export type TConfirmerDirectory = Pick<IConfirmerFacts, 'companies' | 'hrHeads' | 'ceos'>;
+export type TConfirmerDirectory = Pick<
+  IConfirmerFacts,
+  'companies' | 'parentIds' | 'hrHeads' | 'ceos'
+>;
 
 /**
  * The people of QT-44.5 as they stand now. An HR head is the head of a department that carries
  * the mark and is in use, with a working record at that company and an active account (QT-17 d, h;
  * the foreign key of the head already asks for a record linked there). A director is an active
- * holder of the role. Only active companies count (QT-16.2).
+ * holder of the role. Only active companies count (QT-16.2); `parentIds` alone
+ * knows the inactive ones, to find who confirms for a record there.
  */
 export const findConfirmerDirectory = async (
   tx: Prisma.TransactionClient,
 ): Promise<TConfirmerDirectory> => {
   const [companies, marked, directors] = await Promise.all([
     tx.company.findMany({
-      where: { status: ECompanyStatus.Active },
-      select: { id: true, code: true, parentCompanyId: true },
+      select: { id: true, code: true, parentCompanyId: true, status: true },
     }),
     tx.department.findMany({
       where: {
@@ -79,11 +88,12 @@ export const findConfirmerDirectory = async (
     ceos[companyId] = [...(ceos[companyId] ?? []), userId];
   });
   return {
-    companies: companies.map(({ id, code, parentCompanyId }) => ({
-      id,
-      code,
-      parentId: parentCompanyId,
-    })),
+    companies: companies
+      .filter(({ status }) => status === ECompanyStatus.Active)
+      .map(({ id, code, parentCompanyId }) => ({ id, code, parentId: parentCompanyId })),
+    parentIds: Object.fromEntries(
+      companies.map(({ id, parentCompanyId }) => [id, parentCompanyId]),
+    ),
     hrHeads,
     ceos,
   };

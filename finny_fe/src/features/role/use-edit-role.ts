@@ -10,13 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import {
-  getErrorTextKey,
-  hasErrorCode,
-  isConnectionLost,
-  useRoleNames,
-  useUnsavedChanges,
-} from '@/lib';
+import { getErrorTextKey, hasErrorCode, isConnectionLost, useRoleNames } from '@/lib';
 
 import { findRoleChange, getErrorMentions } from './format';
 import { useUpdateRole } from './hooks';
@@ -58,7 +52,6 @@ export const useEditRole = (summary: IRoleSummary, onSaved: (name: string) => vo
     },
   );
   const { mutate, reset, error, isPending } = useUpdateRole((input) => onSaved(input.name));
-  useUnsavedChanges(formState.isDirty);
 
   const refusal = NAME_REFUSALS.find(({ code }) => hasErrorCode(error, code));
   // Without a name to quote the sentence says nothing: it is told as a save that failed.

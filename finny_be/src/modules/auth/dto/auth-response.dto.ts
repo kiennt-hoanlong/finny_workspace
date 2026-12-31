@@ -2,12 +2,13 @@ import {
   ELarkLoginHint,
   ELarkOpenOutcome,
   ELoginNotice,
+  ILarkApp,
   ILoginNotice,
+  ISessionAccess,
   ITokenPair,
   IWorkingCompany,
-  ILarkApp,
 } from '@finny/shared';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { UserResponseDto } from '../../users/dto/user-response.dto';
 import { ILoginView, TSessionUserView } from '../auth.service';
 
@@ -80,6 +81,19 @@ export class SessionUserResponseDto extends UserResponseDto implements TSessionU
       'permission, and every request but the profile and logging out answers RESIGNED_PROFILE_ONLY',
   })
   hasResigned!: boolean;
+}
+
+export class SessionAccessResponseDto
+  extends PickType(SessionUserResponseDto, [
+    'permissions',
+    'rootPermissions',
+    'isAdministrator',
+    'isActiveDirector',
+  ])
+  implements ISessionAccess
+{
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  activeCompanyId!: string | null;
 }
 
 class LoginNoticeResponseDto implements ILoginNotice {

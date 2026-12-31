@@ -332,6 +332,26 @@ describe('notification templates', () => {
       });
     });
 
+    it.each([
+      ['reissue-password', 'cấp lại mật khẩu tạm cho Trưởng bộ phận QC tại Hoàn Long, Mindra'],
+      ['grant-admin', 'giao quyền quản trị tại Hoàn Long, Mindra cho Trưởng bộ phận QC'],
+      ['assign-ceo', 'gán vai trò Tổng giám đốc cho Trưởng bộ phận QC tại Hoàn Long, Mindra'],
+    ])('words the other jobs of the command: %s', (job, done) => {
+      expect(
+        composeStoredMail(ENotificationKind.AdminCommandControl, {
+          job,
+          runBy: 'Kỹ sư trực',
+          accountName: 'Trưởng bộ phận QC',
+          companyNames: ['Hoàn Long', 'Mindra'],
+          documentNo: '12/2027',
+          documentDate: '2027-01-04',
+          at: AT.toISOString(),
+        }).text,
+      ).toBe(
+        `Đội phát triển, người chạy lệnh Kỹ sư trực, vừa ${done} theo văn bản số 12/2027 ngày 04/01/2027 lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo`,
+      );
+    });
+
     it('words a removed temporary lock and a changed name of a director', () => {
       expect(composeStoredMail(ENotificationKind.TemporaryLockRemovedControl, change).text).toBe(
         'Quản trị viên vừa gỡ khóa tạm trên tài khoản của Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
@@ -524,6 +544,20 @@ describe('notification templates', () => {
 
     expect(message.html).toBe('<p>Tài khoản của &lt;b&gt;&quot;QC&quot; &amp; co&lt;/b&gt;</p>');
     expect(message.text).toBe('Tài khoản của <b>"QC" & co</b>');
+  });
+
+  it('asks the administrators for the Manager role of a new head (Bảng 3.3c, H74)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.DepartmentHeadWithoutRole, {
+        actor: 'Trưởng bộ phận nhân sự',
+        headName: 'Trưởng bộ phận QC',
+        departmentName: 'Bộ phận QC',
+        companyName: 'Mindra',
+      }),
+    ).toEqual({
+      subject: 'Finny: việc cần xử lý',
+      text: 'Trưởng bộ phận nhân sự vừa đặt Trưởng bộ phận QC làm trưởng phòng Bộ phận QC tại Mindra. Người này chưa giữ vai trò Quản lý. Hãy gán vai trò Quản lý nếu cần',
+    });
   });
 
   describe('the control notices of companies and departments (Bảng 3.3a)', () => {

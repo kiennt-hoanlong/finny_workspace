@@ -5,6 +5,7 @@ import { apiClient, emptyResponseSchema } from '@/lib';
 import {
   accessReviewFiltersSchema,
   accessReviewPageSchema,
+  accessReviewPrintoutSchema,
   reviewLoginAttemptPageSchema,
   reviewSessionPageSchema,
   sessionReviewFiltersSchema,
@@ -12,6 +13,7 @@ import {
 
 import type {
   IAccessReviewFilters,
+  IAccessReviewPrintout,
   IAccessReviewQuery,
   IAccessReviewRow,
   ILoginAttemptReviewQuery,
@@ -53,6 +55,12 @@ export const getAccessReview = async (
 
 export const getAccessReviewFilters = async (): Promise<IAccessReviewFilters> =>
   apiClient('/access-review/filters', accessReviewFiltersSchema);
+
+/** What "In" prints: every row the search and the filters keep. The `page` sent changes nothing. */
+export const getAccessReviewPrintout = async (
+  filter: IAccessReviewQuery,
+): Promise<IAccessReviewPrintout> =>
+  apiClient(`/access-review/printout${toQueryString(filter)}`, accessReviewPrintoutSchema);
 
 /** Records one print of the review with the filters in use (UC 4.12, step 5). */
 export const recordAccessReviewPrint = async (filter: IAccessReviewQuery): Promise<void> =>

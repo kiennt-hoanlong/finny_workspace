@@ -1,5 +1,7 @@
+import { useState } from 'react';
+
 import { CONFIRM_PASSWORD_HEADER, EApiErrorCode } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -90,6 +92,26 @@ describe('EditUserDialog', () => {
     expect(saves).toEqual([]);
   });
 
+  it('has what other screens show of the person read again after a save (H63)', async () => {
+    acceptSave();
+    const { queryClient, onSaved } = renderDialog();
+    const elsewhere = [
+      ['employees', 'list'],
+      ['departments', 'tree'],
+      ['journal-entries', 'detail'],
+    ];
+    elsewhere.forEach((queryKey) => queryClient.setQueryData(queryKey, { name: NAME }));
+    await retype('Họ và tên', 'Tên mới');
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        elsewhere.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated),
+      ).toEqual([true, true, true]),
+    );
+  });
+
   it('saves name, phone and default company without a password, then closes (H06)', async () => {
     const user = { ...userDetailFixture, selectableCompanies: [hoanLongFixture, mindraFixture] };
     const saves = acceptSave(user);
@@ -158,9 +180,7 @@ describe('EditUserDialog', () => {
     await retype('Số điện thoại', '09x');
     await save();
 
-    expect(
-      await screen.findByText('Chưa nhập Họ và tên. Hãy nhập đủ các trường bắt buộc'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Chưa nhập Họ và tên. Hãy nhập Họ và tên')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự',
@@ -222,12 +242,82 @@ describe('EditUserDialog', () => {
     ]);
   });
 
+  it('shows the password typed for a new email on request (mục 6 dòng 22 f, H31)', async () => {
+    renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    const box = screen.getByLabelText(PASSWORD);
+    await userEvent.type(box, 'password123');
+    expect(box).toHaveAttribute('type', 'password');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+
+    expect(box).toHaveAttribute('type', 'text');
+  });
+
   it('hides the password again when the email is typed back', async () => {
     renderDialog();
     await retype('Email', 'lan@mindra.vn');
     expect(screen.getByLabelText(PASSWORD)).toBeInTheDocument();
     await retype('Email', 'QC@mindra.vn');
     expect(screen.queryByLabelText(PASSWORD)).not.toBeInTheDocument();
+  });
+
+  it('asks nothing on "Hủy" once the email is typed back, though a password was typed (H54)', async () => {
+    const { onClose } = renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'password123');
+    await retype('Email', userDetailFixture.email);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close the form opened after a slow save was left (H56)', async () => {
+    let release = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.patch('*/api/backend/users/:id', async () => {
+        await answered;
+        return HttpResponse.json(userDetailFixture);
+      }),
+    );
+    const { onSaved, onClose, unmount } = renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    unmount();
+    release();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('saves over the version the form was opened with, not one read meanwhile (H57)', async () => {
+    const saves = acceptSave();
+    const newer = { ...userDetailFixture, name: 'Tên mới', updatedAt: '2027-01-05T03:00:00.000Z' };
+    const Page = () => {
+      const [user, setUser] = useState<IUserDetail>(userDetailFixture);
+      return (
+        <>
+          <button onClick={() => setUser(newer)} type="button">
+            read again
+          </button>
+          <EditUserDialog isOpen onClose={vi.fn()} onSaved={vi.fn()} user={user} />
+        </>
+      );
+    };
+    renderWithProviders(<Page />, { locale: 'vi' });
+    await retype('Số điện thoại', '0987 111 222');
+
+    fireEvent.click(screen.getByText('read again'));
+    expect(await screen.findByText('Tên mới')).toBeInTheDocument();
+    await save();
+
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]?.body).toMatchObject({ updatedAt: userDetailFixture.updatedAt });
   });
 
   it('does not save a new email without the password (R05)', async () => {
@@ -237,7 +327,7 @@ describe('EditUserDialog', () => {
     await save();
 
     expect(
-      await screen.findByText('Chưa nhập Mật khẩu hiện tại. Hãy nhập đủ các trường bắt buộc'),
+      await screen.findByText('Chưa nhập Mật khẩu hiện tại. Hãy nhập Mật khẩu hiện tại'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(PASSWORD)).toBeInvalid();
     expect(saves).toEqual([]);
@@ -335,6 +425,21 @@ describe('EditUserDialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Lan');
     expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says nothing was saved and keeps what was typed when the connection is lost (R51)', async () => {
+    answerSave(() => HttpResponse.error());
+    const { onClose } = renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    expect(
+      await screen.findByText(
+        'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Lan');
     expect(onClose).not.toHaveBeenCalled();
   });
 

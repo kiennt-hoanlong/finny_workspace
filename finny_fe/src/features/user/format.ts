@@ -1,6 +1,6 @@
 import { EApiErrorCode, EUserStandingKind } from '@finny/shared';
 
-import { formatRoleName, formatVnDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
+import { formatRoleName, formatVnDateTime, getErrorTextKey, hasErrorCode, isSaveLost } from '@/lib';
 
 import type {
   ICreatedUser,
@@ -78,21 +78,17 @@ export const toCreateUserInput = ({ email, name, phone }: TUserFormInput): ICrea
 
 export const toUpdateUserInput = (
   { email, name, phone, defaultCompanyId }: Omit<TUserFormInput, 'password'>,
-  { updatedAt }: IUserDetail,
+  updatedAt: string,
 ): IUpdateUserInput => ({ email, name, phone, defaultCompanyId, updatedAt });
 
-/** FIN-01 UC 4.4, step 5 of "add"; another sentence while the email is still being sent. */
-export const composeCreatedNotice = (created: ICreatedUser, t: TTranslate): IUserNotice => {
-  const { name, email } = created;
-  if (!created.isMailed)
-    return { tone: 'warning', text: t('form.createdNotMailed', { name, email }) };
-  const validUntil = formatValidUntil(created.validUntil);
-  return {
-    tone: 'success',
-    text: t('form.createdTitle'),
-    detail: t('form.created', { name, email, validUntil }),
-  };
-};
+/** FIN-01 UC 4.4, step 5 of "add"; another sentence when the email could not be sent. */
+export const composeCreatedText = (
+  { name, email, validUntil, isMailed }: ICreatedUser,
+  t: TTranslate,
+): string =>
+  isMailed
+    ? t('form.created', { name, email, validUntil: formatValidUntil(validUntil) })
+    : t('form.createdNotMailed', { name, email });
 
 /** FIN-01 Bảng 3.6, "Sửa người dùng": the longer sentence when the email changed. */
 export const composeSavedNotice = (
@@ -222,5 +218,5 @@ export const getUserSaveErrorTextKey = (error: unknown): string => {
   if (hasErrorCode(error, EApiErrorCode.DefaultCompanyNotAllowed)) {
     return 'user:form.error.defaultCompanyNotAllowed';
   }
-  return `common:${getErrorTextKey(error)}`;
+  return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };

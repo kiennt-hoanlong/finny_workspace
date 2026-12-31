@@ -16,6 +16,7 @@ import {
   composeSearchPattern,
   computeUserActions,
   EMAIL_PROTECTED_ROLES,
+  findWaitingPasswordEnd,
 } from './user-admin.rules';
 import { IUserDetailView, IUserListItemView } from './user-admin.view';
 import { UserAffiliationsService } from './user-affiliations.service';
@@ -33,6 +34,8 @@ const LIST_ITEM_SELECT = (companyId: string) =>
     name: true,
     email: true,
     lastLoginAt: true,
+    mustChangePassword: true,
+    tempPasswordUntil: true,
     companyRoles: {
       where: { companyId },
       orderBy: { roleDefinition: { sortOrder: 'asc' } },
@@ -182,11 +185,12 @@ export class UserDirectoryService {
       this.loginAttempts.findLocks(account.email),
       this.scope.findReach(user, id),
     ]);
-    const [position, resignations, larkLink, resigned] = await Promise.all([
+    const [position, resignations, larkLink, resigned, hasEmployeeRecord] = await Promise.all([
       this.affiliations.findPosition(id, user.activeCompanyId),
       this.affiliations.findResignations(id),
       this.larkLinks.findCurrentOf(id),
       this.prisma.user.count({ where: { id, ...RESIGNED_USER_WHERE } }),
+      this.affiliations.hasEmployeeRecord(id),
     ]);
     // A locked account is not "temporarily locked", whatever was typed against it since.
     const temporaryLocks = account.status === UserStatus.LOCKED ? [] : runningLocks;
@@ -224,6 +228,7 @@ export class UserDirectoryService {
         isEmergencyLocked,
         hasLarkLink: larkLink !== null,
       }),
+      isReportViewerWithoutEmployee: held.has(ECompanyRole.ReportViewer) && !hasEmployeeRecord,
       lockBlockers,
       lastAdministratorOf:
         lockBlockers.find(({ kind }) => kind === ELastHolderKind.Administrator)?.companyNames ?? [],
@@ -248,11 +253,16 @@ export class UserDirectoryService {
       if (!found) {
         return [];
       }
-      const { companyRoles, employees, ...user } = found;
+      const { companyRoles, employees, mustChangePassword, tempPasswordUntil, ...user } = found;
       return [
         {
           ...user,
           status,
+          temporaryPasswordUntil: findWaitingPasswordEnd({
+            status,
+            mustChangePassword,
+            tempPasswordUntil,
+          }),
           departmentName: employees[0]?.department.name ?? null,
           roles: companyRoles.map(({ role, roleDefinition }) => ({
             role,

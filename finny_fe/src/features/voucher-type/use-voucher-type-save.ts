@@ -8,7 +8,11 @@ import { hasErrorCode, useIsMounted } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { composeVoucherTypePath, DECLARE_REGULATION_PATH } from './config';
-import { useCreateVoucherTypeMutation, useUpdateVoucherTypeMutation } from './hooks';
+import {
+  useCreateVoucherTypeMutation,
+  useIsSavingVoucherType,
+  useUpdateVoucherTypeMutation,
+} from './hooks';
 import { readMissingRegulation } from './voucher-type-view';
 
 import type { IVoucherTypeDetail, IVoucherTypeInput } from '@finny/shared';
@@ -26,6 +30,8 @@ interface ISaveAttempt {
   onSaved: TOnSaved;
   choice: TRegulationChoice | null;
   isLeft: boolean;
+  /** The version the edit was made on; the second sending of 3b keeps it. */
+  expectedUpdatedAt: string;
 }
 
 /** 3b: the save the warning holds back, and who lacks a regulation. */
@@ -67,6 +73,9 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
   const create = useCreateVoucherTypeMutation(handleSaved);
   const update = useUpdateVoucherTypeMutation(handleSaved);
   const mutation = type ? update : create;
+  const isTypeSaving = useIsSavingVoucherType(type?.id ?? null);
+  /** The page was left while it saved the type, then opened again before the answer. */
+  const [wasSavingAtOpening] = useState(isTypeSaving);
 
   /** The held save failed for another reason: back to the form, which says it; "Lưu" starts over. */
   const dropHeldSave = (): void => {
@@ -82,16 +91,25 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
         dropHeldSave();
       }
     };
+    const attempt = current.current;
+    if (attempt === null) return;
     const remember = <T extends object>(sent: T): T => {
-      if (current.current) attempts.current.set(sent, current.current);
+      attempts.current.set(sent, attempt);
       return sent;
     };
-    if (type) update.mutate(remember({ id: type.id, input }), { onError });
+    const { expectedUpdatedAt } = attempt;
+    if (type)
+      update.mutate(remember({ id: type.id, input: { ...input, expectedUpdatedAt } }), { onError });
     else create.mutate(remember(input), { onError });
   };
 
-  const save = (input: IVoucherTypeInput, handleDone: TOnSaved): void => {
-    current.current = { onSaved: handleDone, choice: null, isLeft: false };
+  /** `expectedUpdatedAt`: the version the form was filled from; a new type has none. */
+  const save = (
+    input: IVoucherTypeInput,
+    expectedUpdatedAt: string,
+    handleDone: TOnSaved,
+  ): void => {
+    current.current = { onSaved: handleDone, choice: null, isLeft: false, expectedUpdatedAt };
     send(input);
   };
 
@@ -111,7 +129,13 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
     save,
     choose,
     held: held?.missing ?? null,
-    isPending: mutation.isPending,
+    /**
+     * The save of a form left meanwhile counts: the next one is made on its answer, or the server
+     * would take the two for saves of two tabs (FIN-01 mục 6 dòng 7).
+     */
+    isPending: mutation.isPending || isTypeSaving,
+    /** What is on screen is older than the save on its way: an edit begun on it would be refused. */
+    isOpenedOnOldReading: wasSavingAtOpening && isTypeSaving,
     /** The form goes back to reading: whatever "Lưu" is answered now is not asked about there. */
     leave: () => {
       if (current.current) current.current.isLeft = true;

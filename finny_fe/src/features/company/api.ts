@@ -1,4 +1,4 @@
-import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
+import { ADMIN_LIST_PAGE_SIZE, COMPANY_SEARCH_MAX_LENGTH } from '@finny/shared';
 
 import { uploadFile } from '@/features/stored-file';
 import { apiClient, apiFileClient, composeHistoryQuery, recordHistoryPageSchema } from '@/lib';
@@ -38,9 +38,12 @@ const companyPath = (id: string): string => `/companies/${encodeURIComponent(id)
  */
 export const getCompanies = async (
   page: number,
-  { status, evidenceMissing }: ICompanyListFilter,
+  { q, status, evidenceMissing }: ICompanyListFilter,
 ): Promise<IPaginatedResponse<ICompanyListItem>> => {
   const params = new URLSearchParams({ page: String(page), limit: String(ADMIN_LIST_PAGE_SIZE) });
+  // An address typed by hand may hold more than the box takes, and the backend refuses.
+  const term = q.trim().slice(0, COMPANY_SEARCH_MAX_LENGTH);
+  if (term) params.set('q', term);
   if (status) params.set('status', status);
   if (evidenceMissing) params.set('evidenceMissing', 'true');
   return apiClient(`/companies?${params.toString()}`, companyPageSchema);

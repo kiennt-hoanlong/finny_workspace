@@ -447,14 +447,6 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
       [Fin02, View],
       [Fin02, Delete],
     ]);
-    // The refusal names a role only when the person holds exactly one at the company.
-    await app.prisma.userCompanyRole.deleteMany({
-      where: {
-        userId: ktt.userId,
-        companyId: ktt.companyId,
-        role: { not: CompanyRole.CHIEF_ACCOUNTANT },
-      },
-    });
     expect((await remove(ktt, entry.id)).status).toBe(204);
     const { occurredAt } = await app.prisma.auditLog.findFirstOrThrow({
       where: { objectId: entry.id, action: EAuditAction.Delete },
@@ -467,7 +459,8 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     expect(mentionsOf(late)).toEqual([
       'NV260',
       group.people.chiefAccountant.name,
-      CompanyRole.CHIEF_ACCOUNTANT,
+      // Of their two accounting roles, the first in the order of FIN-01 QT-24 a.
+      CompanyRole.ACCOUNTANT,
       occurredAt.toISOString(),
     ]);
     expect(await logCount(entry.id, EAuditAction.Update)).toBe(0);
@@ -597,9 +590,12 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
 
     const refused = await stop();
     expect([codeOf(refused), mentionsOf(refused)]).toEqual([
-      EApiErrorCode.AccountUsedBySampleEntry,
-      ['331', 'NV260'],
+      EApiErrorCode.AccountUsedByCatalogues,
+      ['331'],
     ]);
+    expect(refused.body).toMatchObject({
+      details: [{ code: 'SAMPLE_ENTRY', count: 1, entries: [{ code: 'NV260' }] }],
+    });
     await act(ktt, entry.id, 'deactivate');
     expect((await app.api.delete(`/accounts/${accounts.a331}`, { ...ktt, ip: IP })).status).toBe(
       409,

@@ -2,7 +2,7 @@ import { EManualControlLevel } from '@finny/shared';
 import { z } from 'zod';
 import { EAdminCommandJob, TAdminCommandJob } from '../../common/rules/admin-command-job';
 import { formatDay } from '../../common/rules/calendar';
-import { composeCashMail } from './cash-notice-templates';
+import { composeCashMail, TASK_SUBJECT } from './cash-notice-templates';
 import { composeEmployeeMail, findEmployeeMailAddress } from './employee-notice-templates';
 import { composeLarkMail } from './lark-notice-templates';
 import { composeLedgerMail } from './ledger-notice-templates';
@@ -19,6 +19,7 @@ import {
   IControlNotice,
   IDepartmentHeadRemovedNotice,
   IDepartmentHeadSetNotice,
+  IDepartmentHeadWithoutRoleNotice,
   IDepartmentHrFlagRemovedNotice,
   IDepartmentHrFlagSetNotice,
   IDualRoleEvidenceNotice,
@@ -127,6 +128,12 @@ const composeEmergencyLockMail = (notice: IEmergencyLockNotice): TMailContent =>
 const describeAdminCommand: Record<TAdminCommandJob, (notice: IAdminCommandNotice) => string> = {
   [EAdminCommandJob.Unlock]: ({ accountName, companyNames }) =>
     `mở khóa tài khoản của ${accountName} tại ${companyNames.join(', ')}`,
+  [EAdminCommandJob.ReissuePassword]: ({ accountName, companyNames }) =>
+    `cấp lại mật khẩu tạm cho ${accountName} tại ${companyNames.join(', ')}`,
+  [EAdminCommandJob.GrantAdmin]: ({ accountName, companyNames }) =>
+    `giao quyền quản trị tại ${companyNames.join(', ')} cho ${accountName}`,
+  [EAdminCommandJob.AssignCeo]: ({ accountName, companyNames }) =>
+    `gán vai trò Tổng giám đốc cho ${accountName} tại ${companyNames.join(', ')}`,
 };
 
 const composeAdminCommandMail = (notice: IAdminCommandNotice): TMailContent =>
@@ -146,12 +153,13 @@ const composeEmailChangedMail = (notice: IEmailChangedNotice): TMailContent => (
 });
 
 const composeAccountLockedMail = (notice: IAccountLockedNotice): TMailContent => {
-  const reason = notice.lastWorkingDay
-    ? ` vì bạn nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastWorkingDay)}`
-    : '';
+  // Bảng 3.3d: a resignation is recorded by HR, so HR is told when it is wrong (TASK-1551).
+  const ending = notice.lastWorkingDay
+    ? ` vì bạn nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastWorkingDay)}. Nếu không đúng, hãy báo ngay bộ phận Nhân sự`
+    : '. Nếu bạn không biết lý do, hãy liên hệ quản trị viên';
   return {
     subject: 'Finny: tài khoản đã khóa',
-    text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}${reason}. Nếu bạn không biết lý do, hãy liên hệ quản trị viên`,
+    text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}${ending}`,
   };
 };
 
@@ -407,6 +415,13 @@ const departmentHeadSetSchema = departmentHeadRemovedSchema.extend({
   headName: z.string(),
 }) satisfies z.ZodType<IDepartmentHeadSetNotice>;
 
+const departmentHeadWithoutRoleSchema = z.object({
+  actor: z.string(),
+  headName: z.string(),
+  departmentName: z.string(),
+  companyName: z.string(),
+}) satisfies z.ZodType<IDepartmentHeadWithoutRoleNotice>;
+
 const departmentHrFlagRemovedSchema = companyNoticeSchema.extend({
   departmentName: z.string(),
 }) satisfies z.ZodType<IDepartmentHrFlagRemovedNotice>;
@@ -415,8 +430,8 @@ const departmentHrFlagSetSchema = departmentHrFlagRemovedSchema.extend({
   headName: z.string().nullable(),
 }) satisfies z.ZodType<IDepartmentHrFlagSetNotice>;
 
-/** The control notices about a company or a department (FIN-01 UC 4.6, 4.7). */
-const composeOrganisationControlMail = (kind: string, payload: unknown): TMailContent | null => {
+/** The notices about a company or a department (FIN-01 UC 4.6, 4.7). */
+const composeOrganisationMail = (kind: string, payload: unknown): TMailContent | null => {
   switch (kind) {
     case ENotificationKind.RoleAssignedControl: {
       const notice = roleAssignedSchema.parse(payload);
@@ -464,6 +479,13 @@ const composeOrganisationControlMail = (kind: string, payload: unknown): TMailCo
         notice,
         `bỏ trưởng phòng của ${notice.departmentName} tại ${notice.companyName}`,
       );
+    }
+    case ENotificationKind.DepartmentHeadWithoutRole: {
+      const notice = departmentHeadWithoutRoleSchema.parse(payload);
+      return {
+        subject: TASK_SUBJECT,
+        text: `${notice.actor} vừa đặt ${notice.headName} làm trưởng phòng ${notice.departmentName} tại ${notice.companyName}. Người này chưa giữ vai trò Quản lý. Hãy gán vai trò Quản lý nếu cần`,
+      };
     }
     case ENotificationKind.DepartmentHrFlagSetControl: {
       const notice = departmentHrFlagSetSchema.parse(payload);
@@ -744,7 +766,7 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeSecurityMail(kind, payload) ??
     composeAccountControlMail(kind, payload) ??
     composeRoleControlMail(kind, payload) ??
-    composeOrganisationControlMail(kind, payload) ??
+    composeOrganisationMail(kind, payload) ??
     composePartnerMail(kind, payload) ??
     composeCatalogueMail(kind, payload) ??
     composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??

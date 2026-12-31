@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { ConfirmQuestionDialog } from '@/features/approval';
+import { useOpenDialog } from '@/lib';
 import {
   BREAKPOINT_QUERIES,
   Button,
@@ -12,7 +14,7 @@ import {
   useMediaQuery,
 } from '@mindra-ui';
 
-import { useDepartmentStatusWrites } from '../hooks';
+import { useDepartmentStatusWrites } from '../use-department-status-writes';
 import { DeleteDepartmentDialog } from './delete-department-dialog';
 import { DepartmentHistoryDialog } from './department-history-dialog';
 import styles from './department.module.css';
@@ -41,16 +43,17 @@ interface IDepartmentAction {
   /** A tablet keeps it as a button; the others fold into "…" (Figma 736:295490). */
   isKept: boolean;
   disabled?: boolean;
+  isBusy?: boolean;
   run: () => void;
 }
 
-type TOpenDialog = 'history' | 'edit' | 'delete' | null;
+type TDialog = 'history' | 'edit' | 'delete';
 
 /**
  * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173, 824:13910). A button shows exactly
  * when the backend says the viewer may use it now: the tree's `canCreate`, the selected row's
  * `actions`; "Lịch sử thay đổi" for any selected row. "Dùng lại" takes the place of "Ngừng dùng"
- * on an inactive row. A stop or a reuse acts at once and answers with a toast.
+ * on an inactive row. A stop is checked, then asked about; a reuse acts at once (step 5).
  */
 export const DepartmentActions = ({
   selected,
@@ -61,11 +64,17 @@ export const DepartmentActions = ({
 }: IDepartmentActionsProps) => {
   const { t } = useTranslation('department');
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
-  const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
+  // With the row it was opened on: a dialog outlives its row leaving the search, the filter or the
+  // tree, and a delete left before its answer is still told.
+  const { dialog, open, close, finish } = useOpenDialog<TDialog>();
+  const [department, setDepartment] = useState<IDepartmentTreeRow | null>(null);
   const status = useDepartmentStatusWrites();
   const can = selected?.actions;
-  const close = (): void => setOpenDialog(null);
-  const open = (dialog: TOpenDialog) => () => setOpenDialog(dialog);
+  const openFor = (next: TDialog) => () => {
+    if (!selected) return;
+    setDepartment(selected);
+    open(next);
+  };
 
   const offered: (IDepartmentAction | false | undefined)[] = [
     selected && {
@@ -73,14 +82,14 @@ export const DepartmentActions = ({
       label: t('action.history'),
       variant: 'outline',
       isKept: false,
-      run: open('history'),
+      run: openFor('history'),
     },
     can?.canEdit && {
       id: 'edit',
       label: t('action.edit'),
       variant: 'outline',
       isKept: false,
-      run: open('edit'),
+      run: openFor('edit'),
     },
     can?.canDeactivate &&
       selected && {
@@ -89,7 +98,8 @@ export const DepartmentActions = ({
         variant: 'outline',
         isKept: false,
         disabled: status.isPending,
-        run: () => status.deactivate(selected),
+        isBusy: status.isChecking,
+        run: () => status.askDeactivate(selected),
       },
     can?.canReactivate &&
       selected && {
@@ -105,7 +115,7 @@ export const DepartmentActions = ({
       label: t('action.delete'),
       variant: 'destructive',
       isKept: true,
-      run: open('delete'),
+      run: openFor('delete'),
     },
     canCreate && {
       id: 'create',
@@ -140,6 +150,7 @@ export const DepartmentActions = ({
       {buttons.map((action) => (
         <Button
           key={action.id}
+          aria-busy={action.isBusy}
           disabled={action.disabled}
           onClick={action.run}
           variant={action.variant}
@@ -147,30 +158,40 @@ export const DepartmentActions = ({
           {action.label}
         </Button>
       ))}
-      {selected ? (
+      {department ? (
         <>
           <DepartmentHistoryDialog
-            department={selected}
-            isOpen={openDialog === 'history'}
+            department={department}
+            isOpen={dialog === 'history'}
             onClose={close}
           />
           <EditDepartmentDialog
-            department={selected}
-            isOpen={openDialog === 'edit'}
+            department={department}
+            isOpen={dialog === 'edit'}
             onClose={close}
             onSaved={onEdited}
           />
           <DeleteDepartmentDialog
-            department={selected}
-            isOpen={openDialog === 'delete'}
+            department={department}
+            isOpen={dialog === 'delete'}
             onClose={close}
+            onRefused={finish}
+            // With another dialog open by now, the row it is about stays selected.
             onDeleted={() => {
-              close();
-              onDeleted();
+              if (finish()) onDeleted();
             }}
           />
         </>
       ) : null}
+      <ConfirmQuestionDialog
+        confirmLabel={t('action.deactivate')}
+        consequence={t('deactivate.description')}
+        isOpen={status.question.department !== null}
+        isPending={status.question.isPending}
+        onCancel={status.question.onClose}
+        onConfirm={status.question.onConfirm}
+        question={t('deactivate.title', { name: status.question.department?.name })}
+      />
     </div>
   );
 };

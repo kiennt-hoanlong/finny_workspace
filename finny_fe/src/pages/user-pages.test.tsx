@@ -6,14 +6,14 @@ import {
   EUserAccountStatus,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
-import { makeQueryClient } from '@/lib';
+import { hasUnsavedChanges, makeQueryClient } from '@/lib';
 import {
   mindraFixture,
   server,
@@ -22,6 +22,7 @@ import {
   userDetailFixture,
   userListItemFixture,
   userLockResultFixture,
+  userPageFixture,
 } from '@/test-utils';
 
 import { routes } from '../router';
@@ -153,7 +154,7 @@ describe('user pages', () => {
     expect(screen.queryByRole('button', { name: 'Thêm người dùng' })).not.toBeInTheDocument();
   });
 
-  it('adds a user in a dialog over the list, then opens the new account (H04)', async () => {
+  it('adds a user in a dialog over the list, then opens the roles of the new account (H04, H61)', async () => {
     const router = renderApp('/system/users', [VIEW, CREATE]);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Thêm người dùng' }));
@@ -164,13 +165,43 @@ describe('user pages', () => {
     await userEvent.type(screen.getByLabelText('Họ và tên'), 'Trưởng bộ phận QC');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
+    const result = await screen.findByRole('dialog', { name: 'Đã thêm tài khoản' });
+    expect(router.state.location.pathname).toBe('/system/users');
+    await userEvent.click(within(result).getByRole('button', { name: 'Gán vai trò' }));
+
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/system/users/${userDetailFixture.id}`),
     );
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      /^Đã tạo tài khoảnĐã tạo tài khoản Trưởng bộ phận QC\. Mật khẩu tạm đã gửi tới qc@mindra\.vn, hạn dùng đến \d{2}:00 0\d\/01\/2027$/,
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Vai trò theo pháp nhân' })).toHaveFocus(),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the list, read again, on Esc after adding, and starts the next form empty (H62)', async () => {
+    renderApp('/system/users', [VIEW, CREATE]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm người dùng' }));
+    await userEvent.type(screen.getByLabelText('Email'), 'moi@mindra.vn');
+    await userEvent.type(screen.getByLabelText('Họ và tên'), 'Người mới');
+    server.use(
+      http.get('*/api/backend/users', () =>
+        HttpResponse.json({
+          ...userPageFixture,
+          items: [{ ...userListItemFixture, id: 'u-moi', name: 'Người mới' }],
+        }),
+      ),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    fireEvent(
+      await screen.findByRole('dialog', { name: 'Đã thêm tài khoản' }),
+      new Event('cancel', { cancelable: true }),
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(await within(table).findByRole('link', { name: 'Người mới' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm người dùng' }));
+    expect(screen.getByLabelText('Email')).toHaveValue('');
   });
 
   it('closes the add dialog on "Hủy" and stays on the list', async () => {
@@ -180,6 +211,96 @@ describe('user pages', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/system/users');
+  });
+
+  describe('leaving the form with typed data (mục 6 dòng 19 g; TASK-1424)', () => {
+    const LEAVE = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
+    const PATH = `/system/users/${userDetailFixture.id}`;
+    const phone = async () => screen.findByLabelText('Số điện thoại');
+
+    /** The profile, the account, then the profile again and Back: both ways lead somewhere. */
+    const openEdit = async () => {
+      server.use(
+        http.get('*/api/backend/users/:id', () =>
+          HttpResponse.json({
+            ...userDetailFixture,
+            actions: { ...userDetailFixture.actions, canEdit: true },
+          }),
+        ),
+      );
+      const router = renderApp('/profile', [VIEW, code(EPermissionAction.Update)]);
+      await screen.findByRole('heading', { level: 1, name: 'Hồ sơ của tôi' });
+      await act(async () => router.navigate(PATH));
+      await act(async () => router.navigate('/profile'));
+      await act(async () => router.navigate(-1));
+      await userEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+      await userEvent.clear(await phone());
+      await userEvent.type(await phone(), '0987 111 222');
+      return router;
+    };
+    const answer = async (name: string): Promise<void> => {
+      const question = await screen.findByRole('dialog', { name: LEAVE });
+      await userEvent.click(within(question).getByRole('button', { name }));
+    };
+
+    it.each([
+      ['Back', -1, 'H51'],
+      ['Forward', 1, 'H52'],
+    ])('%s asks; "Ở lại" keeps the form, "Vẫn rời đi" leaves (%s, %s)', async (_, delta) => {
+      const router = await openEdit();
+
+      await act(async () => router.navigate(delta));
+      await answer('Ở lại');
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument(),
+      );
+      expect(router.state.location.pathname).toBe(PATH);
+      expect(await phone()).toHaveValue('0987 111 222');
+
+      await act(async () => router.navigate(delta));
+      await answer('Vẫn rời đi');
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Hồ sơ của tôi' }),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/profile');
+      expect(hasUnsavedChanges()).toBe(false);
+    });
+
+    it('F5 shows the warning of the browser, only while something is typed (H53)', async () => {
+      const isHeld = (): boolean =>
+        !fireEvent(window, new Event('beforeunload', { cancelable: true }));
+      await openEdit();
+      expect(isHeld()).toBe(true);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      await answer('Vẫn rời đi');
+
+      expect(screen.queryByLabelText('Số điện thoại')).not.toBeInTheDocument();
+      expect(isHeld()).toBe(false);
+    });
+
+    it('"Hủy" and Esc of "Thêm người dùng" ask once an email is typed, not before (H54)', async () => {
+      renderApp('/system/users', [VIEW, CREATE]);
+      const add = await screen.findByRole('button', { name: 'Thêm người dùng' });
+      await userEvent.click(add);
+      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+
+      await userEvent.click(add);
+      await userEvent.type(await screen.findByLabelText('Email'), 'qc@mindra.vn');
+      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      await answer('Ở lại');
+      expect(screen.getByLabelText('Email')).toHaveValue('qc@mindra.vn');
+
+      fireEvent(
+        screen.getByRole('dialog', { name: 'Thêm người dùng' }),
+        new Event('cancel', { cancelable: true }),
+      );
+      await answer('Vẫn rời đi');
+      expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+    });
   });
 
   it('keeps the list from someone without View on FIN-01 (R15)', async () => {

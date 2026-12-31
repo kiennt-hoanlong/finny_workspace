@@ -18,7 +18,7 @@ import {
 type TMailContent = Pick<INoticeContent, 'subject' | 'text'>;
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
-const TASK_SUBJECT = 'Finny: việc cần xử lý';
+export const TASK_SUBJECT = 'Finny: việc cần xử lý';
 const APPROVAL_SUBJECT = 'Finny: yêu cầu xác nhận';
 
 const isoMoment = z.iso.datetime();

@@ -621,11 +621,16 @@ describe('Back over two visits of the profile in a row (FIN-01 UC 4.2, E10)', ()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('closes it and forgets what was typed once the user leaves anyway', async () => {
+  it('keeps it once something is typed (E17), and forgets that once the user leaves anyway', async () => {
     const { router } = await openChange();
     await userEvent.type(screen.getByLabelText('Mật khẩu hiện tại'), 'a');
     await act(async () => router.navigate(-1));
-    await userEvent.click(screen.getByRole('button', { name: 'Vẫn rời đi' }));
+
+    // The page is the same: nothing is left, so nothing is asked and nothing is lost.
+    expect(screen.queryByRole('button', { name: 'Vẫn rời đi' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Mật khẩu hiện tại')).toHaveValue('a');
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));

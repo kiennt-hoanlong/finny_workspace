@@ -1,17 +1,21 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  EAuditObjectType,
   ECatalogStatus,
   EDefaultAccountScope,
   EEntryLineRole,
   EEntrySide,
   IDefaultAccount,
   IDefaultAccountInput,
+  IUpdateDefaultAccountInput,
 } from '@finny/shared';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { diffFields } from '../../common/rules/diff-fields';
 import { PrismaService } from '../../database/prisma.service';
+import { IVersionedRecord, RecordVersionsService } from '../access-control/record-versions.service';
 import { AccountLinksService } from '../accounts/account-links.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { VoucherTypeReadsService } from '../voucher-types/voucher-type-reads.service';
@@ -24,7 +28,6 @@ import {
 import {
   findAccountConflict,
   findMissingField,
-  findStatusConflict,
   findVoucherTypeConflict,
   IDefaultAccountConflict,
 } from './default-account.rules';
@@ -57,6 +60,15 @@ const requireFields = (input: IDefaultAccountInput): TFilledInput => {
   );
 };
 
+/** As the log names it. An edit that changes the scope is logged under the company it goes to. */
+const versionOf = (row: TDefaultAccountRow): IVersionedRecord => ({
+  objectType: EAuditObjectType.DefaultAccount,
+  objectId: row.id,
+  isAnyCompany: true,
+  names: [row.voucherType?.code ?? '', row.lineRole],
+  updatedAt: row.updatedAt,
+});
+
 /** The columns of a row as saved. */
 const composeData = (input: TFilledInput, companyId: string) => ({
   companyId: input.scope === EDefaultAccountScope.Company ? companyId : null,
@@ -79,6 +91,7 @@ export class DefaultAccountWritesService {
     private readonly reads: DefaultAccountReadsService,
     private readonly accounts: AccountLinksService,
     private readonly voucherTypes: VoucherTypeReadsService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /** Bước 3: saved Đang dùng. */
@@ -111,15 +124,28 @@ export class DefaultAccountWritesService {
   /** Bước 6: every field; the status stays (QT-93 g). */
   async update(
     id: string,
-    input: IDefaultAccountInput,
+    { expectedUpdatedAt, ...input }: IUpdateDefaultAccountInput,
     context: IAuditContext,
   ): Promise<IDefaultAccount> {
     const companyId = workingCompanyOf(context);
     await this.saving(async (tx) => {
       const row = await findDefaultAccountRow(tx, id, companyId);
       const filled = requireFields(input);
-      await this.assertSavable(tx, filled, companyId, row);
       const data = composeData(filled, companyId);
+      const { after } = diffFields(composeDefaultAccountValues(row), data);
+      const isSame = Object.keys(after).length === 0;
+      if (
+        (await this.versions.assertFresh(
+          tx,
+          versionOf(row),
+          expectedUpdatedAt,
+          context,
+          isSame,
+        )) === 'repeat'
+      ) {
+        return;
+      }
+      await this.assertSavable(tx, filled, companyId, row);
       await tx.defaultAccount.update({ where: { id }, data });
       await this.auditLog.record(
         tx,
@@ -137,26 +163,52 @@ export class DefaultAccountWritesService {
   }
 
   /** Bước 5, after the question of QT-93 d. */
-  deactivate(id: string, context: IAuditContext): Promise<IDefaultAccount> {
-    return this.move(id, Active, Inactive, context);
+  deactivate(
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<IDefaultAccount> {
+    return this.move(id, [Active, Inactive], expectedUpdatedAt, context);
   }
 
   /** Bước 5: no question first. */
-  reactivate(id: string, context: IAuditContext): Promise<IDefaultAccount> {
-    return this.move(id, Inactive, Active, context);
+  reactivate(
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<IDefaultAccount> {
+    return this.move(id, [Inactive, Active], expectedUpdatedAt, context);
   }
 
-  /** QT-93 e: a second command finds the row moved and changes nothing. */
+  /** FIN-01 mục 6 dòng 12: a second command finds the row moved and changes nothing. */
   private async move(
     id: string,
-    from: ECatalogStatus,
-    to: ECatalogStatus,
+    [from, to]: [ECatalogStatus, ECatalogStatus],
+    expectedUpdatedAt: string,
     context: IAuditContext,
   ): Promise<IDefaultAccount> {
     const companyId = workingCompanyOf(context);
     await this.prisma.serializable(async (tx) => {
       const row = await findDefaultAccountRow(tx, id, companyId);
-      refuse(findStatusConflict(row.status, from));
+      const verdict = await this.versions.assertMove(
+        tx,
+        versionOf(row),
+        expectedUpdatedAt,
+        context,
+        {
+          current: row.status,
+          from,
+          to,
+          alreadyDone: () =>
+            defaultAccountRefusal({
+              code: EApiErrorCode.DefaultAccountStatusChanged,
+              mentions: [],
+            }),
+        },
+      );
+      if (verdict === 'repeat') {
+        return;
+      }
       await tx.defaultAccount.update({ where: { id }, data: { status: to } });
       await this.auditLog.record(
         tx,

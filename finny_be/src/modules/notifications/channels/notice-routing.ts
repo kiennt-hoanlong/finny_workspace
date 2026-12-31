@@ -30,6 +30,10 @@ const GROUPS: Partial<Record<TNotificationKind, ENoticeGroup>> = {
   [ENotificationKind.RepeatedWrongPasswords]: Task,
   [ENotificationKind.PasswordChanged]: Task,
   [ENotificationKind.ResignationRecorded]: Task,
+  // FIN-01 Bảng 3.3c: something to do about a head, an advance, or an account to unlock.
+  [ENotificationKind.DepartmentHeadWithoutRole]: Task,
+  [ENotificationKind.LeaverAdvance]: Task,
+  [ENotificationKind.ResignationMistaken]: Task,
   [ENotificationKind.JobFailed]: Task,
   [ENotificationKind.CustodianRoleRemoved]: Task,
   [ENotificationKind.CustodianIneligible]: Task,

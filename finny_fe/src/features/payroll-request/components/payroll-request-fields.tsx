@@ -1,8 +1,14 @@
-import { BANK_ACCOUNT_HOLDER_MAX_LENGTH, PAYROLL_REQUEST_REASON_MAX_LENGTH } from '@finny/shared';
+import {
+  BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+  isForeignBank,
+  PAYROLL_REQUEST_REASON_MAX_LENGTH,
+} from '@finny/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { ChoiceReadNotice } from '@/features/approval';
 import { bankListOptions } from '@/features/partner';
+import { getErrorTextKey, useKeptRead } from '@/lib';
 import {
   Field,
   FieldError,
@@ -50,11 +56,17 @@ export const PayrollReasonField = ({ form, errorOf }: IPayrollRequestFieldsProps
   );
 };
 
-/** The new account (Bảng 4.8b rows 3 to 5, QT-44.1): bank, number, holder. */
+/**
+ * The new account (Bảng 4.8b rows 3 to 5, QT-44.1): bank, number, holder. The banks read stay to pick
+ * from; banks never read are said here, in the form, which keeps what is typed.
+ */
 export const PayrollAccountFields = ({ form, errorOf }: IPayrollRequestFieldsProps) => {
   const { t } = useTranslation('payrollRequest');
-  const { data: banks = [], error: banksError } = useQuery(bankListOptions);
-  if (banksError) throw banksError;
+  const { t: tCommon } = useTranslation('common');
+  const bankList = useKeptRead(useQuery(bankListOptions), { isKeptWhenRefused: true });
+  // QT-44.1 a: a payroll account is never at "Ngân hàng nước ngoài".
+  const banks = bankList.data?.filter((bank) => !isForeignBank(bank)) ?? [];
+  const isBankListLost = bankList.failure !== null || bankList.waiting === 'offline';
   const bankError = errorOf('bankId');
   const numberError = errorOf('accountNo');
   const holderError = errorOf('holder');
@@ -77,23 +89,32 @@ export const PayrollAccountFields = ({ form, errorOf }: IPayrollRequestFieldsPro
           ))}
         </Select>
         <FieldError>{bankError}</FieldError>
+        {isBankListLost ? (
+          <ChoiceReadNotice
+            describeError={(error) => tCommon(getErrorTextKey(error))}
+            reads={[bankList]}
+          />
+        ) : null}
       </Field>
       <Field data-invalid={Boolean(numberError)}>
         <FieldLabel htmlFor={idOf('accountNo')}>{t('field.accountNo')}</FieldLabel>
         <Input
           aria-invalid={numberError ? true : undefined}
           id={idOf('accountNo')}
-          inputMode="numeric"
           {...form.register('accountNo')}
         />
         <FieldError>{numberError}</FieldError>
       </Field>
       <Field data-invalid={Boolean(holderError)}>
         <FieldLabel htmlFor={idOf('holder')}>{t('field.holder')}</FieldLabel>
-        <Input
+        <LimitedInput
           aria-invalid={holderError ? true : undefined}
           id={idOf('holder')}
           maxLength={BANK_ACCOUNT_HOLDER_MAX_LENGTH}
+          cutNote={tCommon('input.cut', {
+            field: t('field.holder'),
+            max: BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+          })}
           {...form.register('holder')}
         />
         <FieldError>{holderError}</FieldError>

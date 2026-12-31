@@ -122,6 +122,59 @@ WHERE u."isEmergencyLocked" <> (
 
 Mở `psql` trên máy chủ bằng `docker compose -p finny-infra-<env> -f infra/docker-compose.yml --env-file .env exec postgres psql -U finny -d finny`, rồi dán câu lệnh.
 
+### Sau khi quay về bản backend trước `20261229040000_fin13_line_employee_name_log` rồi lên lại
+
+Cột `journal_entry_lines.employeeNameLogSeq` cho biết nhân viên trên dòng bút toán mang họ tên nào lúc ghi sổ (FIN-01 QT-21 l). Bản backend trước migration này không ghi cột đó: bút toán ghi sổ trong lúc nó chạy, của người đã từng đổi tên trước đó, sẽ hiện họ tên đầu tiên của người ấy; dòng bút toán được sửa sang nhân viên khác trong lúc đó cũng hiện sai họ tên. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Đây là câu của chính migration `20261229040100_fin13_line_employee_name_backfill`: chỉ sửa dòng còn trống hoặc còn giữ giá trị của nhân viên cũ, chạy nhiều lần cũng không sao. Đo trên 540.000 dòng, 5.000 nhân viên, 18.000 lần sửa bút toán: khoảng 6 giây. Một trường hợp câu lệnh không sửa được: trong lúc bản cũ chạy, bút toán được sửa sang người khác rồi sửa về đúng người ban đầu; dòng đó giữ họ tên lúc ghi lần đầu.
+
+```sql
+WITH "found" AS (
+  -- Who was on each line when an amendment found it.
+  SELECT r."id" AS "revisionId", b ->> 'id' AS "lineId", b -> 'employee' ->> 'id' AS "employeeId"
+  FROM "journal_entry_revisions" AS r
+  CROSS JOIN LATERAL jsonb_array_elements(r."before" -> 'lines') AS b
+  WHERE r."kind" = 'AMEND'
+), "put_on" AS (
+  -- The last amendment that found the line without the employee it has now: it put them there.
+  SELECT line."id" AS "lineId", max(r."editedAt") AS "at"
+  FROM "journal_entry_revisions" AS r
+  JOIN "journal_entry_lines" AS line
+    ON line."journalEntryId" = r."journalEntryId" AND line."employeeId" IS NOT NULL
+  LEFT JOIN "found"
+    ON "found"."revisionId" = r."id"
+   AND "found"."lineId" = line."id"
+   AND "found"."employeeId" = line."employeeId"
+  WHERE r."kind" = 'AMEND' AND "found"."revisionId" IS NULL
+  GROUP BY line."id"
+), "first_posted" AS (
+  -- An amendment moves `postedAt`: the first posting is on the first revision.
+  SELECT "journalEntryId", min("previousPostedAt") AS "at"
+  FROM "journal_entry_revisions"
+  GROUP BY "journalEntryId"
+), "renamed" AS (
+  SELECT posted."id", max(a."seq") AS "seq"
+  FROM "journal_entry_lines" AS posted
+  JOIN "journal_entries" AS e ON e."id" = posted."journalEntryId" AND e."postedAt" IS NOT NULL
+  LEFT JOIN "put_on" ON "put_on"."lineId" = posted."id"
+  LEFT JOIN "first_posted" ON "first_posted"."journalEntryId" = e."id"
+  JOIN "audit_logs" AS a
+    ON a."objectType" = 'EMPLOYEE'
+   AND a."objectId" = posted."employeeId"
+   AND a."action" = 'UPDATE'
+   AND a."before" ? 'fullName'
+   AND a."occurredAt" <= COALESCE("put_on"."at", "first_posted"."at", e."postedAt")
+  GROUP BY posted."id"
+)
+UPDATE "journal_entry_lines" AS l
+SET "employeeNameLogSeq" = "renamed"."seq"
+FROM "renamed"
+WHERE l."id" = "renamed"."id"
+  -- Empty, or left from the employee the line had before.
+  AND NOT EXISTS (
+    SELECT 1 FROM "audit_logs" AS own
+    WHERE own."seq" = l."employeeNameLogSeq" AND own."objectId" = l."employeeId"
+  );
+```
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:
@@ -340,7 +393,7 @@ Danh mục nạp sẵn (loại chứng từ, tài khoản...) do migration ghi v
 
 Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị cũ, dòng nào đúng rồi thì để yên. Người dùng vẫn dùng Finny bình thường trong lúc lệnh chạy; ai đang mở biểu mẫu sửa dòng gắn, nghiệp vụ mẫu hoặc dòng tra mà lệnh vừa đổi thì bấm Lưu sẽ nhận câu dữ liệu đã đổi, phải tải lại.
 
-**Lệnh làm gì:** bảy bước, theo thứ tự.
+**Lệnh làm gì:** chín bước, theo thứ tự.
 
 | Bước | Đổi gì (trên database chưa ai sửa) |
 | --- | --- |
@@ -351,6 +404,8 @@ Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị c
 | `sample-entries-23-12` | nghiệp vụ mẫu dùng 1111, 1121, 3341: 29 dòng |
 | `cash-flow-mappings-23-12` | thêm dòng nối chỉ tiêu lưu chuyển tiền: 11 dòng |
 | `misa-lookup-23-12` | tài khoản Finny của bảng tra tài khoản MISA cũ: 7 dòng (lần chạy thử đầu tiên chỉ báo 5, xem bước 2) |
+| `linked-employee-names` | hồ sơ nhân viên đã nối tài khoản mà còn họ tên cũ thì lấy họ tên của tài khoản (TASK-1419). Số dòng tùy dữ liệu; chứng từ đã ghi giữ họ tên cũ |
+| `hr-department-flag` | Bộ phận Nhân sự của Hoàn Long mang dấu Là Bộ phận Nhân sự: 0 hoặc 1 dòng |
 
 Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Chạy lệnh ngay sau khi deploy.
 
@@ -376,25 +431,27 @@ Kết quả in ra có dạng:
 ```
 CHẠY THỬ: chỉ xem, không ghi gì vào database.
 
-Bước 1/7: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/9: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Sẽ đổi: Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có
 
-Bước 2/7: account-attributes. Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản
+Bước 2/9: account-attributes. Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản
   Sẽ đổi: Tài khoản 1281, Kỳ hạn: Không tách -> Tách, có Tương đương tiền; Nguồn ngày đến hạn: trống -> Danh sách tiền gửi có kỳ hạn
   ... (32 dòng nữa)
 
-Bước 3/7: account-chart-23-12. Tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122
+Bước 3/9: account-chart-23-12. Tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122
   Sẽ đổi: Tài khoản 1381, Tính chất số dư: Lưỡng tính -> Dư Nợ
   ... (7 dòng nữa)
   Lưu ý: Kiểm trùng số hiệu: 5112, 5118, 215121, 215122 chưa trùng tài khoản nào
 
 ... (bước 4 đến 6)
 
-Bước 7/7: misa-lookup-23-12. Tài khoản Finny của bảng tra tài khoản MISA cũ
+Bước 7/9: misa-lookup-23-12. Tài khoản Finny của bảng tra tài khoản MISA cũ
   Sẽ đổi: Tài khoản MISA cũ 334, Tài khoản Finny: trống -> 3341
   ... (4 dòng nữa)
   Không tìm thấy: Tài khoản 5112, đích của dòng tra tài khoản MISA cũ 5112 (bước account-chart-23-12 thêm tài khoản này)
   Không tìm thấy: Tài khoản 5118, đích của dòng tra tài khoản MISA cũ 5118 (bước account-chart-23-12 thêm tài khoản này)
+
+... (bước 8 và 9)
 
 TỔNG KẾT: sẽ đổi 109 dòng, giữ nguyên 0 dòng người dùng đã sửa, 0 dòng đã đúng, 2 dòng không tìm thấy, 0 dòng chưa đổi được. Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".
 ```
@@ -431,10 +488,10 @@ Các dòng `Sẽ đổi` nay ghi là `Đã đổi`. Mỗi dòng được đổi 
 Chạy thử lần nữa (bước 1). Tổng kết phải ghi `không còn gì để đổi`:
 
 ```
-Bước 1/7: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/9: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Đã đúng: Loại chứng từ PCT, ô Mẫu tự thiết kế đã là Có
 
-... (bước 2 đến 7, mỗi dòng Đã đúng)
+... (bước 2 đến 9, mỗi dòng Đã đúng)
 
 TỔNG KẾT: không còn gì để đổi. Giữ nguyên 0 dòng người dùng đã sửa, 111 dòng đã đúng, 0 dòng không tìm thấy, 0 dòng chưa đổi được.
 ```
@@ -494,10 +551,14 @@ Không cần khôi phục database khi lệnh báo lỗi. Bản sao lưu `pre-se
 
 ## 14. Lệnh quản trị theo văn bản
 
-Lệnh do đội phát triển chạy tay trên máy chủ, theo một văn bản giấy do Tổng giám đốc ký (FIN-01 QT-48, QT-48a, QT-48b, Bảng 3.4). Hiện lệnh làm được **một việc: mở khóa tài khoản quản trị viên** (`--job unlock`). Dùng khi:
+Lệnh do đội phát triển chạy tay trên máy chủ, theo một văn bản giấy do Tổng giám đốc ký (FIN-01 QT-48, QT-48a, QT-48b, Bảng 3.4). Lệnh làm được bốn trong năm việc của QT-48a; việc đổi email chưa có.
 
-- tài khoản bị Tổng giám đốc **khóa khẩn**: đây là cách duy nhất để mở, trên màn hình không có nút Mở khóa;
-- pháp nhân **không còn quản trị viên nào đang hoạt động** để mở khóa trên màn hình, hoặc văn bản ghi những người còn lại quên mật khẩu hay vắng mặt dài.
+| `--job` | Việc | Dùng khi |
+| --- | --- | --- |
+| `unlock` | mở khóa tài khoản quản trị viên | tài khoản bị Tổng giám đốc **khóa khẩn** (cách duy nhất để mở), hoặc pháp nhân không còn quản trị viên nào mở khóa được trên màn hình |
+| `reissue-password` | cấp lại mật khẩu tạm cho quản trị viên | quản trị viên quên mật khẩu và không còn quản trị viên nào khác cấp lại được |
+| `grant-admin` | giao quyền quản trị | pháp nhân không còn quản trị viên nào đăng nhập được |
+| `assign-ceo` | gán vai trò Tổng giám đốc | gán Tổng giám đốc sau khi cài đặt: không làm được trên màn hình |
 
 Ví dụ viết cho môi trường `dev`, chạy trong `~/app`. Môi trường chạy bằng `docker-compose.prod.yml` thì thay phần đầu bằng `docker compose -f docker-compose.prod.yml exec be`.
 
@@ -508,30 +569,42 @@ docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exe
   --email quantri@mindra.vn --company MDR
 ```
 
+Các việc khác giữ nguyên phần đầu và các tham số của văn bản, chỉ thay phần dưới:
+
+```bash
+--job reissue-password --email quantri@mindra.vn --company MDR --admins-unavailable forgot-password
+--job grant-admin --email chienluoc@hoanlong.vn --company MDR --remove-role HL:ACCOUNTANT
+--job grant-admin --email nguoi.moi@mindra.vn --name "Họ tên người mới" --company MDR
+--job assign-ceo --email giamdoc@mindra.vn --company HL --company MDR
+```
+
 | Tham số | Nhập gì |
 | --- | --- |
-| `--job` | việc cần làm; hiện chỉ có `unlock` |
-| `--run-by`, `--signed-by` | họ tên người chạy lệnh và người ký; không ai trong hai người được trùng họ tên với chủ tài khoản |
+| `--job` | việc cần làm, một trong bốn việc ở trên |
+| `--run-by`, `--signed-by` | họ tên người chạy lệnh và người ký; không ai trong hai người được trùng họ tên với người được giao |
 | `--document-no`, `--document-date` | số và ngày văn bản; ngày viết `YYYY-MM-DD` |
 | `--email` | email của người được giao |
-| `--company` | mã pháp nhân ghi trong văn bản; nhiều pháp nhân thì lặp lại tham số |
-| `--admins-unavailable` | chỉ nhập khi văn bản ghi rõ quản trị viên còn lại quên mật khẩu (`forgot-password`) hoặc vắng mặt dài (`long-absence`). Không cần cho tài khoản bị khóa khẩn |
+| `--company` | mã pháp nhân ghi trong văn bản, đúng chữ hoa chữ thường; nhiều pháp nhân thì lặp lại tham số |
+| `--admins-unavailable` | chỉ nhập khi văn bản ghi rõ quản trị viên quên mật khẩu (`forgot-password`) hoặc vắng mặt dài (`long-absence`). Không cần khi mở khóa tài khoản bị khóa khẩn và khi gán Tổng giám đốc |
+| `--name` | chỉ cho `grant-admin`: họ tên người được giao khi người đó chưa có tài khoản, lệnh sẽ thêm tài khoản. Email đã có tài khoản thì lệnh dùng họ tên của tài khoản và bỏ qua tham số này |
+| `--remove-role` | chỉ cho `grant-admin`, `assign-ceo`: vai trò cần gỡ, viết `<mã pháp nhân>:<vai trò>`, mỗi vai trò lặp lại một lần. Vai trò: `REQUESTER` (Người lập phiếu), `ACCOUNTANT` (Kế toán), `CHIEF_ACCOUNTANT` (Kế toán trưởng), `MANAGER` (Quản lý), `CEO` (Tổng giám đốc), `COMPANY_ADMIN` (Quản trị), `REPORT_VIEWER` (Xem báo cáo), `CASHIER` (Thủ quỹ), `HR` (Nhân sự) |
 
-- **Trước khi chạy**, đối chiếu bản giấy: người ký có đúng là Tổng giám đốc theo QT-48a a không. Lệnh không kiểm việc này, chỉ lưu lại họ tên người ký.
-- **Khi xong**, tài khoản về Đang hoạt động, chủ tài khoản nhận mật khẩu tạm mới qua email (hạn 24 giờ), mọi Tổng giám đốc đang hoạt động nhận thông báo, nhật ký ghi người chạy và văn bản. Cửa sổ lệnh không hiện mật khẩu tạm.
+- **Trước khi chạy**, đối chiếu bản giấy: người ký có đúng là Tổng giám đốc theo QT-48a a không, họ tên và email người được giao có cùng một người không. Lệnh không kiểm hai việc này.
+- **Khi xong**, mọi phiên của người được giao kết thúc, mọi Tổng giám đốc đang hoạt động nhận thông báo, nhật ký ghi người chạy và văn bản. Mật khẩu tạm mới (hạn 24 giờ) chỉ đi qua email, cửa sổ lệnh không hiện.
+- **Giao quyền quản trị** còn khóa tài khoản còn mở của người giữ vai trò Quản trị ở pháp nhân đó mà đã nghỉ việc. Quản trị viên vắng mặt dài không bị khóa và vẫn giữ vai trò. Pháp nhân đang ngừng hoạt động vẫn giao được và vẫn ngừng hoạt động.
 - **Mỗi số văn bản dùng được một lần**, không phân biệt chữ hoa, chữ thường và khoảng trắng. Lệnh dừng thì số đó chưa bị dùng: sửa đầu vào rồi chạy lại cùng số được. Các lần đã chạy xong nằm ở bảng `admin_command_runs`.
 
 | Mã thoát | Nghĩa là | Việc cần làm |
 | --- | --- | --- |
-| 0 | đã mở khóa, mọi email đã gửi | không có |
+| 0 | đã làm xong, mọi email đã gửi | không có |
 | 1 | lệnh dừng, không đổi gì; lý do hiện ở cửa sổ lệnh | sửa đầu vào, hoặc xin văn bản đúng |
-| 2 | **đã mở khóa**, số văn bản đã dùng, nhưng có email không gửi được | xem dòng hiện ra và làm theo hai mục dưới. Không chạy lại cùng số văn bản |
+| 2 | **đã làm xong**, số văn bản đã dùng, nhưng có email không gửi được | xem dòng hiện ra và làm theo các mục dưới. Không chạy lại cùng số văn bản |
 
-**"Chưa gửi được mật khẩu tạm tới ..."**: tài khoản đã mở, nhưng mật khẩu tạm không tới nơi và không có ở đâu khác; hệ thống không tự gửi lại. Sửa cấu hình thư ([mục 9](#9-gửi-email-thông-báo)), rồi:
+**"Chưa gửi được mật khẩu tạm tới ..."**: việc đã làm xong, nhưng mật khẩu tạm không tới nơi và không có ở đâu khác; hệ thống không tự gửi lại. Sửa cấu hình thư ([mục 9](#9-gửi-email-thông-báo)), rồi:
 
 - Còn quản trị viên khác đang hoạt động: người đó mở trang chi tiết của tài khoản và bấm **Cấp mật khẩu tạm**.
-- Không còn ai: cần một văn bản mới của Tổng giám đốc. **Giới hạn hiện tại:** việc "cấp lại mật khẩu tạm" của lệnh này chưa làm, và `--job unlock` không chạy được cho tài khoản không còn Đã khóa. Vì vậy phải chờ việc đó được làm; báo đội phát triển ngay.
+- Không còn ai: cần một văn bản mới của Tổng giám đốc, chạy `--job reissue-password`.
 
-**"... control notice(s) to the general directors could NOT be mailed"**: chủ tài khoản không bị ảnh hưởng. Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox` (`kind = CONTROL_ADMIN_COMMAND`, `status = FAILED`).
+**"... control notice(s) to the general directors could NOT be mailed"**: người được giao không bị ảnh hưởng. Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox` (`kind = CONTROL_ADMIN_COMMAND`, `status = FAILED`).
 
-Bốn việc còn lại của QT-48a (cấp lại mật khẩu tạm, đổi email, giao quyền quản trị, gán vai trò Tổng giám đốc) chưa có trong lệnh.
+**"... other notice(s) could NOT be mailed"**: tin cho người khác, ví dụ quản trị viên cũ vừa bị khóa hay người phụ trách nguồn tiền. Xem dòng `FAILED` trong `notification_outbox` rồi tự báo.

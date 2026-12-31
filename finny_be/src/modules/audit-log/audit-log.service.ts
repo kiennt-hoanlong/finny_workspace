@@ -52,11 +52,14 @@ export interface IAuditRejection {
   relatedCompanyIds?: string[];
 }
 
-/** What is asked of the log about one record of a company, or of the group (`null`). */
+/**
+ * What is asked of the log about one record of a company, or of the group (`null`); `undefined`
+ * asks for its lines whichever company they name, for a record that moves between the two.
+ */
 export interface ILastChangeQuery {
   objectType: EAuditObjectType;
   objectId: string;
-  companyId: string | null;
+  companyId: string | null | undefined;
   actions: readonly EAuditAction[];
   /** What else the line must hold, when the lines of `objectId` tell of several records. */
   match?: Prisma.AuditLogWhereInput;
@@ -64,10 +67,18 @@ export interface ILastChangeQuery {
 
 /** The newest line about a record: who wrote it, when, and the values it replaced. */
 export interface ILastChange {
+  seq: number;
   occurredAt: Date;
   actorId: string | null;
   actorName: string | null;
+  action: string;
+  module: string | null;
+  objectType: string;
+  objectId: string | null;
   before: Prisma.JsonValue | null;
+  after: Prisma.JsonValue | null;
+  companyId: string | null;
+  traceId: string | null;
 }
 
 const ACTIONS: ReadonlySet<string> = new Set(Object.values(EAuditAction));
@@ -151,16 +162,26 @@ export class AuditLogService {
     const line = await tx.auditLog.findFirst({
       where: { ...match, objectType, objectId, companyId, action: { in: [...actions] } },
       orderBy: { seq: 'desc' },
-      select: { occurredAt: true, actorId: true, before: true, actor: { select: { name: true } } },
+      select: {
+        seq: true,
+        occurredAt: true,
+        actorId: true,
+        action: true,
+        module: true,
+        objectType: true,
+        objectId: true,
+        before: true,
+        after: true,
+        companyId: true,
+        traceId: true,
+        actor: { select: { name: true } },
+      },
     });
-    return (
-      line && {
-        occurredAt: line.occurredAt,
-        actorId: line.actorId,
-        actorName: line.actor?.name ?? null,
-        before: line.before,
-      }
-    );
+    if (!line) {
+      return null;
+    }
+    const { actor, ...change } = line;
+    return { ...change, actorName: actor?.name ?? null };
   }
 
   /**

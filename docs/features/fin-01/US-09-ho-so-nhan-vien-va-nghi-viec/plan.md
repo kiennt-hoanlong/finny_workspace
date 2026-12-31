@@ -307,3 +307,25 @@ BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn L�
 - Tab của hồ sơ dùng `RecordHistoryPanel` của `features/record-history` như người dùng, vai trò (US-06, US-08): hai ô ngày, bảng năm cột, hai câu trống, câu khoảng ngày ngược và ngày sai, khung lỗi có nút Tải lại, `limit` 20 và `upTo` từ trang hai. Phần riêng của màn chỉ còn cách viết một dòng (`features/employee/history-format.ts`).
 - Tab Lịch sử thay đổi chỉ đọc API khi được mở, và đọc lại mỗi lần mở; thẻ Thông tin chung ẩn hẳn khi sang tab lịch sử (`.column[hidden]`).
 - Backend không đổi: route đã nhận `page`, `limit`, `upTo`. Thêm test e2e đọc 45 mốc trong lúc có người sửa (`test/support/history.ts`).
+
+## Hồ sơ vừa bị người khác xóa (MSG-CHUNG-10)
+
+Làm chung với phòng ban; cách làm và bảng ảnh hưởng ở mục cùng tên trong plan của US-07. Case R82, R83.
+
+## TASK-1463, TASK-1464: sửa mã nhân viên, ba số cá nhân ở biểu mẫu Sửa (bug, 2026-12-29)
+
+Đặc tả: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, QT-21 a, QT-21a, 4.8 luồng sửa bước 1, Bảng 3.3b, Bảng 4.8. Case H103 đến H110, E101 đến E105, E109, E113, R101 đến R106.
+
+- **Mã:** `PATCH /employees/:id` nhận thêm `code`, không bắt buộc: bỏ trống trường thì giữ mã, để biểu mẫu mở từ bản trước vẫn lưu được. Mã chỉ được kiểm khi đổi (QT-22): thiếu, ký tự, trùng; unique index quyết định khi hai người lưu cùng lúc. Không có migration.
+- **Ký tự của mã:** áp cho mã được sửa và hồ sơ nghỉ trước 2027. Khi thêm hồ sơ thường vẫn chờ TASK-1288.
+- **Ba số:** API không đổi. Máy chủ chỉ trả bản che; số đủ chỉ có qua `POST /employees/:id/reveal`, mỗi lần một dòng nhật ký. Biểu mẫu giữ số đủ riêng cho từng ô, không dùng chung với trang chi tiết, không vào cache. Lưu xong thì trang chi tiết bỏ mọi số đang hiện.
+- **Ô đã có số chiếm trọn một hàng** của biểu mẫu: nửa hàng cùng hai nút thì cắt mất 4 số cuối.
+
+| Phần khác bị chạm tới | Vì sao | Case |
+| --- | --- | --- |
+| Bút toán, sổ chi tiết (FIN-13) | Hiện mã nhân viên, đọc từ hồ sơ | H104 |
+| Lịch sử thay đổi, nhật ký | Thêm trường Mã nhân viên | H103 |
+| Báo cáo ngoại lệ hằng tháng | Thêm việc "Sửa mã nhân viên" của Bảng 3.3b | H110 |
+| Thẻ Tài khoản nhận lương ở trang chi tiết | Dùng chung nút Hiện, Ẩn | H109 |
+| Bộ lọc Phòng ban của danh sách | Dùng chung `form-options`; chỉ danh sách tài khoản đổi | H50 |
+| Ô mã tài khoản kế toán (FIN-02) | `keepDigits` chuyển sang `lib`, hành vi không đổi | Test của `features/account` |

@@ -311,6 +311,28 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       expect(mailsTo(chief.email, LOCKED_SUBJECT)).toHaveLength(1);
     });
 
+    it('H59, H60 marks a report viewer without an employee record, wherever the role is held', async () => {
+      const auditor = await createUser(app, { name: 'Kiểm toán viên' });
+      await grantRole(app, auditor.id, group.hoanLong.id, CompanyRole.REPORT_VIEWER);
+      await grantRole(app, auditor.id, group.mindra.id, CompanyRole.REQUESTER);
+      const isMarked = async (user: User): Promise<boolean> =>
+        (await detailOf(qt, user.id)).isReportViewerWithoutEmployee;
+
+      expect(await isMarked(auditor)).toBe(true);
+
+      // The role stays with the locked account (QT-10 d), so the mark does too.
+      expect((await lock(qt, auditor.id)).status).toBe(200);
+      expect(await isMarked(auditor)).toBe(true);
+
+      // A record of another company than the working one counts, even an ended one.
+      await createEmployee(app, auditor.id, group.hoanLong.id, EmployeeStatus.RESIGNED);
+      expect(await isMarked(auditor)).toBe(false);
+
+      const outsider = await createUser(app, { name: 'Người ngoài' });
+      await grantRole(app, outsider.id, group.mindra.id, CompanyRole.REQUESTER);
+      expect(await isMarked(outsider)).toBe(false);
+    });
+
     it('H15 names the company a legal representative still stands for', async () => {
       await grantRole(app, strategy.id, group.mindra.id, CompanyRole.CEO);
 

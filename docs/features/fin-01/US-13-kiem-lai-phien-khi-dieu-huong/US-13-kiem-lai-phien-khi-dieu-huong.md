@@ -33,7 +33,7 @@ user_story:
       - "Server của frontend coi mọi lỗi khi đổi token là phiên đã hết: máy chủ lỗi 5xx, 429 hay quá thời gian chờ cũng làm cookie bị xóa và người dùng bị đưa ra"
       - "Chưa có câu 6a cho đổi vai trò ở locale vi và en; màn hình đăng nhập chỉ nhận một lý do"
       - "Back sau khi đăng xuất về màn hình đăng nhập nhưng không có câu 6a (dữ liệu cũ thì đã không hiện)"
-      - "Menu bên có 10 mục chưa có route (Đề nghị & duyệt, Tiền mặt, Tiền gửi, Mua hàng, Bán hàng, Công cụ dụng cụ, Tài sản cố định, Tiền lương, Thuế, Báo cáo): bấm ra trang không tìm thấy; ô ở Trang chủ, trang Danh mục, trang Hệ thống đều có route"
+      - "Menu bên có 10 mục chưa có route (Đề nghị & duyệt (đã bỏ ở TASK-1550), Tiền mặt, Tiền gửi, Mua hàng, Bán hàng, Công cụ dụng cụ, Tài sản cố định, Tiền lương, Thuế, Báo cáo): bấm ra trang không tìm thấy; ô ở Trang chủ, trang Danh mục, trang Hệ thống đều có route"
       - "Biểu đồ 2 của sequences.md chưa có nhánh câu riêng khi đổi vai trò; bản chép UC 4.1 còn là v2.39"
       - "`useResignedSession` coi mọi lời từ chối vì nghỉ việc là 'trang đang dùng, máy chủ đã ghi nhật ký' nên không gửi lời báo mở màn hình; lời kiểm phiên bị từ chối khi trang đích chưa dựng thì máy chủ chưa ghi gì, phải phân biệt hai ca"
       - "Ba phép so danh sách lời gọi trong `finny_fe/src/router.test.tsx` (H49/E71, H52, E78/E82 của TASK-1313) sẽ đỏ khi có thêm lời kiểm phiên; hàm `resign()` ở đó chưa từ chối route mới"

@@ -1,0 +1,55 @@
+/* The print of "Rà soát quyền" (FIN-01 UC 4.12, step 5): on paper only, and alone there. */
+
+@page access-review {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+.printout {
+  display: none;
+}
+
+@media print {
+  body:has(> .printout) > :not(.printout) {
+    display: none;
+  }
+
+  .printout {
+    display: block;
+    page: access-review;
+    background: var(--mindra-background);
+    color: var(--mindra-foreground);
+  }
+
+  .header {
+    margin-bottom: var(--mindra-space-4);
+  }
+
+  .table {
+    /* Half of a collapsed border stands outside: the page would cut the right one. */
+    width: calc(100% - var(--mindra-border-width-1));
+    border-collapse: collapse;
+  }
+
+  /* The heads of the columns come back on every page. */
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tr {
+    break-inside: avoid;
+  }
+
+  .table th,
+  .table td {
+    padding: var(--mindra-space-1) var(--mindra-space-2);
+    border: var(--mindra-border-width-1) solid var(--mindra-border);
+    overflow-wrap: anywhere;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .table .date {
+    white-space: nowrap;
+  }
+}

@@ -33,6 +33,8 @@ export const ENotificationKind = {
   CompanyReactivatedControl: 'CONTROL_COMPANY_REACTIVATED',
   DepartmentHeadSetControl: 'CONTROL_DEPARTMENT_HEAD_SET',
   DepartmentHeadRemovedControl: 'CONTROL_DEPARTMENT_HEAD_REMOVED',
+  /** FIN-01 Bảng 3.3c: to the administrators, a new head without the Manager role (3e, QT-26.1 c). */
+  DepartmentHeadWithoutRole: 'DEPARTMENT_HEAD_WITHOUT_ROLE',
   DepartmentHrFlagSetControl: 'CONTROL_DEPARTMENT_HR_FLAG_SET',
   DepartmentHrFlagRemovedControl: 'CONTROL_DEPARTMENT_HR_FLAG_REMOVED',
   RoleRemovedControl: 'CONTROL_ROLE_REMOVED',
@@ -66,6 +68,10 @@ export const ENotificationKind = {
   PayrollAccountChanged: 'PAYROLL_ACCOUNT_CHANGED',
   ResignationRecorded: 'RESIGNATION_RECORDED',
   ResignationControl: 'CONTROL_RESIGNATION',
+  /** A resignation recorded while an advance is not settled (FIN-01 QT-23.3 c). */
+  LeaverAdvance: 'LEAVER_ADVANCE',
+  /** A resignation date taken back as a mistake (FIN-01 QT-23.4a d). */
+  ResignationMistaken: 'RESIGNATION_MISTAKEN',
   PayrollAccountDuplicateControl: 'CONTROL_PAYROLL_ACCOUNT_DUPLICATE',
   CompanyLostLastHolderControl: 'CONTROL_COMPANY_LOST_LAST_HOLDER',
   JobFailed: 'JOB_FAILED',
@@ -288,6 +294,14 @@ export interface IDepartmentHeadSetNotice extends IDepartmentHeadRemovedNotice {
   headName: string;
 }
 
+/** A head set who does not hold the Manager role at the company (UC 4.7, 3e). */
+export interface IDepartmentHeadWithoutRoleNotice {
+  actor: string;
+  headName: string;
+  departmentName: string;
+  companyName: string;
+}
+
 /** The mark "Là Bộ phận Nhân sự" taken off a department (QT-17 h). */
 export interface IDepartmentHrFlagRemovedNotice extends ICompanyNotice {
   departmentName: string;
@@ -439,6 +453,21 @@ export interface IResignationControlNotice extends IControlNotice {
   employeeCode: string;
   employeeName: string;
   companyName: string;
+  lastDay: string;
+}
+
+/** QT-23.3 c, Bảng 3.3c: told to the accountants. The amount is never in it. */
+export interface ILeaverAdvanceNotice {
+  employeeCode: string;
+  employeeName: string;
+  /** `YYYY-MM-DD`. */
+  lastDay: string;
+}
+
+/** QT-23.4a d, Bảng 3.3c: told to the administrators. */
+export interface IResignationMistakenNotice {
+  employeeName: string;
+  /** The date taken back, `YYYY-MM-DD`. */
   lastDay: string;
 }
 
@@ -694,6 +723,7 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyReactivatedControl]: ICompanyNotice;
   [ENotificationKind.DepartmentHeadSetControl]: IDepartmentHeadSetNotice;
   [ENotificationKind.DepartmentHeadRemovedControl]: IDepartmentHeadRemovedNotice;
+  [ENotificationKind.DepartmentHeadWithoutRole]: IDepartmentHeadWithoutRoleNotice;
   [ENotificationKind.DepartmentHrFlagSetControl]: IDepartmentHrFlagSetNotice;
   [ENotificationKind.DepartmentHrFlagRemovedControl]: IDepartmentHrFlagRemovedNotice;
   [ENotificationKind.RoleRemovedControl]: IRoleAssignedNotice;
@@ -714,6 +744,8 @@ export interface INotificationPayloads {
   [ENotificationKind.PayrollAccountChanged]: IPayrollAccountChangedNotice;
   [ENotificationKind.ResignationRecorded]: IResignationRecordedNotice;
   [ENotificationKind.ResignationControl]: IResignationControlNotice;
+  [ENotificationKind.LeaverAdvance]: ILeaverAdvanceNotice;
+  [ENotificationKind.ResignationMistaken]: IResignationMistakenNotice;
   [ENotificationKind.PayrollAccountDuplicateControl]: IPayrollAccountDuplicateNotice;
   [ENotificationKind.CompanyLostLastHolderControl]: ICompanyLostLastHolderNotice;
   [ENotificationKind.JobFailed]: IJobFailedNotice;

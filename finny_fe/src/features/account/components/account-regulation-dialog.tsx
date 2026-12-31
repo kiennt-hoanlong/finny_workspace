@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Dialog,
@@ -29,6 +30,7 @@ export const AccountRegulationDialog = ({
   onDeclare,
 }: IAccountRegulationDialogProps) => {
   const { t } = useTranslation('account');
+  useFocusAfterSend(isPending);
 
   return (
     <Dialog className={styles.dialog} onOpenChange={() => undefined} open={isOpen}>

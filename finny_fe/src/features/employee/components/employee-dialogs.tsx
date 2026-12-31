@@ -9,7 +9,7 @@ import { RehireDialog } from './rehire-dialog';
 import { ResignationDialog } from './resignation-dialog';
 import { useRefusalText } from './use-refusal-text';
 
-import type { IEmployeeDetail } from '@finny/shared';
+import type { IEmployeeDetail, IRehireRecorded } from '@finny/shared';
 
 import type { TEmployeeDialog } from './employee-actions';
 
@@ -18,8 +18,14 @@ interface IEmployeeDialogsProps {
   dialog: TEmployeeDialog | null;
   onClose: () => void;
   /** A sentence of Bảng 3.6 for the page to show once a step is saved. */
-  onDone: (notice: string, headOf?: string[]) => void;
+  onDone: (notice: string) => void;
 }
+
+/** Bảng 3.6: a locked account is told of, and "đã báo" only when an administrator was. */
+const getBackToWorkKey = ({ user, isAdministratorTold }: IRehireRecorded): string => {
+  if (!user?.isLocked) return 'done.backToWork';
+  return isAdministratorTold ? 'done.backToWorkTold' : 'done.backToWorkLocked';
+};
 
 /** The dialog the button of the record opened, one at a time. */
 export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployeeDialogsProps) => {
@@ -47,9 +53,7 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
           employee={employee}
           isChange={dialog === 'changeResignation'}
           onClose={onClose}
-          onSaved={(headOf, date) =>
-            onDone(t('done.resignationSaved', { date: day(date), code }), headOf)
-          }
+          onSaved={(date) => onDone(t('done.resignationSaved', { date: day(date), code }))}
         />
       );
     case 'rehire':
@@ -61,10 +65,10 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
           isChange={dialog === 'changeRehire'}
           isMistaken={dialog === 'markMistaken'}
           onClose={onClose}
-          onSaved={(date) =>
+          onSaved={(date, saved) =>
             onDone(
               date === null
-                ? t('done.backToWork', { code })
+                ? t(getBackToWorkKey(saved), { code })
                 : t('done.rehireSaved', { date: day(date), code }),
             )
           }

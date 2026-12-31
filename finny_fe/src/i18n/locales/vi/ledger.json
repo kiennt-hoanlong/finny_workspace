@@ -65,7 +65,7 @@
     "title": "Số dư theo đối tượng",
     "cardTitle": "Số dư theo đối tượng · {{account}}",
     "note": "Kỳ {{period}} · dòng tổng bằng số của {{account}} trên bảng cân đối số phát sinh",
-    "footnote": "Bấm số để truy vết tới sổ chi tiết và bút toán. Đối tác đã bị gộp cộng vào dòng của đối tác giữ lại.",
+    "footnote": "Bấm số để truy vết tới sổ chi tiết và bút toán. Đối tác đã bị gộp cộng vào dòng của đối tác giữ lại ở kỳ chưa khóa lúc gộp.",
     "notTracked": "Tài khoản {{account}} không theo dõi theo đối tượng. Hãy chọn tài khoản theo dõi công nợ theo đối tượng",
     "emptyTitle": "Chưa có số dư theo đối tượng",
     "emptyHint": "Chọn tài khoản theo dõi theo đối tượng, ví dụ 131, 331, 141.",

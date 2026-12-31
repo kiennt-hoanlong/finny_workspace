@@ -21,6 +21,9 @@
     },
     "cardTitle": "Legal entities",
     "count": "{{count}} legal entities · sorted by code",
+    "search": "Search by code, name or tax code",
+    "searchField": "The search box",
+    "noMatch": "No rows match the search and filters",
     "statusFilter": "Status",
     "allStatuses": "All statuses",
     "dualRoleCount": "{{count}} people",
@@ -82,26 +85,34 @@
     "currency": "Accounting currency",
     "address": "Address",
     "parent": "Parent company",
+    "parentPlaceholder": "Choose a parent company",
     "ownershipRatio": "Parent company's ownership (%)",
     "chiefAccountant": "Chief accountant",
+    "chiefAccountantPlaceholder": "Choose a chief accountant",
     "legalRepresentative": "Legal representative",
+    "legalRepresentativePlaceholder": "Choose a legal representative",
     "regime": "Accounting regime",
     "dualRole": "Dual roles allowed",
     "dualRoleHint": "Lets one person hold Accountant or Chief accountant together with Cashier, and an administrator also hold Manager, Requester",
     "evidence": "Evidence file",
     "evidenceDrop": "Drop a file here or press Choose file",
     "save": "Save",
+    "saving": "Saving…",
     "cancel": "Cancel",
     "error": {
-      "required": "{{field}} is missing. Fill in every required field",
-      "codeTaken": "This legal entity code is already used. Choose another code",
-      "taxCodeInvalid": "The tax code is not valid. Enter 10 digits, or 13 digits such as 0109876543-001",
+      "required": "{{field}} is missing. Enter it",
+      "codeTaken": "Legal entity code {{name}} already exists. Enter another legal entity code",
+      "codeInvalid": "A legal entity code takes only letters without accents, digits and - _ . Enter it again",
+      "taxCodeInvalid": "The tax code is not in the right format. Enter 10 digits, or 13 digits such as 0123456789-001",
+      "addressTooLong": "The address takes at most 500 characters. Shorten it",
       "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them",
       "taxCodeTaken": "This tax code is already declared for legal entity {{name}}. Check it again",
       "parentRequired": "No parent company is chosen. Choose an active legal entity",
       "parentCycle": "This parent company is not valid because it creates a loop between legal entities. Choose another one",
-      "ratioInvalid": "The ownership is not valid. Enter a number above 0 and at most 100, with at most two decimals. Enter it only once a parent company is chosen",
+      "ratioInvalid": "The ownership is not valid. Enter a number above 50 and at most 100, with at most two decimals. Enter it only once a parent company is chosen",
+      "ratioTooLow": "This ownership is too low for a parent company. Enter more than 50",
       "userLocked": "The account of {{name}} is locked. Choose someone else",
+      "personLeaving": "{{person}} has the resignation date {{date}} at {{company}}. Choose someone else",
       "dualRoleHoldersRemain": "Dual roles cannot be turned off: {{name}} hold a pair of roles they allow at this legal entity. Remove one of the roles first",
       "dualRoleCustodianNotCashier": "Cash source {{name}} is kept by an accountant. Change its custodian to a cashier first",
       "evidenceTooLarge": "File {{name}} is over 20 MB. Reduce its size or choose another file",
@@ -116,12 +127,13 @@
     "evidenceChoose": "Choose file",
     "evidenceHint": "PDF or image, at most 20 MB",
     "evidenceRemove": "Remove",
-    "evidenceRemoveFile": "Remove file {{name}}"
+    "evidenceRemoveFile": "Remove file {{name}}",
+    "chiefAccountantNobody": "Nobody holds the Chief accountant role at {{name}}. Assign the role on the user's page first"
   },
   "deactivate": {
-    "title": "Deactivate legal entity {{code}}?",
-    "description": "{{sessions}} sessions working at {{name}} will end. Every write to the data of {{name}} is blocked, except the four tasks still allowed while inactive.",
-    "reactivate": "To use it again, click Reactivate on this page."
+    "title": "Deactivate legal entity {{name}}?",
+    "description": "{{sessions}} sessions working at {{name}} will end. {{name}} will be view-only, except for user account matters",
+    "openPeriods": "{{name}} still has {{total}} accounting periods not locked ({{periods}}). Ask the chief accountant before deactivating it"
   },
   "no": "No",
   "history": {
@@ -159,6 +171,6 @@
   },
   "reactivate": {
     "title": "Reactivate legal entity {{code}}?",
-    "description": "{{name}} can write data as before. The CEO is notified at once. People with roles at {{name}} choose {{name}} again to work there."
+    "description": "Every write to the data of {{code}} is open again, and reminders of pending requests resume"
   }
 }

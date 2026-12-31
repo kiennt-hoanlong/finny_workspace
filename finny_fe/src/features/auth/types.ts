@@ -1,4 +1,4 @@
-import type { ILoginNotice, ISessionState, IUser } from '@finny/shared';
+import type { ILoginNotice, ISessionAccess, ISessionState, IUser } from '@finny/shared';
 
 import type { TErrorTextKey } from '@/lib';
 
@@ -89,9 +89,11 @@ export const ESessionCheck = {
 
 export type TSessionCheck =
   | {
-      outcome:
-        typeof ESessionCheck.Live | typeof ESessionCheck.Ended | typeof ESessionCheck.Resigned;
+      outcome: typeof ESessionCheck.Live;
+      /** `null` when it could not be read: the tab keeps what it had. */
+      access: ISessionAccess | null;
     }
+  | { outcome: typeof ESessionCheck.Ended | typeof ESessionCheck.Resigned }
   | { outcome: typeof ESessionCheck.Unknown; error: unknown };
 
 /**

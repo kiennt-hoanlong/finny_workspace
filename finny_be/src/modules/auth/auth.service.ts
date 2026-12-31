@@ -6,6 +6,7 @@ import {
   ELoginMethod,
   ELoginNotice,
   ILoginNotice,
+  ISessionAccess,
   ISessionState,
   ITokenPair,
   IWorkingCompany,
@@ -306,6 +307,12 @@ export class AuthService {
     };
   }
 
+  /** What the session may do now, for a tab that read `me` before the matrix changed (QT-33 d). */
+  async findAccess(user: IAuthUser): Promise<ISessionAccess> {
+    const access = await this.sessionAccess(user.id, user.activeCompanyId);
+    return { activeCompanyId: user.activeCompanyId, ...access };
+  }
+
   /**
    * The cells the session lists, for the pages to hide what the user may not do. The guards read
    * the matrix itself; the rules for an administrator are applied here as well (QT-31.5, FIN-03 §1),
@@ -316,9 +323,7 @@ export class AuthService {
   private async sessionAccess(
     userId: string,
     companyId: string | null,
-  ): Promise<
-    Pick<ISessionState, 'permissions' | 'rootPermissions' | 'isAdministrator' | 'isActiveDirector'>
-  > {
+  ): Promise<Omit<ISessionAccess, 'activeCompanyId'>> {
     const [held, heldAtRoot, isAdministrator, isActiveDirector] = await Promise.all([
       this.permissions.findHeld(userId, companyId),
       companyId === null ? [] : this.permissions.findHeldAtRoot(userId),

@@ -6,8 +6,9 @@ import {
   EStoredFilePurpose,
   IAccountingRegulation,
   IRegulationInput,
+  IUpdateRegulationInput,
 } from '@finny/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, ReplacedFileOwnerType } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
@@ -18,6 +19,11 @@ import { diffFields } from '../../common/rules/diff-fields';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { IStoredFileOwner, UploadedFilesService } from '../../storage/uploaded-files.service';
+import {
+  IVersionedRecord,
+  readLoggedText,
+  RecordVersionsService,
+} from '../access-control/record-versions.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { RegulationReadsService } from './regulation-reads.service';
@@ -26,12 +32,14 @@ import {
   findRegulationFieldErrors,
   findRegulationLockedChange,
 } from './regulation.rules';
-import { fieldsOfRegulation } from './regulation.view';
+import { fieldsOfRegulation, toRegulationView, TRegulationRow } from './regulation.view';
 
 type TClient = Prisma.TransactionClient;
 
 const conflict = (code: EApiErrorCode, message: string, mentions: string[] = []): AppException =>
   new AppException(HttpStatus.CONFLICT, code, message, { mentions });
+
+const notFound = (): NotFoundException => new NotFoundException('Regulation not found');
 
 const entry = (
   action: EAuditAction,
@@ -58,7 +66,15 @@ const columnsOf = (input: IRegulationInput) => ({
   signedFileId: input.signedFileId,
 });
 
-/** Thêm, sửa, xóa quy chế (UC 4.7 Quy chế bước 2, 3). */
+/** As the log names it. */
+const versionOf = (row: TRegulationRow): IVersionedRecord => ({
+  objectType: EAuditObjectType.AccountingRegulation,
+  objectId: row.id,
+  companyId: row.companyId,
+  names: [row.documentNo],
+  updatedAt: row.updatedAt,
+});
+
 /**
  * Quy chế bước 2: only a file this user uploaded at the working company for a regulation is taken
  * (FIN-13 model, FIN-21 QT-22).
@@ -69,6 +85,7 @@ const fileOwnerOf = (user: IAuthUser, companyId: string): IStoredFileOwner => ({
   purpose: EStoredFilePurpose.AccountingRegulation,
 });
 
+/** Thêm, sửa, xóa quy chế (UC 4.7 Quy chế bước 2, 3). */
 @Injectable()
 export class RegulationWritesService {
   constructor(
@@ -76,6 +93,7 @@ export class RegulationWritesService {
     private readonly files: UploadedFilesService,
     private readonly auditLog: AuditLogService,
     private readonly reads: RegulationReadsService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /** 3a is the unique index on (company, number), so two parallel saves keep one (E06). */
@@ -102,19 +120,41 @@ export class RegulationWritesService {
 
   /**
    * Quy chế bước 3: a referenced regulation keeps its number, topic and start date; a new file
-   * keeps the old one as "Đã thay". Its edit is marked for the exception report (QT-85).
+   * keeps the old one as "Đã thay". Its edit is marked for the exception report (QT-85). One made
+   * on an old reading, or sent again, takes no file.
    */
   async update(
     user: IAuthUser,
     id: string,
-    input: IRegulationInput,
+    { expectedUpdatedAt, ...input }: IUpdateRegulationInput,
     context: IAuditContext,
   ): Promise<IAccountingRegulation> {
     const companyId = workingCompanyOf(user);
     this.assertFields(input);
     return this.withNumberTaken(companyId, input.documentNo, () =>
       this.prisma.serializable(async (tx) => {
-        const row = await this.reads.findRow(tx, companyId, id);
+        const row = await this.reads.findRowIfAny(tx, companyId, id);
+        if (!row) {
+          await this.settleMissing(tx, companyId, id, context, false);
+          throw notFound();
+        }
+        const columns = columnsOf(input);
+        const { before, after } = diffFields(
+          { ...fieldsOfRegulation(row), signedFileId: row.signedFileId },
+          { ...columns, issuedOn: input.issuedOn, appliesFrom: input.appliesFrom },
+        );
+        const isSame = Object.keys(after).length === 0;
+        if (
+          (await this.versions.assertFresh(
+            tx,
+            versionOf(row),
+            expectedUpdatedAt,
+            context,
+            isSame,
+          )) === 'repeat'
+        ) {
+          return toRegulationView(row);
+        }
         const references = await this.reads.findReferences(tx, id);
         const isReferenced = references.policyCount > 0 || references.accountCodes.length > 0;
         const locked = findRegulationLockedChange(fieldsOfRegulation(row), isReferenced, input);
@@ -130,12 +170,7 @@ export class RegulationWritesService {
             fileOwnerOf(user, companyId),
           );
         }
-        const columns = columnsOf(input);
         await tx.accountingRegulation.update({ where: { id }, data: columns });
-        const { before, after } = diffFields(
-          { ...fieldsOfRegulation(row), signedFileId: row.signedFileId },
-          { ...columns, issuedOn: input.issuedOn, appliesFrom: input.appliesFrom },
-        );
         await this.auditLog.record(
           tx,
           context,
@@ -147,10 +182,22 @@ export class RegulationWritesService {
   }
 
   /** 3b (QT-34 b), issue #27: a regulation something points at stays. */
-  async remove(user: IAuthUser, id: string, context: IAuditContext): Promise<void> {
+  async remove(
+    user: IAuthUser,
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<void> {
     const companyId = workingCompanyOf(user);
     await this.prisma.serializable(async (tx) => {
-      const row = await this.reads.findRow(tx, companyId, id);
+      const row = await this.reads.findRowIfAny(tx, companyId, id);
+      if (!row) {
+        if (await this.settleMissing(tx, companyId, id, context, true)) {
+          return;
+        }
+        throw notFound();
+      }
+      await this.versions.assertFresh(tx, versionOf(row), expectedUpdatedAt, context, false);
       const refusal = findRegulationDeleteConflict(
         row.documentNo,
         await this.reads.findReferences(tx, id),
@@ -165,6 +212,22 @@ export class RegulationWritesService {
         entry(EAuditAction.Delete, row, { documentNo: row.documentNo }, null),
       );
     });
+  }
+
+  /** A regulation not there: who deleted it, or that the caller did already. */
+  private settleMissing(
+    tx: TClient,
+    companyId: string,
+    id: string,
+    context: IAuditContext,
+    isDelete: boolean,
+  ): Promise<'repeat' | null> {
+    return this.versions.settleMissing(
+      tx,
+      { objectType: EAuditObjectType.AccountingRegulation, objectId: id, companyId },
+      context,
+      { isDelete, namesOf: (removal) => [readLoggedText(removal, 'documentNo')] },
+    );
   }
 
   private assertFields(input: IRegulationInput): void {

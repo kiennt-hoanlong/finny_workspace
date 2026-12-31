@@ -1,4 +1,6 @@
-import { cn, Field, FieldError, FieldLabel, Input, Select } from '@mindra-ui';
+import { useTranslation } from 'react-i18next';
+
+import { cn, Field, FieldError, FieldLabel, Input, LimitedInput, Select } from '@mindra-ui';
 
 import styles from './company.module.css';
 
@@ -20,24 +22,40 @@ const renderLabel = ({ id, label, isRequired = false }: ICompanyFieldProps) => (
   </FieldLabel>
 );
 
-/** A text box of the company dialogs, its label above and its sentence under it. */
+/**
+ * A text box of the company dialogs, its label above and its sentence under it. One with a
+ * `maxLength` says when a paste was cut (MSG-CHUNG-20).
+ */
 export const CompanyTextField = ({
-  inputProps,
+  inputProps: { maxLength, ...inputProps },
   ...field
-}: ICompanyFieldProps & { inputProps: ComponentProps<'input'> }) => (
-  <Field className={cn(field.isWide && styles.wide)} data-invalid={Boolean(field.error)}>
-    {renderLabel(field)}
-    <Input
-      aria-invalid={Boolean(field.error)}
-      aria-required={field.isRequired}
-      autoComplete="off"
-      className={cn(inputProps.readOnly && styles.readOnly)}
-      id={field.id}
-      {...inputProps}
-    />
-    <FieldError>{field.error}</FieldError>
-  </Field>
-);
+}: ICompanyFieldProps & { inputProps: ComponentProps<'input'> }) => {
+  const { t } = useTranslation('common');
+  const box = {
+    'aria-invalid': Boolean(field.error),
+    'aria-required': field.isRequired,
+    autoComplete: 'off',
+    className: cn(inputProps.readOnly && styles.readOnly),
+    id: field.id,
+    ...inputProps,
+  };
+
+  return (
+    <Field className={cn(field.isWide && styles.wide)} data-invalid={Boolean(field.error)}>
+      {renderLabel(field)}
+      {maxLength === undefined ? (
+        <Input {...box} />
+      ) : (
+        <LimitedInput
+          {...box}
+          cutNote={t('input.cut', { field: field.label, max: maxLength })}
+          maxLength={maxLength}
+        />
+      )}
+      <FieldError>{field.error}</FieldError>
+    </Field>
+  );
+};
 
 /** A select of the company dialogs, its label above and its sentence under it. */
 export const CompanySelectField = ({

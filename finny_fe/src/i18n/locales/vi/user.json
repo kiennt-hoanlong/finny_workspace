@@ -33,6 +33,8 @@
       "lastLogin": "Lần đăng nhập gần nhất",
       "status": "Trạng thái"
     },
+    "neverLoggedIn": "Chưa có",
+    "temporaryPasswordUntil": "Mật khẩu tạm hết hạn lúc {{validUntil}}",
     "pagination": {
       "first": "Trang đầu",
       "previous": "Trang trước",
@@ -64,11 +66,11 @@
     "emailChangeText": "Hệ thống gửi email bảo mật tới cả địa chỉ cũ và địa chỉ mới.",
     "saved": "Đã lưu thông tin của {{name}}",
     "savedWithEmail": "Đã lưu thông tin của {{name}}. Người này đã bị đăng xuất khỏi mọi thiết bị và nhận email báo ở cả địa chỉ cũ và mới",
-    "created": "Đã tạo tài khoản {{name}}. Mật khẩu tạm đã gửi tới {{email}}, hạn dùng đến {{validUntil}}",
-    "createdNotMailed": "Đã tạo tài khoản {{name}}. Chưa gửi được email mật khẩu tạm tới {{email}}. Hãy bấm Cấp mật khẩu tạm",
+    "created": "Đã thêm tài khoản {{name}}. Mật khẩu tạm đã gửi tới {{email}}, hạn dùng đến {{validUntil}}",
+    "createdNotMailed": "Đã thêm tài khoản {{name}}. Chưa gửi được email mật khẩu tạm tới {{email}}. Hãy bấm Cấp mật khẩu tạm ở trang của người này",
     "error": {
-      "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
-      "emailInvalid": "Email không hợp lệ. Hãy kiểm tra lại",
+      "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
+      "emailInvalid": "Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn",
       "emailTaken": "Email này đã có tài khoản. Hãy dùng tài khoản đó",
       "emailLocked": "Email của người giữ vai trò này chỉ đổi được theo văn bản của Tổng giám đốc. Hãy gửi văn bản cho đội phát triển",
       "nameTooLong": "Họ và tên dài quá {{max}} ký tự. Hãy rút gọn",
@@ -76,7 +78,9 @@
       "changed": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
       "defaultCompanyNotAllowed": "Pháp nhân mặc định phải là pháp nhân đang hoạt động mà người này có vai trò. Hãy chọn pháp nhân khác"
     },
-    "createdTitle": "Đã tạo tài khoản"
+    "createdTitle": "Đã thêm tài khoản",
+    "createdAssignRoles": "Gán vai trò",
+    "createdClose": "Đóng"
   },
   "detail": {
     "infoTitle": "Thông tin",
@@ -102,7 +106,7 @@
     "unlock": "Mở khóa",
     "removeTempLock": "Gỡ khóa tạm",
     "emergencyLock": "Khóa khẩn",
-    "cancel": "Hủy",
+    "cancel": "Không",
     "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại",
     "removeLarkLink": "Gỡ liên kết Lark"
   },
@@ -114,6 +118,7 @@
   "lock": {
     "title": "Khóa tài khoản",
     "confirm": "Khóa tài khoản {{name}}? {{sessions}} phiên đang mở sẽ bị kết thúc và khóa tạm được gỡ. Chủ tài khoản sẽ nhận email báo việc khóa.",
+    "reportViewerReminder": "Tài khoản này còn vai trò Xem báo cáo. Hãy gỡ ở màn hình Gán vai trò nếu người này đã xong việc",
     "submit": "Khóa",
     "submitting": "Đang khóa…",
     "done": "Đã khóa tài khoản {{name}}, kết thúc {{sessions}} phiên đăng nhập",

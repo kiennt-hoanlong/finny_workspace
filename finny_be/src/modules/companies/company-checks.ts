@@ -1,6 +1,8 @@
 import { EApiErrorCode, ECompanyRole, ECompanyStatus, IApiFieldError } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fieldError } from '../../common/exceptions/fields-rejected';
+import { calendarDateOfColumn } from '../../common/rules/calendar';
+import { displayCompanyName } from '../../common/rules/company-name';
 import { isAtOrBelow } from '../../common/rules/tree';
 import { findSourcesKeptByNonCashier } from '../cash-sources/cash-source.rules';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
@@ -28,14 +30,19 @@ const FIELD_ORDER = [
 export const sortByField = (errors: IApiFieldError[]): IApiFieldError[] =>
   [...errors].sort((a, b) => FIELD_ORDER.indexOf(a.field) - FIELD_ORDER.indexOf(b.field));
 
-/** QT-12 a: no other company has this code (4b). */
+/**
+ * QT-12 a: no other company has this code, whatever the case; the refusal names the one there is
+ * (4b). No unique index says so: codes that differ by their case were stored before the rule. Two
+ * saves at once are told apart by the serializable transaction this reads in.
+ */
 export const checkCodeFree = async (
   tx: Prisma.TransactionClient,
   code: string,
-): Promise<IApiFieldError[]> =>
-  (await tx.company.count({ where: { code } })) > 0
-    ? [fieldError('code', EApiErrorCode.CompanyCodeTaken)]
-    : [];
+): Promise<IApiFieldError[]> => {
+  const [holder] = await tx.$queryRaw<{ code: string }[]>`
+    SELECT "code" FROM "companies" WHERE lower("code") = lower(${code}) ORDER BY "code" LIMIT 1`;
+  return holder ? [fieldError('code', EApiErrorCode.CompanyCodeTaken, [holder.code])] : [];
+};
 
 /** QT-12 b: no other company has this tax code; the refusal names the one that has (4b). */
 export const checkTaxCodeFree = async (
@@ -87,16 +94,52 @@ const findInactivePerson = async (
 const lockedError = (field: string, name: string | null): IApiFieldError =>
   fieldError(field, EApiErrorCode.UserLocked, name === null ? [] : [name]);
 
-/** QT-38 f: the legal representative is an active user (S1d). */
+/** QT-43.7 b: nobody whose record at this company has a last working day is newly chosen. */
+const checkNotLeaving = async (
+  tx: Prisma.TransactionClient,
+  field: string,
+  companyId: string,
+  userId: string,
+): Promise<IApiFieldError[]> => {
+  const leaving = await tx.employee.findFirst({
+    where: { companyId, userId, resignationDate: { not: null } },
+    select: {
+      resignationDate: true,
+      user: { select: { name: true } },
+      company: { select: { name: true, shortName: true } },
+    },
+  });
+  return leaving?.resignationDate
+    ? [
+        fieldError(field, EApiErrorCode.PersonHasResignation, [
+          leaving.user?.name ?? '',
+          calendarDateOfColumn(leaving.resignationDate),
+          displayCompanyName(leaving.company),
+        ]),
+      ]
+    : [];
+};
+
+/**
+ * QT-38 f, QT-43.7 b: the legal representative is an active user (S1d) without a last working day at
+ * this company. `companyId` is `null` for a new one, which has no records yet.
+ */
 export const checkLegalRepresentative = async (
   tx: Prisma.TransactionClient,
+  companyId: string | null,
   userId: string,
 ): Promise<IApiFieldError[]> => {
   const inactive = await findInactivePerson(tx, userId);
-  return inactive ? [lockedError('legalRepresentativeId', inactive.name)] : [];
+  if (inactive) {
+    return [lockedError('legalRepresentativeId', inactive.name)];
+  }
+  return companyId === null ? [] : checkNotLeaving(tx, 'legalRepresentativeId', companyId, userId);
 };
 
-/** QT-38 b: an active user holding the chief accountant role at this very company (S1b, S1d). */
+/**
+ * QT-38 b, QT-43.7 b: an active user holding the chief accountant role at this very company (S1b,
+ * S1d), without a last working day here.
+ */
 export const checkChiefAccountant = async (
   tx: Prisma.TransactionClient,
   companyId: string,
@@ -110,7 +153,7 @@ export const checkChiefAccountant = async (
     where: { userId, companyId, role: ECompanyRole.ChiefAccountant },
   });
   if (held > 0) {
-    return [];
+    return checkNotLeaving(tx, 'chiefAccountantId', companyId, userId);
   }
   const { name } = await tx.user.findUniqueOrThrow({
     where: { id: userId },

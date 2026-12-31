@@ -221,3 +221,23 @@ describe('GET /auth/session through the pass-through', () => {
     expect(reached).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /auth/access through the pass-through (FIN-01 QT-33 d, TASK-1516)', () => {
+  it('goes to the backend with the token, and to that method alone', async () => {
+    const reached = vi.fn();
+    server.use(
+      http.all(`${API}/auth/access`, ({ request }) => {
+        reached(request.method, request.headers.get('authorization'));
+        return HttpResponse.json({ success: true, data: { permissions: [] } });
+      }),
+    );
+
+    const response = await app.request('/api/backend/auth/access', {
+      headers: { cookie: 'access_token=a-1' },
+    });
+    const write = await post('/api/backend/auth/access', SESSION);
+
+    expect([response.status, write.status]).toEqual([200, 404]);
+    expect(reached.mock.calls).toEqual([['GET', 'Bearer a-1']]);
+  });
+});

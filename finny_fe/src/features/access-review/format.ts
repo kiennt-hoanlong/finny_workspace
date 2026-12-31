@@ -44,20 +44,41 @@ export const formatReviewDevice = (
  * in the place of the user instead.
  */
 export const composeReviewNotes = (
-  { userId, notes, cashSourceLabel }: IAccessReviewRow,
+  { userId, notes, cashSourceLabel, isRoleWithoutScreen }: IAccessReviewRow,
   t: TFunction<'accessReview'>,
 ): string[] =>
-  notes.map((note) =>
-    note === EAttentionNote.DualRole && userId !== null && cashSourceLabel !== null
-      ? t('review.dualRoleWithSources', { sources: cashSourceLabel })
-      : t(`review.note.${note}`),
-  );
+  notes.flatMap((note) => {
+    if (note === EAttentionNote.DualRole && userId !== null && cashSourceLabel !== null) {
+      return [t('review.dualRoleWithSources', { sources: cashSourceLabel })];
+    }
+    const text = t(`review.note.${note}`);
+    // QT-46.6 d: why someone with this role has nothing to log in for.
+    return note === EAttentionNote.Inactive90Days && isRoleWithoutScreen
+      ? [text, t('review.roleWithoutScreen')]
+      : [text];
+  });
 
 /** Notes of a row, in the order the API gives them. */
 export const joinReviewNotes = (notes: string[]): string => notes.join(' · ');
 
-/** What to say about a session that could not be ended, with its namespace. */
-export const getEndSessionErrorTextKey = (error: unknown): string =>
-  hasErrorCode(error, EApiErrorCode.SessionNotFound)
-    ? 'accessReview:sessions.notFound'
-    : `common:${getErrorTextKey(error)}`;
+/**
+ * What is asked before a session is ended (UC 4.12, luồng kết thúc phiên 1; K1c). The device alone,
+ * as the spec writes it, without the browser the list shows beside it.
+ */
+export const composeEndSessionQuestion = (
+  { isCurrent, userName, device, ip }: IReviewSession,
+  t: TFunction<'accessReview'>,
+): string => {
+  if (isCurrent) return t('sessions.endOwn.question');
+  const values = { name: userName, device: t(`sessions.device.${device}`) };
+  return ip
+    ? t('sessions.endOther.question', { ...values, ip })
+    : t('sessions.endOther.questionWithoutIp', values);
+};
+
+/** What to say about a session that could not be ended, with its namespace (Z1a). */
+export const getEndSessionErrorTextKey = (error: unknown): string => {
+  if (hasErrorCode(error, EApiErrorCode.SessionNotFound)) return 'accessReview:sessions.notFound';
+  const key = getErrorTextKey(error);
+  return key === 'error.unexpected' ? 'accessReview:sessions.endFailed' : `common:${key}`;
+};

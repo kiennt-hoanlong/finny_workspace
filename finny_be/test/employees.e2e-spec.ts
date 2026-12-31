@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
@@ -7,8 +8,9 @@ import {
   EPermissionAction,
 } from '@finny/shared';
 import { CompanyRole, EmployeeStatus, UserStatus } from '@prisma/client';
+import { EmployeeAccessService } from '../src/modules/employees/employee-access.service';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
-import { allow, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
+import { allow, IGroup, ISession, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
@@ -245,6 +247,161 @@ describe('Employee records (e2e)', () => {
     expect(reply.status).toBe(403);
   });
 
+  it('refuses a save over a newer one (E78, EMPLOYEE_CHANGED)', async () => {
+    const { id, updatedAt } = (await createAs()).data as { id: string; updatedAt: string };
+    const hr = await hrAtMindra();
+    const save = (jobTitle: string) =>
+      app.api.patch(`/employees/${id}`, {
+        token: hr.token,
+        companyId: hr.companyId,
+        body: { ...newRecord(), code: undefined, jobTitle, updatedAt },
+      });
+
+    expect((await save('Một')).status).toBe(200);
+    expect((await save('Hai')).code).toBe(EApiErrorCode.EmployeeChanged);
+
+    const { jobTitle } = await app.prisma.employee.findUniqueOrThrow({
+      where: { id },
+      select: { jobTitle: true },
+    });
+    expect(jobTitle).toBe('Một');
+  });
+
+  describe('the edit form (TASK-1461, 1463, 1467)', () => {
+    /** A record at Mindra, and its edit form sent as HR with `changes`. */
+    const openEdit = async (overrides: Record<string, unknown> = {}) => {
+      const { id } = (await createAs(overrides)).data as { id: string };
+      const { token, companyId } = await hrAtMindra();
+      const readRecord = () => app.prisma.employee.findUniqueOrThrow({ where: { id } });
+      const edit = async (changes: Record<string, unknown>) => {
+        const { updatedAt } = await readRecord();
+        return app.api.patch(`/employees/${id}`, {
+          token,
+          companyId,
+          body: {
+            ...newRecord(overrides),
+            code: undefined,
+            citizenId: undefined,
+            updatedAt: updatedAt.toISOString(),
+            ...changes,
+          },
+        });
+      };
+      return { id, as: { token, companyId }, readRecord, edit };
+    };
+
+    it('changes the code to one the company does not have, in one audit line (H103, QT-21 a)', async () => {
+      const { id, as, readRecord, edit } = await openEdit();
+
+      const reply = await edit({ code: ' NV99 ' });
+
+      expect(reply.status).toBe(200);
+      expect(reply.data).toMatchObject({ code: 'NV99' });
+      expect((await readRecord()).code).toBe('NV99');
+      const lines = await app.prisma.auditLog.findMany({
+        where: { objectId: id, action: EAuditAction.Update },
+        select: { before: true, after: true },
+      });
+      expect(lines).toEqual([{ before: { code: 'NV020' }, after: { code: 'NV99' } }]);
+      const history = await app.api.get(`/employees/${id}/history?page=1&limit=20`, as);
+      expect((history.data as unknown[])[0]).toMatchObject({
+        field: 'CODE',
+        before: 'NV020',
+        after: 'NV99',
+      });
+    });
+
+    it('keeps the code a form leaves out, as the release before sends it (E101)', async () => {
+      const { readRecord, edit } = await openEdit();
+
+      expect((await edit({ jobTitle: 'QC' })).status).toBe(200);
+      expect(await readRecord()).toMatchObject({ code: 'NV020', jobTitle: 'QC' });
+    });
+
+    it('takes its own code in another case, and a code used at another company (E102)', async () => {
+      const { readRecord, edit } = await openEdit();
+      // Of Hoàn Long only.
+      const { employeeCode: code } = SETUP_SAMPLE.people.hrHead;
+
+      expect((await edit({ code: 'nv020' })).status).toBe(200);
+      expect((await edit({ code })).status).toBe(200);
+      expect((await readRecord()).code).toBe(code);
+    });
+
+    it('keeps a code of other characters while it is not edited (E113, QT-22)', async () => {
+      const { readRecord, edit } = await openEdit({ code: 'NV 20/A' });
+
+      expect((await edit({ code: 'NV 20/A', jobTitle: 'QC' })).status).toBe(200);
+      expect(await readRecord()).toMatchObject({ code: 'NV 20/A', jobTitle: 'QC' });
+    });
+
+    it.each([
+      ['', 'code:FIELD_REQUIRED'],
+      ['NV 99', 'code:EMPLOYEE_CODE_INVALID'],
+      ['NVĐ9', 'code:EMPLOYEE_CODE_INVALID'],
+      ['nv021', 'code:EMPLOYEE_CODE_TAKEN'],
+    ])('refuses the code "%s" and saves nothing (R101, R102, R103)', async (code, expected) => {
+      await createAs({ code: 'NV021', citizenId: '001190099999' });
+      const { readRecord, edit } = await openEdit();
+
+      const reply = await edit({ code, jobTitle: 'QC' });
+
+      expect(reply.status).toBe(400);
+      expect(fieldCodes(reply.body)).toEqual([expected]);
+      expect(await readRecord()).toMatchObject({ code: 'NV020', jobTitle: null });
+    });
+
+    it('names the code typed and the company when it is taken (R101, MSG-CHUNG-24)', async () => {
+      await createAs({ code: 'NV021', citizenId: '001190099999' });
+      const { edit } = await openEdit();
+
+      const { body } = await edit({ code: 'nv021' });
+
+      expect(body).toMatchObject({ fieldErrors: [{ mentions: ['nv021', 'Mindra'] }] });
+    });
+
+    it('gives a code to one of two records that take it at once (E103)', async () => {
+      const one = await openEdit();
+      const two = await openEdit({ code: 'NV021', citizenId: '001190099999' });
+
+      const replies = await Promise.all([one.edit({ code: 'NV99' }), two.edit({ code: 'NV99' })]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 400]);
+      expect(replies.flatMap(({ body }) => fieldCodes(body))).toEqual(['code:EMPLOYEE_CODE_TAKEN']);
+      expect(await app.prisma.employee.count({ where: { code: 'NV99' } })).toBe(1);
+    });
+
+    it('refuses a hire date after the last working day, not the day itself (R107, E107, 5m)', async () => {
+      const { id, readRecord, edit } = await openEdit();
+      await app.prisma.employee.update({
+        where: { id },
+        data: { resignationDate: new Date('2027-01-20') },
+      });
+
+      const refused = await edit({ hireDate: '2027-01-21' });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        fieldErrors: [
+          { field: 'hireDate', code: 'HIRE_AFTER_RESIGNATION', mentions: ['2027-01-20'] },
+        ],
+      });
+      expect((await readRecord()).hireDate).toEqual(new Date('2027-01-05'));
+      expect((await edit({ hireDate: '2027-01-20' })).status).toBe(200);
+    });
+
+    it('offers no account linked to a record of this company, and those of another (H101, 5c)', async () => {
+      const { salesHead, qcHead } = group.people;
+      const { as } = await openEdit();
+
+      const { data } = await app.api.get('/employees/form-options', as);
+
+      const offered = (data as { users: { id: string }[] }).users.map(({ id }) => id);
+      expect(offered).toContain(salesHead.id);
+      expect(offered).not.toContain(qcHead.id);
+    });
+  });
+
   it('shows the full number to HR and logs the look (H03)', async () => {
     const created = await createAs();
     const { id } = created.data as { id: string };
@@ -441,6 +598,67 @@ describe('Employee records (e2e)', () => {
     expect(deleted === 0).not.toBe(linked === 1);
   });
 
+  it('names who deleted a record meanwhile, on every write to it (R82, MSG-CHUNG-10)', async () => {
+    const { id, updatedAt } = (await createAs()).data as { id: string; updatedAt: string };
+    const hr = await hrAtMindra();
+    const send = { token: hr.token, companyId: hr.companyId };
+    const gone = `/employees/${id}?acknowledged=EMPLOYEE_DELETE_IRREVERSIBLE`;
+    expect((await app.api.delete(gone, send)).status).toBe(204);
+
+    const date = { date: '2027-01-20', acknowledged: [] };
+    const back = { date: '2027-02-01', isResignationMistaken: false, citizenId: null };
+    const writes = () => [
+      app.api.patch(`/employees/${id}`, {
+        ...send,
+        body: { ...newRecord(), code: undefined, updatedAt },
+      }),
+      app.api.post(`/employees/${id}/resignation`, { ...send, body: date }),
+      app.api.delete(`/employees/${id}/resignation`, send),
+      app.api.post(`/employees/${id}/rehire`, { ...send, body: back }),
+      app.api.delete(`/employees/${id}/rehire`, send),
+      app.api.delete(gone, send),
+    ];
+    const expectNamed = async (): Promise<void> => {
+      for (const reply of await Promise.all(writes())) {
+        expect(reply.status).toBe(409);
+        expect(reply.body).toMatchObject({
+          code: EApiErrorCode.EmployeeRemoved,
+          mentions: ['NV020', 'Trưởng bộ phận nhân sự', 'HR', expect.any(String)],
+        });
+      }
+    };
+    await expectNamed();
+    // Deleted between the first look and the transaction, which says the same.
+    const look = jest.spyOn(app.get(EmployeeAccessService), 'assertWritable').mockResolvedValue();
+    try {
+      await expectNamed();
+      expect(look).toHaveBeenCalledTimes(6);
+    } finally {
+      look.mockRestore();
+    }
+    expect((await app.api.get(`/employees/${id}`, send)).status).toBe(404);
+  });
+
+  it('finds nothing for a record of another company, there or deleted, or that never was (R83)', async () => {
+    const { id } = (await createAs()).data as { id: string };
+    const atMindra = await hrAtMindra();
+    const atHoanLong = await openSession(app, SETUP_SAMPLE.people.hrHead.email, {
+      companyId: group.hoanLong.id,
+    });
+    const removeAs = async ({ token, companyId }: ISession, record: string): Promise<number> =>
+      (
+        await app.api.delete(`/employees/${record}?acknowledged=EMPLOYEE_DELETE_IRREVERSIBLE`, {
+          token,
+          companyId,
+        })
+      ).status;
+
+    expect(await removeAs(atHoanLong, id)).toBe(404);
+    expect(await removeAs(atMindra, id)).toBe(204);
+    expect(await removeAs(atHoanLong, id)).toBe(404);
+    expect(await removeAs(atMindra, randomUUID())).toBe(404);
+  });
+
   it('takes no payroll account on a new record, and starts no request (H69, R67)', async () => {
     const withAccount = await createAs({
       payrollAccount: {
@@ -492,6 +710,41 @@ describe('Employee records (e2e)', () => {
       data: { status: UserStatus.LOCKED },
     });
     expect((await read(qc.id)).payrollRequestHint).toBe(EPayrollRequestHint.ResignedNoLogin);
+  });
+
+  it('reads the phone number from the linked account, and takes none on a save (H89, R88)', async () => {
+    const hr = await hrAtMindra();
+    const { id: unlinked } = (await createAs()).data as { id: string };
+    const qc = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: group.mindra.id, code: SETUP_SAMPLE.people.qcHead.employeeCode },
+      select: { id: true, userId: true },
+    });
+    const setPhone = (phone: string | null) =>
+      app.prisma.user.update({ where: { id: qc.userId ?? '' }, data: { phone } });
+    const read = async (id: string) =>
+      (await app.api.get(`/employees/${id}`, { token: hr.token })).data as {
+        user: { phone: string | null } | null;
+        updatedAt: string;
+      };
+
+    await setPhone('0912 345 678');
+    expect((await read(qc.id)).user?.phone).toBe('0912 345 678');
+    await setPhone(null);
+    expect((await read(qc.id)).user?.phone).toBeNull();
+    const { user, updatedAt } = await read(unlinked);
+    expect(user).toBeNull();
+
+    const refused = await app.api.patch(`/employees/${unlinked}`, {
+      token: hr.token,
+      companyId: hr.companyId,
+      body: { ...newRecord(), code: undefined, jobTitle: 'Mới', updatedAt, phone: '0900 000 000' },
+    });
+    expect(refused.status).toBe(400);
+    const { jobTitle } = await app.prisma.employee.findUniqueOrThrow({
+      where: { id: unlinked },
+      select: { jobTitle: true },
+    });
+    expect(jobTitle).toBeNull();
   });
 
   it('gives 45 changes of a record 20 at a time, none twice or skipped while one more is written (H84, E76)', async () => {

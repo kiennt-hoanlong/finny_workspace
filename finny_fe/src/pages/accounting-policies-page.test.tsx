@@ -42,6 +42,7 @@ const makeRegulation = (overrides: Partial<IAccountingRegulation> = {}): IAccoun
   isReferenced: false,
   isReferencedByPolicy: false,
   unlockedAccountCodes: [],
+  updatedAt: '2027-01-12T03:05:00.000Z',
   ...overrides,
 });
 
@@ -215,7 +216,7 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     expect(
-      await within(dialog).findByText('Chưa nhập Ngày ban hành. Hãy nhập đủ các trường bắt buộc'),
+      await within(dialog).findByText('Chưa nhập Ngày ban hành. Hãy nhập Ngày ban hành'),
     ).toBeInTheDocument();
   });
 
@@ -230,7 +231,9 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     const labels = ['Số văn bản', 'Ngày ban hành', 'Áp dụng từ', 'Chủ đề', 'Nội dung'];
     await within(dialog).findByText(/^Chưa nhập Số văn bản/);
     labels.forEach((label) => {
-      expect(within(dialog).getByText(new RegExp(`^Chưa nhập ${label}`))).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(new RegExp(`^Chưa (nhập|chọn) ${label}\\. Hãy \\1 ${label}$`)),
+      ).toBeInTheDocument();
       expect(within(dialog).getAllByLabelText(label)[0]).toBeInvalid();
     });
   });

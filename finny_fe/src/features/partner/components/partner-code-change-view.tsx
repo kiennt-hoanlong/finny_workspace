@@ -1,6 +1,7 @@
 import { EPartnerCodeChangeStatus } from '@finny/shared';
 
 import { usePartnerCodeChangeCommands } from '../use-partner-code-change-commands';
+import { useRequestCompanyName } from '../use-request-company-name';
 import { PartnerCodeChangeDecisionCard } from './partner-code-change-decision-card';
 import { PartnerCodeChangeHeader } from './partner-code-change-header';
 import { PartnerCodeChangeNotices } from './partner-code-change-notices';
@@ -16,6 +17,8 @@ interface IPartnerCodeChangeViewProps {
    * one request says nothing about the next.
    */
   change: IPartnerCodeChange;
+  /** When it was read; `null` when the last try to read it failed, and it may be out of date. */
+  readAt: number | null;
 }
 
 /**
@@ -24,8 +27,9 @@ interface IPartnerCodeChangeViewProps {
  * and whose turn it is (`viewer`); while the company of the request is inactive nobody acts on
  * it (UC 4.10 4f).
  */
-export const PartnerCodeChangeView = ({ change }: IPartnerCodeChangeViewProps) => {
-  const { withdrawal, decision, error, approved } = usePartnerCodeChangeCommands(change.id);
+export const PartnerCodeChangeView = ({ change, readAt }: IPartnerCodeChangeViewProps) => {
+  const { withdrawal, decision, error, approved } = usePartnerCodeChangeCommands(change.id, readAt);
+  const companyName = useRequestCompanyName(change.company);
   const isFrozen = change.status === EPartnerCodeChangeStatus.Pending && !change.company.isActive;
   const canWithdraw = change.viewer.canWithdraw && !isFrozen;
   const decidableStep = isFrozen
@@ -41,6 +45,7 @@ export const PartnerCodeChangeView = ({ change }: IPartnerCodeChangeViewProps) =
       <PartnerCodeChangeNotices
         approved={approved}
         change={change}
+        companyName={companyName}
         error={error}
         isFrozen={isFrozen}
       />
@@ -57,6 +62,7 @@ export const PartnerCodeChangeView = ({ change }: IPartnerCodeChangeViewProps) =
       ) : null}
       {withdrawal.isOpen ? (
         <PartnerCodeChangeWithdrawDialog
+          companyName={companyName}
           error={withdrawal.error}
           isPending={withdrawal.isPending}
           newCode={change.newCode}

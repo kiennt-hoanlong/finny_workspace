@@ -23,7 +23,9 @@ export const ProfileSessions = ({ sessions }: { sessions: IProfileSession[] }) =
   const { mutate, isPending, isSuccess, error } = useEndMySessionMutation();
 
   const handleConfirm = (): void => {
-    if (asked) mutate(asked.id, { onSettled: () => setAsked(null) });
+    if (!asked) return;
+    // Another session may be asked about by the time this one has ended.
+    mutate(asked.id, { onSettled: () => setAsked((now) => (now === asked ? null : now)) });
   };
 
   return (

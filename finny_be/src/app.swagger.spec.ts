@@ -324,6 +324,7 @@ describe('OpenAPI document', () => {
         'POST /departments',
         'PATCH /departments/{id}',
         'POST /departments/{id}/deactivate',
+        'POST /departments/{id}/deactivate/checks',
         'POST /departments/{id}/reactivate',
         'GET /employees',
         'GET /employees/{id}',

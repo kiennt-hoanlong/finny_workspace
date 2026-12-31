@@ -1,15 +1,15 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import { getCompanyShortName, useSessionQuery } from '@/features/auth';
-import { isApiError, useTreeFolds } from '@/lib';
+import { useKeptRead, useOpenDialog, useTreeFolds } from '@/lib';
 import { Card, cn } from '@mindra-ui';
 
 import { useDepartmentTreeQuery, useSelectedDepartment } from '../hooks';
+import { useFilteredDepartments } from '../use-department-filter';
 import { CreateDepartmentDialog } from './create-department-dialog';
 import { DepartmentActions } from './department-actions';
 import { DepartmentEmptyState } from './department-empty-state';
+import { DepartmentFilters } from './department-filters';
 import { DepartmentTreeTable } from './department-tree-table';
 import styles from './department.module.css';
 
@@ -20,13 +20,16 @@ import type { IDepartmentScreenProps } from '../types';
 /** The title, the buttons and the tree, once the tree is here. */
 const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
   const { t } = useTranslation('department');
-  const company = useSessionQuery().data?.activeCompany;
-  const { selected, select } = useSelectedDepartment(tree.rows);
-  const folds = useTreeFolds(tree.rows);
-  const [isCreating, setIsCreating] = useState(false);
-  const openCreate = (): void => setIsCreating(true);
+  const activeCompany = useSessionQuery().data?.activeCompany;
+  const company = activeCompany ? getCompanyShortName(activeCompany) : '';
+  const found = useFilteredDepartments(tree.rows);
+  const { selected, select } = useSelectedDepartment(found.rows);
+  const folds = useTreeFolds(found.rows, found.filterKey);
+  // The dialogs of the row are in `DepartmentActions`; the page has one open at a time.
+  const { dialog, open, close } = useOpenDialog<'create'>();
+  const openCreate = (): void => open('create');
   const isEmpty = tree.rows.length === 0;
-  const intro = t('page.subtitle', { company: company ? getCompanyShortName(company) : '' });
+  const intro = t('page.subtitle', { company });
   // The sentence about the row buttons needs rows to select (Figma 824:15104).
   const subtitle = isEmpty ? intro : `${intro} ${t('page.subtitleActions')}`;
 
@@ -46,9 +49,13 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
       {tree.canCreate ? null : (
         <p className={cn(styles.subtitle, 'mindra-text-xs-regular')}>{t('page.viewOnly')}</p>
       )}
+      {isEmpty ? null : <DepartmentFilters />}
       <Card className={styles.tableCard}>
         {isEmpty ? (
-          <DepartmentEmptyState onCreate={tree.canCreate ? openCreate : undefined} />
+          <DepartmentEmptyState
+            company={company}
+            onCreate={tree.canCreate ? openCreate : undefined}
+          />
         ) : (
           <>
             <header className={styles.cardHeader}>
@@ -56,26 +63,29 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
                 {t('page.title')}
               </h2>
               <span className={cn(styles.subtitle, 'mindra-text-xs-regular')}>
-                {t('page.count', { count: tree.rows.length })}
+                {t('page.count', { count: found.matchCount })}
               </span>
             </header>
             <div className={styles.tableScroll}>
-              <DepartmentTreeTable
-                closedIds={folds.closedIds}
-                onSelect={select}
-                onToggle={folds.toggle}
-                rows={tree.rows}
-                selectedId={selected?.id}
-              />
+              {found.matchCount > 0 ? (
+                <DepartmentTreeTable
+                  closedIds={folds.closedIds}
+                  dimmedIds={found.dimmedIds}
+                  onSelect={select}
+                  onToggle={folds.toggle}
+                  rows={found.rows}
+                  selectedId={selected?.id}
+                />
+              ) : (
+                <p className={cn(styles.noMatch, 'mindra-text-sm-regular')}>
+                  {t('filter.noMatch')}
+                </p>
+              )}
             </div>
           </>
         )}
       </Card>
-      <CreateDepartmentDialog
-        isOpen={isCreating}
-        onClose={() => setIsCreating(false)}
-        onSaved={folds.reveal}
-      />
+      <CreateDepartmentDialog isOpen={dialog === 'create'} onClose={close} onSaved={folds.reveal} />
     </>
   );
 };
@@ -83,19 +93,13 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
 /**
  * The department page of the working company (FIN-01 UC 4.7; Figma 736:295173, 824:15104,
  * 824:14879). Edit, stop using, use again, delete and the change history act on the row selected
- * on the tree. A viewer who may not write reads rule 6b under the title.
+ * on the tree. A viewer who may not write reads rule 6b under the title. The tree
+ * read stays, with a dialog over it, while reading it again fails.
  */
 export const DepartmentScreen = ({ loading, renderError }: IDepartmentScreenProps) => {
-  const query = useDepartmentTreeQuery();
+  const { data: tree, failure } = useKeptRead(useDepartmentTreeQuery());
 
-  const handleRetry = (): void => {
-    void query.refetch();
-  };
-
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({ onRetry: handleRetry, requestId });
-  }
-  return <DepartmentTreeView tree={query.data} />;
+  if (failure) return renderError({ onRetry: failure.onRetry, requestId: failure.requestId });
+  if (!tree) return loading;
+  return <DepartmentTreeView tree={tree} />;
 };

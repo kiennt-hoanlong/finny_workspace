@@ -51,6 +51,7 @@ const FORWARDABLE_AUTH_ROUTES: Record<string, string> = {
   [AUTH_ENDPOINTS.activeCompany]: 'POST',
   [AUTH_ENDPOINTS.session]: 'GET',
   [AUTH_ENDPOINTS.larkApp]: 'GET',
+  [AUTH_ENDPOINTS.access]: 'GET',
 };
 
 /**

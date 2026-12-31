@@ -20,9 +20,11 @@ import {
   ICashSourceSaved,
   IChangeCustodianInput,
   ICreateCashSourceInput,
+  ISendCashSourceChangeInput,
   ISendCashSourceInput,
+  IUpdateCashSourceInput,
 } from '@finny/shared';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -36,6 +38,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto';
 import { parseBooleanFlag, trimText, trimTextOrNull } from '../../../common/dto/transforms';
 import { StoredFileResponseDto } from '../../approvals/dto/approval.dto';
 
@@ -114,7 +117,10 @@ export class CashSourceInputDto implements ICashSourceInput {
 }
 
 /** Luồng sửa: the code may be sent but never changes (issue #23). */
-export class UpdateCashSourceDto extends CashSourceInputDto {
+export class UpdateCashSourceDto
+  extends IntersectionType(CashSourceInputDto, ExpectedVersionDto)
+  implements IUpdateCashSourceInput
+{
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -160,9 +166,12 @@ export class SendCashSourceDto extends CreateCashSourceDto implements ISendCashS
   evidenceFileIds?: string[];
 }
 
-export class CashSourceSendDto extends SendFieldsDto {}
+/** A change of a source sent to the CEO. */
+export class CashSourceSendDto
+  extends IntersectionType(SendFieldsDto, ExpectedVersionDto)
+  implements ISendCashSourceChangeInput {}
 
-export class ChangeCustodianDto extends SendFieldsDto implements IChangeCustodianInput {
+export class ChangeCustodianDto extends CashSourceSendDto implements IChangeCustodianInput {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   custodianUserId!: string;
@@ -282,6 +291,9 @@ export class CashSourceResponseDto implements ICashSource {
 
   @ApiProperty({ description: 'The currency is in use (Dùng lại 3a)' })
   isCurrencyActive!: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
 }
 
 export class CashSourceCheckResponseDto implements ICashSourceCheck {
