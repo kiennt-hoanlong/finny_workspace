@@ -68,6 +68,8 @@ describe('AuditLogService.record: a login and a logout (FIN-21, rows 12 and 24)'
     const tx = {
       auditLogHead: { update: () => Promise.resolve({ lastSeq: 8, lastHash: 'h7' }) },
       auditLog: { createMany },
+      // The label of the record is looked up before the line is shaped.
+      user: { findUnique: () => Promise.resolve(null) },
     } as unknown as Prisma.TransactionClient;
     await service.record(tx, { ...CONTEXT, source: EAuditSource.User, actorId: 'user-1' }, entry);
     const [{ data }] = createMany.mock.calls[0] as [{ data: Record<string, unknown>[] }];

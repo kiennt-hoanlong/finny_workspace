@@ -139,7 +139,7 @@ Theo `00-tong-quan.md@9fdb4da`, bảng Yêu cầu chung.
 
 ## Câu hỏi cho BA
 
-Đã gửi bảng đầy đủ về session điều phối ngày 30/12/2026; chưa có số issue. Không câu nào chặn `/work`: trong lúc chờ làm theo đề xuất.
+Chủ dự án chốt ngày 31/12/2026: chỉ Q2 gửi BA (issue #139); Q1 (phần trình bày), Q3, Q4 không gửi BA, làm theo đề xuất của dev và cho chạy `/work`.
 
 - Q1: phần tóm tắt của mốc viết thành câu "tên trường: giá trị trước thành giá trị sau" hay giữ ba cột Việc, Trước, Sau như Figma 823:12096. Phần đơn vị mốc không hỏi nữa: chủ dự án đã chốt ở D1.
 - Q2: mở lịch sử người dùng từ màn Nhật ký thì các lần gán, gỡ vai trò lọc theo Xem FIN-01 (bước 1) hay theo Xem FIN-21 kèm E3 (D8). Đã thành issue #139 ở finny-tai-lieu-ba (31/12/2026); trong lúc chờ làm theo D8.
