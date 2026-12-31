@@ -62,6 +62,10 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Câu hỏi mở | 4. Issue #133: ô Thao tác có gồm các thao tác đã có trong code mà Danh sách thao tác không nêu | — | Chờ trả lời; H26 kiểm phần danh sách của đặc tả |
 | Câu hỏi mở | Issue #131: tên tiếng Việt của loại đối tượng và của trường | — | Trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc; H45, H72 |
 
+## Đặc tả v2.51 (commit 764e741)
+
+BA trả lời issue #130 đến #138 và đẩy đặc tả v2.51 ngày 31/12/2026. Phần đối chiếu từng câu bên dưới lập theo bản 9fdb4da; các câu đổi ở v2.51 trong phạm vi story có case ở mục cuối file: H92, H93, H94, H95, E49, E50, E51, E52, E53, R60, R61, R62. Case cũ đổi kết quả mong đợi theo v2.51: H26, H37, R30. Bản v2.51 không nói gì về sắp xếp theo cột.
+
 ## Đối chiếu từng câu của đặc tả
 
 Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nhat-ky.md@9fdb4da`; UC-01 là `01-ghi-nhat-ky.md@9fdb4da`; QT là `quy-tac.md@9fdb4da`; TQ là `00-tong-quan.md@9fdb4da`; QUGD là `finny-tai-lieu-ba/docs/r0-fin-04/QUY-UOC-GIAO-DIEN-CHUNG.md@9fdb4da`; MSG là `finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4da`, mục 7.1.
@@ -271,7 +275,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H23 | Lọc 3 | [e2e] Chọn một người dùng | Chỉ có dòng do người đó thao tác | PENDING | |
 | H24 | Lọc 3 | [e2e] Chọn "Hệ thống" | Chỉ có dòng không có người thao tác | PENDING | |
 | H25 | Lọc 4 | [e2e][FE] Mở ô Phân hệ rồi chọn "Bút toán và sổ cái" (FIN-13) | Danh sách hiện tên phân hệ, không hiện mã; "Nhân viên, phòng ban" (FIN-01-HR) là một mục riêng; kết quả chỉ có dòng của FIN-13, cột Phân hệ hiện "Bút toán và sổ cái" | PENDING | |
-| H26 | Lọc 5 | [e2e][FE] Mở ô Thao tác rồi chọn Ghi sổ | Danh sách đủ các thao tác của Danh sách thao tác được ghi nhật ký; kết quả chỉ có dòng Ghi sổ | PENDING | |
+| H26 | Lọc 5 | [e2e][FE] Mở ô Thao tác rồi chọn Ghi sổ | Danh sách có 24 thao tác của Danh sách thao tác được ghi nhật ký (đặc tả v2.51, issue #133: có Ghi đảo, Duyệt, Lệch sổ, Việc chạy hỏng; không có Bỏ ghi sổ); kết quả chỉ có dòng Ghi sổ | PENDING | |
 | H27 | Lọc 6 | [e2e][FE] Nhật ký chỉ có dòng của Đối tác và Bút toán; mở ô Loại đối tượng rồi chọn Bút toán | Danh sách chỉ có Tất cả, Bút toán, Đối tác; kết quả chỉ có dòng Bút toán | PENDING | |
 | H28 | Lọc 7 | [e2e] Gộp hai đối tác (nhiều dòng cùng mã truy vết); gõ đúng nguyên mã đó | Ra tất cả dòng của lần gộp, không có dòng khác | PENDING | |
 | H29 | Lọc 8 | [e2e] Có chứng từ BT-2027-00012; gõ "BT-2027-00012", rồi gõ "2027-00012" | Cả hai lần đều ra các dòng của chứng từ đó | PENDING | |
@@ -282,7 +286,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H34 | Bước 4 | [FE] Chọn một giá trị ở ô Thao tác | Danh sách cập nhật ngay, đúng một lời gọi, không cần bấm nút | PENDING | |
 | H35 | Bước 4 | [FE] Gõ sáu ký tự vào ô Bản ghi bị tác động, rồi bấm Enter; lần khác gõ rồi rời ô | Trong lúc gõ không có lời gọi nào; Enter sinh một lời gọi; rời ô sinh một lời gọi | PENDING | |
 | H36 | Bước 4 | [FE] Ô Mã truy vết đang có mã, xóa trống rồi rời ô | Điều kiện đó bị bỏ, danh sách lọc theo các ô còn lại | PENDING | |
-| H37 | Bước 3 | [Chrome] Nhìn dưới bộ lọc | Có dòng chữ xám đúng câu của bước 3 | PENDING | |
+| H37 | Bước 3 | [Chrome] Nhìn dưới bộ lọc | Có dòng chữ xám đúng câu của bước 3 theo đặc tả v2.51: "Muốn xem mọi thay đổi của một đối tác hay tài khoản kế toán, có thể mở bản ghi đó, phần Lịch sử thay đổi" | PENDING | |
 | H38 | Bước 4 | [Chrome] Chọn Từ ngày bằng lịch; lần khác gõ tay "01/01/2027" rồi Enter | Chọn bằng lịch thì lọc ngay; gõ tay thì lọc khi Enter | PENDING | |
 | E11 | Lọc 7 | [e2e] Gõ một phần của mã truy vết | Không có dòng nào, hiện câu E4 | PENDING | |
 | E12 | Lọc 7 | [FE] Gõ mã dài đúng 64 ký tự; dán chuỗi 65 ký tự | 64 ký tự được nhận nguyên; chuỗi 65 bị cắt còn 64 và hiện MSG-CHUNG-20 dưới ô | PENDING | |
@@ -364,7 +368,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | R27 | QT-11 a | [e2e] Người có Xem FIN-21 ở HL và MD, có Xem FIN-13 ở HL, không có ở MD; đang làm việc ở HL, mở dòng Ghi sổ của MD | Giá trị trước, sau bị ẩn, hiện câu MSG-CHUNG-56 (quyền xét tại pháp nhân của dòng) | PENDING | |
 | R28 | QT-11 a | [e2e] Cùng người, dòng Sửa đối tác (Dùng chung): mở khi đang làm việc ở pháp nhân có Xem FIN-03, rồi ở pháp nhân không có | Lần đầu thấy giá trị; lần sau bị ẩn kèm câu MSG-CHUNG-56 (dòng Dùng chung xét tại pháp nhân đang làm việc) | PENDING | |
 | R29 | QT-11 b | [e2e] Người có Xem FIN-01, không có Xem FIN-01-HR mở dòng Sửa hồ sơ nhân viên | Giá trị trước, sau bị ẩn kèm câu MSG-CHUNG-56 | PENDING | |
-| R30 | Câu hỏi 2 | [e2e] Mở dòng có cột Phân hệ trống và có giá trị sau (Khóa tạm, Xóa theo hạn lưu) | Người có Xem FIN-21 thấy giá trị sau của dòng (làm theo lựa chọn A trong lúc chờ issue #135) | PENDING | |
+| R30 | Câu hỏi 2 | [e2e] Mở dòng có cột Phân hệ trống và có giá trị sau (Khóa tạm, Xóa theo hạn lưu) | Người có Xem FIN-21 thấy giá trị sau của dòng (BA chọn A ở issue #135, đặc tả v2.51); số phải che vẫn che | PENDING | |
 | R31 | YC chung 7 | [FE] Lần đọc chi tiết lỗi mạng | Trong vùng chi tiết hiện câu MSG-CHUNG-35 kèm "Tải lại"; danh sách phía sau còn nguyên | PENDING | |
 | R32 | Bảo mật | [e2e] GET /audit-logs/:seq với số không có dòng nào | 404 | PENDING | |
 | R33 | QT-06 | [e2e] KTT, TGĐ, quản trị viên gửi PUT, PATCH, DELETE tới /audit-logs/:seq và POST tới /audit-logs | 404 hoặc 405 cho từng lời gọi; dòng nhật ký giữ nguyên; chuỗi mã kiểm tra không đổi | PENDING | |
@@ -459,3 +463,20 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H90 | Bước 2 | [e2e] Ba dòng trong khoảng ngày: một dòng cũ, hai dòng cùng một thời điểm | Dòng mới nhất ở trên; hai dòng cùng thời điểm thì dòng có số thứ tự lớn hơn ở trên | PENDING | |
 | H91 | UI | [FE] Mở màn, xem hàng tiêu đề của bảng | Bảy tiêu đề cột là chữ thường, không bấm được, không có mũi tên; request không mang sort, direction | PENDING | |
 | R59 | Bước 2 | [e2e] Gửi thẳng sort=action&direction=asc | 400 VALIDATION_FAILED, không đọc dữ liệu | PENDING | |
+
+### Đặc tả v2.51 (commit 764e741, BA trả lời issue #130 đến #138)
+
+| ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | ----- | --------------------- | ---------------- | ------- | --- |
+| H92 | Nút "Mở bản ghi" | [Chrome] Mở dòng của một tên gọi khác của đối tác; của một ô ma trận quyền; của một liên kết tệp gắn vào bút toán; bấm "Mở bản ghi" | Lần lượt tới trang chi tiết đối tác, trang vai trò, trang bút toán được gắn tệp | PENDING | |
+| H93 | Nút "Mở bản ghi" | [Chrome] KTT đang làm việc ở Hoàn Long, có Xem FIN-13 ở Mindra, mở dòng của một bút toán Mindra rồi bấm "Mở bản ghi" | Finny chuyển pháp nhân đang làm việc sang Mindra rồi mở bút toán đó | PENDING | |
+| H94 | QT-09 | [e2e] Bút toán nháp có số chứng từ PKT-2027-00012 được thêm rồi ghi sổ thành BT-2027-00012 | Dòng Thêm hiện PKT-2027-00012; dòng Ghi sổ và các dòng sau hiện BT-2027-00012 | PENDING | |
+| H95 | Lọc 5 | [FE] Sau khi có code của US-01: mở ô Thao tác | Có "Đăng xuất"; tổng cộng 24 giá trị | PENDING | |
+| E49 | QT-09 | [e2e] Bút toán nháp của lần nhập bù lương tháng 03/2026 chưa có số bút toán lẫn số chứng từ; bút toán nháp của lần nhập tệp so-nhat-ky-chung-07-2025.xlsx | Cột Bản ghi bị tác động hiện "Chưa có số · Lần nhập lương tháng 03/2026" và "Chưa có số · Lần nhập tệp so-nhat-ky-chung-07-2025.xlsx" | PENDING | |
+| E50 | Lọc 8 | [e2e] Đối tác DT00125 "Công ty Minh An"; gõ "Minh An" vào ô Bản ghi bị tác động, rồi gõ "DT00125" | Gõ tên: không ra dòng nào (ô này chỉ tìm theo mã hoặc số nằm trên dòng); gõ mã: ra các dòng của đối tác | PENDING | |
+| E51 | Lọc 8 | [e2e] Gõ số bút toán BT-2027-00012 của bút toán đã ghi sổ | Ra dòng Ghi sổ và các dòng sau; không ra các dòng lúc bút toán còn nháp (các dòng đó mang số chứng từ) | PENDING | |
+| E52 | Bước 5 | [Chrome] Mở dòng Sửa đối tác và dòng Sửa hồ sơ nhân viên | Tên trường ở bảng so sánh là nhãn của ô trên trang chi tiết của phân hệ gốc; giá trị hiện như trên màn gốc; tên loại đối tượng trùng ở cột, ô lọc và bảng so sánh | PENDING | |
+| E53 | QT-10 | [e2e] Dòng Khóa tạm và dòng Xóa theo hạn lưu ghi mới (cột Phân hệ trống, US-01) và dòng cũ cùng thao tác (Phân hệ FIN-01, FIN-01-HR); dòng Lệch sổ mới (không có giá trị trước, giá trị sau có lockedLedgerHash) | Dòng mới: ai có Xem FIN-21 và thấy dòng đều xem được giá trị; dòng cũ: theo quyền ở phân hệ ghi trên dòng; dòng Lệch sổ hiện cột trước trống | PENDING | |
+| R60 | Nút "Mở bản ghi" | [FE] Mở dòng của một lượt chạy việc theo lịch | Không hiện nút "Mở bản ghi" | PENDING | |
+| R61 | Nút "Mở bản ghi" | [Chrome] Người xem không có Xem tại pháp nhân của bản ghi mở dòng của bản ghi đó | Nút mờ; rê chuột vào thì hiện câu của A3 | PENDING | |
+| R62 | E1 | [Chrome] Người chưa có pháp nhân đang làm việc mở thẳng đường dẫn màn Nhật ký | Về Hồ sơ của tôi, không về Trang chủ | PENDING | |

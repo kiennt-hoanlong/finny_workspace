@@ -2,7 +2,7 @@
 
 Trạng thái: chờ chủ dự án duyệt, chưa `/work`. Lập ngày 30/12/2026 trên nhánh `feature/TASK-1399/fin-21-spec-plan` bản `1b4c32c3`.
 Đặc tả đã đọc: `finny-tai-lieu-ba@9fdb4da`: `docs/r0-fin-21/02-tra-cuu-nhat-ky.md`, `01-ghi-nhat-ky.md` (bảng Dữ liệu của một dòng nhật ký), `quy-tac.md` (các mục story dẫn), `00-tong-quan.md` (Yêu cầu chung), `docs/r0-fin-04/QUY-UOC-GIAO-DIEN-CHUNG.md`, `docs/r0-fin-01.md` (mục 6 dòng 11, mục 7.1).
-File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 198 case (HAPPY 91, EDGE 48, ERROR 59): 187 PENDING, 11 BYPASS (các case sắp xếp theo cột, bỏ ngày 31/12/2026).
+File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 210 case (HAPPY 95, EDGE 53, ERROR 62): 199 PENDING, 11 BYPASS (các case sắp xếp theo cột, bỏ ngày 31/12/2026).
 
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
@@ -58,6 +58,22 @@ Chủ dự án quyết ở session US-03 và xác nhận phạm vi gỡ ở sess
 Hệ quả cho story khác: US-03 đã xuất theo thời gian nên không đổi. US-03 và US-01 từng phải thêm tên cho `Logout`, `AuditLog` vào ba bảng tên sắp xếp; nay ba bảng không còn, chỉ cần thêm tên vào `finny_fe/src/i18n/locales/{vi,en}/audit-log.json`.
 
 Câu của QUGD mục 1 ("Bấm tiêu đề cột thì sắp tăng, bấm lần nữa thì sắp giảm") không áp dụng ở màn này theo quyết định trên; dòng 138 của bảng đối chiếu trong file TC ghi rõ.
+
+### Đặc tả v2.51 (commit 764e741, 31/12/2026)
+
+BA trả lời issue #130 đến #138 và đẩy đặc tả v2.51. Plan lập theo bản 9fdb4da; dưới đây là các chỗ đổi trong phạm vi story và tình trạng của code. Bản v2.51 không nói gì về sắp xếp theo cột.
+
+| # | Chỗ đổi ở v2.51 | Code hiện tại | Việc |
+| --- | --- | --- | --- |
+| 1 | Bước 3: câu chữ xám đổi thành "Muốn xem mọi thay đổi của một đối tác hay tài khoản kế toán, có thể mở bản ghi đó, phần Lịch sử thay đổi" (#130) | Đã sửa ở hai file ngôn ngữ | Xong (H37) |
+| 2 | Danh sách thao tác có 24 giá trị: thêm Ghi đảo, Duyệt, Lệch sổ, Việc chạy hỏng (#133). Tên là "Ghi đảo", không phải "Đảo bút toán" | Đã đổi tên; ô lọc Thao tác bỏ "Bỏ ghi sổ" (không có trong danh sách). "Đăng xuất" có khi gặp code của US-01 | Xong phần của nhánh này (H26, H95) |
+| 3 | E1: về Trang chủ rồi hiện hộp báo; hộp của quản trị viên có liên kết "Về trang Người dùng" (#134, phương án A) | Đúng như đã làm | Không đổi |
+| 4 | Dòng để trống cột Phân hệ: ai có Xem FIN-21 và thấy dòng đều xem được giá trị; số phải che vẫn che (#135, phương án A). US-01 ghi dòng Khóa tạm, Xóa theo hạn lưu mới với Phân hệ trống; dòng cũ còn FIN-01, FIN-01-HR | Đúng như đã làm: xét theo cột Phân hệ của từng dòng nên dòng cũ và dòng mới đều đúng | Thêm case cho dòng cũ và dòng mới; chạy khi có code của US-01 |
+| 5 | Ô lọc 8: tìm theo mã hoặc số nằm trên dòng, **không tìm theo tên**. Gõ số bút toán không ra các dòng lúc còn nháp | **Lệch:** đang tìm trên cả nhãn (mã và tên) | Chờ chủ dự án chọn cách lưu mã riêng (xem câu hỏi) |
+| 6 | Cột Bản ghi bị tác động giữ mã, số và tên lúc ghi (#137, phương án A, trùng D3). Bút toán chưa có số bút toán hiện số chứng từ; chưa có cả hai thì hiện "Chưa có số" kèm tên lần nhập. Vai trò hiện tên hiển thị hiện tại kèm tên gốc trong ngoặc | Có: nhãn lúc ghi; bút toán lấy số bút toán rồi số chứng từ. **Chưa có:** "Chưa có số · tên lần nhập"; tên vai trò lúc đọc (H08, H57) | Phần còn lại của backend |
+| 7 | Mục mới "Nút Mở bản ghi": bản ghi con mở trang của bản ghi chứa nó; lượt chạy việc không có nút; bản ghi của pháp nhân khác thì chuyển pháp nhân rồi mở nếu có quyền Xem ở đó, không thì nút mờ (#136) | **Chưa có:** `record-paths.ts` chỉ có bốn loại, không chuyển pháp nhân | Phần còn lại của frontend và backend (`recordAccess` xét quyền tại pháp nhân của bản ghi đã có) |
+| 8 | Bước 5: tên trường là nhãn của ô trên màn của phân hệ gốc; tên loại đối tượng theo đặc tả của phân hệ gốc; giá trị hiện như trên màn gốc; cùng tên dùng ở cột, ô lọc, bảng so sánh, tệp Excel (#131, phương án B) | **Chưa có:** bảng so sánh hiện khóa kỹ thuật và giá trị như đã lưu | D5 không còn chờ BA; việc lớn nhất còn lại, dùng chung với US-03 |
+| 9 | E1: chưa có pháp nhân đang làm việc thì về Hồ sơ của tôi | Theo cơ chế chung của FIN-01 US-16; chưa có test riêng ở màn này | Thêm case R62 |
 
 ### Vòng review 1 (31/12/2026)
 
