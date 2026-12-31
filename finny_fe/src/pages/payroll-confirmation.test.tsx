@@ -163,6 +163,19 @@ describe('the confirmation dialog of a payroll account request (UC 4.8, confirmi
     expect(calls.rejections).toEqual([{ reason: 'Sai tên chủ tài khoản' }]);
   });
 
+  it('says so when a paste into the reason is cut (US-10 H07, TASK-1571)', async () => {
+    serve();
+    const dialog = await openDialog();
+    const box = dialog.getByLabelText('Lý do');
+    await userEvent.click(box);
+    await userEvent.paste('a'.repeat(1001));
+
+    expect(box).toHaveValue('a'.repeat(1000));
+    expect(
+      await dialog.findByText('Lý do tối đa 1000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
   it.each(['', '   '])('wants a reason to reject, "%s" is none (R56, D3a)', async (reason) => {
     const calls = serve();
     const dialog = await openDialog();

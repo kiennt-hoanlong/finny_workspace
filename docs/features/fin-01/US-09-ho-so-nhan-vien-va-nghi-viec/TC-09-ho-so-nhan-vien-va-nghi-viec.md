@@ -179,7 +179,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | E28 | 02:00, QT-49a | Lượt đăng nhập ghi đúng 2 năm trước và 2 năm cộng một ngày; phiên kết thúc đúng 1 năm trước và 1 năm cộng một ngày; chạy 02:00 | Chỉ dòng cộng một ngày bị xóa; dòng đúng mốc giữ | PASS |
 | E29 | QT-46.6 | Hai tài khoản đang hoạt động đăng nhập lần cuối cách ngày lập báo cáo đúng 90 ngày và 91 ngày; chạy việc báo cáo | Chỉ tài khoản 91 ngày vào báo cáo | PASS |
 | E30 | Bảng 4.8, Bảng 3.8 | NS thêm hồ sơ họ tên "Nguyễn Thị Ánh Tuyết"; tìm danh sách bằng "anh tuyet", rồi "ÁNH" | Lưu; hiện đúng dấu ở danh sách, hồ sơ, nhật ký; cả hai lần tìm đều ra hồ sơ | PASS |
-| E31 | Bảng 3.8 | NS mở Nhân viên ở pháp nhân chưa có hồ sơ nào; rồi ở MDR tìm một chuỗi không khớp hồ sơ nào | Một dòng "Không có dòng nào khớp điều kiện tìm, lọc" | PASS |
+| E31 | Bảng 3.8 | NS mở Nhân viên ở pháp nhân chưa có hồ sơ nào; rồi ở MDR tìm một chuỗi không khớp hồ sơ nào | Pháp nhân chưa có hồ sơ: "Chưa có dữ liệu"; tìm không khớp: "Không tìm thấy kết quả phù hợp" (TASK-1570) | PASS |
 | E32 | QT-44.8, FIN-04 QT-28.1 | Máy chủ email không trả lời khi KTT duyệt đề nghị của NV012 | Duyệt vẫn lưu; email bảo mật nằm trong hàng chờ ở trạng thái lỗi và được gửi lại tối đa ba lần; KTT không phải bấm lại | BYPASS |
 | E33 | QT-46.3 | Hồ sơ chưa nối ở MDR có họ tên `<b>Thu</b>`; gửi đề nghị cho hồ sơ này, chọn "Vẫn gửi" ở cảnh báo Đ2f; chạy báo cáo cuối tháng | Email báo cáo hiện nguyên văn `<b>Thu</b>`, không thành chữ đậm | BYPASS |
 | E34 | 5b, 5d, QT-44.1 d | Gọi API: thêm hồ sơ mã " NV021 ", họ tên " Lê Văn Bình ", CCCD "0011 9002-3456" | Lưu mã "NV021", họ tên không có khoảng trắng đầu cuối, CCCD 001190023456 | PASS |
@@ -820,6 +820,18 @@ Nguồn: anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày
 | H126 | X1f | Hồ sơ NVX1F đang nối tài khoản, không vướng gì khác. NS bấm Xóa; gửi thẳng yêu cầu xóa đã xác nhận. Lần khác: hồ sơ không nối tài khoản, bấm Xóa rồi xác nhận. Kiểm: unit test, e2e (`employee-deletion.e2e-spec.ts`), app thật | "Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa", không có hộp hỏi, không xóa; hồ sơ không nối thì xóa được | PASS | artifacts/H126-buoc-1-dang-noi-tai-khoan.png, artifacts/H126-buoc-2-khong-noi-thi-xoa-duoc.png, artifacts/H126-kich-thuoc-390.png |
 | E126 | X1f, QT-11a | Một người nối tài khoản, một người xóa hồ sơ đó cùng lúc. Kiểm: e2e | Nối được; lần xóa bị chặn bằng câu X1f, hồ sơ còn | PASS | |
 | E128 | X1f | Hộp hỏi xóa đang mở thì hồ sơ được nối tài khoản; NS bấm Xóa trong hộp. Kiểm: test frontend, app thật (nối bằng cách ghi thẳng vào cơ sở dữ liệu thử) | Hộp đóng, trang hiện câu X1f và đọc lại hồ sơ, không xóa | PASS | artifacts/E128-buoc-1-hop-hoi.png, artifacts/E128-buoc-2-noi-khi-hop-dang-mo.png |
+
+## Case của TASK-1552, TASK-1570 (bug, 2026-12-30)
+
+Đặc tả: `finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b`.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H168 | Bảng 3.8 | TASK-1570. NS mở Nhân viên ở pháp nhân chưa có hồ sơ nào, bấm nút trong khung trống. Kiểm: test frontend (`employee-pages.test.tsx`), app thật | "Chưa có dữ liệu" kèm nút Thêm nhân viên, bấm thì mở hộp Thêm | PASS | artifacts/H168-buoc-1-chua-co-du-lieu.png |
+| E167 | Bảng 3.8 | TASK-1570. Cùng pháp nhân, tìm hoặc lọc. Kiểm: test frontend, app thật | "Không tìm thấy kết quả phù hợp" | PASS | artifacts/E167-buoc-1-tim-khong-thay.png |
+| R161 | Mục 6 dòng 11, QT-21 | TASK-1552. Người chỉ giữ Kế toán tại Hoàn Long mở thẳng hồ sơ NV004 của Mindra. Kiểm: unit test, e2e (`employees.e2e-spec.ts`), test frontend, app thật | Về Trang chủ kèm MSG-CHUNG-01; không lộ dữ liệu hồ sơ; một dòng Bị từ chối. Người có vai trò ở Mindra thì "Không tìm thấy trang" như trước (R34) | PASS | artifacts/R161-buoc-1-ho-so-phap-nhan-khong-co-vai-tro.png |
+| R162 | Mục 6 dòng 11 | TASK-1552. Mở mã hồ sơ không tồn tại. Kiểm: e2e, test frontend, app thật | "Không tìm thấy trang" như trước | PASS | artifacts/R162-buoc-1-ma-khong-ton-tai.png |
+| R163 | Bảng 3.8 | TASK-1570. Người chỉ có ô Xem mở danh sách trống. Kiểm: test frontend, app thật | "Chưa có dữ liệu", không có nút; còn dòng "Chỉ người giữ vai trò Nhân sự thêm, sửa được" | PASS |  |
 
 ## Case của TASK-1482: xóa hồ sơ đã có bút toán, số dư (X1a, QT-23.2 a)
 

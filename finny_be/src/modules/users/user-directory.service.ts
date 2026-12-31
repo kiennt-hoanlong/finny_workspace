@@ -1,4 +1,10 @@
-import { ECompanyRole, ELastHolderKind, EUserAccountStatus, IUserListFilters } from '@finny/shared';
+import {
+  ECompanyRole,
+  ELastHolderKind,
+  EUserAccountStatus,
+  EUserListSortDirection,
+  IUserListFilters,
+} from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, UserStatus } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
@@ -107,10 +113,12 @@ export class UserDirectoryService {
              WHERE r."userId" = u."id" AND r."companyId" = ${companyId}
                AND r."role"::text = ${query.role ?? null}::text))
       AND (${query.status ?? null}::text IS NULL OR (${status}) = ${query.status ?? null}::text)`;
+    const direction =
+      query.sortDirection === EUserListSortDirection.Desc ? Prisma.sql`DESC` : Prisma.sql`ASC`;
     // `id` breaks ties, so two people of one name keep one order across pages.
     const rows = await this.prisma.$queryRaw<IListedRow[]>`
       SELECT u."id", (${status}) AS "status" ${matching}
-      ORDER BY u."name" COLLATE "vi-x-icu", u."id"
+      ORDER BY u."name" COLLATE "vi-x-icu" ${direction}, u."id"
       LIMIT ${query.limit} OFFSET ${query.skip}`;
     const [count] = await this.prisma.$queryRaw<{ total: number }[]>`
       SELECT count(*)::int AS "total" ${matching}`;

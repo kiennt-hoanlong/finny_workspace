@@ -303,5 +303,9 @@
       "reportLines": "Report lines",
       "cashFlowMappings": "Cash flow mapping"
     }
+  },
+  "list": {
+    "empty": "No data yet",
+    "noMatch": "No matching results"
   }
 }

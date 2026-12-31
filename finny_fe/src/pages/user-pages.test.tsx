@@ -98,6 +98,23 @@ describe('user pages', () => {
     await waitFor(() => expect(document.title).toContain('Người dùng'));
   });
 
+  it.each([
+    [[VIEW, CREATE], /^Chưa có dữ liệuThêm người dùng$/],
+    [[VIEW], /^Chưa có dữ liệu$/],
+  ])(
+    'offers to add to an empty list with the cell only: %j (H68, TASK-1570)',
+    async (cells, text) => {
+      server.use(
+        http.get('*/api/backend/users', () =>
+          HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
+        ),
+      );
+      renderApp('/system/users', cells);
+
+      expect((await screen.findByText('Chưa có dữ liệu')).parentElement).toHaveTextContent(text);
+    },
+  );
+
   it('US-01 R34 (FIN-02): says the connection was lost, and "Tải lại" reads the users again', async () => {
     server.use(http.get('*/api/backend/users', () => HttpResponse.error(), { once: true }));
     renderApp('/system/users', [VIEW]);

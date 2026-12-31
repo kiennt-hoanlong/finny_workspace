@@ -55,12 +55,6 @@ export const getMonthWeeks = (year: number, month: number): string[][] => {
   );
 };
 
-/** Today on the user's own calendar (local time), as ISO. */
-export const getTodayIso = (now = new Date()): string =>
-  [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0'))
-    .join('-');
-
 /** The day moved inside [min, max] when bounds are given. ISO strings compare as dates. */
 export const clampIsoDate = (iso: string, min?: string, max?: string): string => {
   if (min && iso < min) return min;

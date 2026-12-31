@@ -1,10 +1,4 @@
-import {
-  addMonths,
-  clampIsoDate,
-  getMonthWeeks,
-  getNextFocusDate,
-  getTodayIso,
-} from './calendar-month';
+import { addMonths, clampIsoDate, getMonthWeeks, getNextFocusDate } from './calendar-month';
 
 describe('getMonthWeeks', () => {
   it('starts weeks on Monday and fills them with the days around the month', () => {
@@ -85,11 +79,5 @@ describe('clampIsoDate', () => {
       clampIsoDate('2026-12-26', '2026-12-05', '2026-12-25'),
       clampIsoDate('2026-12-10', undefined, undefined),
     ]).toEqual(['2026-12-05', '2026-12-25', '2026-12-10']);
-  });
-});
-
-describe('getTodayIso', () => {
-  it('gives the local calendar day', () => {
-    expect(getTodayIso(new Date(2026, 11, 7, 23, 30))).toBe('2026-12-07');
   });
 });

@@ -453,7 +453,7 @@ Chạy lại H10, H24, E13 ngày 2026-12-10 sau khi sửa, trên database riêng
 - H10: chín vai trò có mô tả theo cột "Dành cho" của Bảng 4.11 dưới tên ở danh sách bên trái; tiêu đề ma trận hiện "Người đứng đầu bộ phận kế toán · 1 người đang giữ", không còn dấu chấm đứng đầu.
 - H24: quản trị viên làm việc ở Hoàn Long bấm ô Pháp nhân "Mindra" (không phải tên) ở dòng Quản lý của Trưởng bộ phận QC (chỉ có vai trò ở Mindra): mở trang chi tiết, nhóm thao tác trên tài khoản trống (không Sửa, Cấp mật khẩu tạm, Khóa tài khoản, Kết thúc tất cả phiên). Bấm ô Vai trò ở dòng Hoàn Long của Trưởng bộ phận kinh doanh: mở trang có đủ Sửa, Cấp mật khẩu tạm, Khóa tài khoản. Bấm dòng về pháp nhân ("Được kiêm nhiệm chưa rà lại" của Hoàn Long và Mindra) thì không mở gì.
 - E13: quản trị viên ở Mindra gỡ Người lập phiếu trên màn hình, gỡ Quản lý bằng API kèm xác nhận trưởng phòng (hộp G2d chưa có, xem E10, E14); Trưởng bộ phận QC không còn vai trò ở pháp nhân nào, đăng nhập thì mở `/profile` "Hồ sơ của tôi" kèm câu 5b "Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên". Phần chọn pháp nhân theo QT-08 đã PASS ở lần chạy đầu.
-- Test e2e `test/access-review.e2e-spec.ts` (có case mới "keeps the page of someone holding roles only where the viewer has no View cell out of reach"): 10/10 pass, chạy hai lần.
+- Test e2e `test/access-review.e2e-spec.ts` (có case mới "keeps the page of someone holding roles only where the viewer has no View cell out of reach", từ TASK-1552 mong 403 thay cho 404): 10/10 pass, chạy hai lần.
 
 Phần chưa làm theo quyết định của story (plan, mục "Chờ design"), không tính vào kết quả:
 
@@ -523,3 +523,12 @@ Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b, mục 6 dòng 7 và 12, m�
 | E144 | MSG-CHUNG-03 | Hai thẻ của một người; thẻ 1 gán Quản lý, thẻ 2 gán Người lập phiếu | "Bạn vừa đổi vai trò của <họ tên> tại Mindra ở thẻ trình duyệt khác lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | PASS, `artifacts/E144-chinh-minh-doi.png` |
 | E145 | Mục 6 dòng 7, 12 | Gán cùng một vai trò từ hai biểu mẫu: hai thẻ của một người; hai người khác nhau | Cùng người: câu thành công như lần đầu, một dòng nhật ký. Người khác: MSG-CHUNG-04 | PASS, `artifacts/E145-cung-nguoi.png`, `artifacts/E145-nguoi-khac.png` |
 | E146 | docs/operations.md mục 5 | Trang mở từ trước khi deploy gửi yêu cầu gán, gỡ không có `expectedRoles`. Kiểm: e2e | Vẫn lưu được như bản trước | PASS |
+
+## Case của TASK-1553, TASK-1565: hai người cùng gán (bug, 2026-12-30)
+
+Đặc tả: `finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b`.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| E130 | 3f | TASK-1553. Trình duyệt 1 mở Gán vai trò, chọn Kế toán; trình duyệt 2 khóa tài khoản; trình duyệt 1 Lưu, nhập mật khẩu. Kiểm: test frontend (`company-roles-section.test.tsx`, R54), app thật | "Tài khoản này đã bị khóa nên không gán được vai trò. Hãy mở khóa trước"; không gán. Đã đúng từ TASK-1500 (PR #261), không sửa code | PASS | artifacts/E130-buoc-1-tai-khoan-vua-bi-khoa.png |
+| E131 | 3c | TASK-1565. Pháp nhân không có dấu Được kiêm nhiệm; trình duyệt 1 chọn Thủ quỹ; trình duyệt 2 gán Kế toán; trình duyệt 1 Lưu. Kiểm: test frontend (R54), app thật | "Không gán được vì một người không được vừa là Kế toán vừa là Thủ quỹ (Luật Kế toán). Hãy chọn vai trò khác"; không gán. Đã đúng từ TASK-1500 (PR #261), không sửa code | PASS | artifacts/E131-buoc-1-cap-vai-tro-bi-cam.png |

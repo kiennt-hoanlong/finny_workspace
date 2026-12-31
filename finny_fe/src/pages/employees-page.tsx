@@ -59,6 +59,7 @@ const EmployeesContent = () => {
       <EmployeeListToolbar />
       <EmployeeList
         loading={<ListSkeleton rows={LOADING_ROWS} />}
+        onCreate={actions?.canCreate ? adding.start : undefined}
         renderError={({ onRetry, requestId }) => (
           <ErrorState onRetry={onRetry} requestId={requestId} />
         )}

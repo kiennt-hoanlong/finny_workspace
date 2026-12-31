@@ -186,12 +186,29 @@ describe('company pages', () => {
       );
       openListAt('?q=zzz');
 
-      expect(
-        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(screen.getByRole('searchbox')).toHaveValue('zzz');
     });
+
+    it.each([
+      [true, /^Chưa có dữ liệuThêm pháp nhân$/],
+      [false, /^Chưa có dữ liệu$/],
+    ])(
+      'says a list not searched has no data yet, with the button for who may add: %s (H123, TASK-1570)',
+      async (canCreate, text) => {
+        openListAt('');
+        server.use(
+          http.get('*/api/backend/companies/actions', () => HttpResponse.json({ canCreate })),
+          http.get('*/api/backend/companies', () =>
+            HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
+          ),
+        );
+
+        const sentence = await screen.findByText('Chưa có dữ liệu');
+        await waitFor(() => expect(sentence.parentElement).toHaveTextContent(text));
+      },
+    );
 
     it('cuts a search longer than the box takes, typed in the address (R42)', async () => {
       const lengths: (number | undefined)[] = [];

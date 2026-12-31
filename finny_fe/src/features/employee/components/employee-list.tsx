@@ -1,10 +1,12 @@
 import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { EmptyList } from '@/features/list-filter';
 import { useKeptRead } from '@/lib';
 import { Card, cn, formatVnNumber, getPageRange, Pagination } from '@mindra-ui';
 
 import { useEmployeeListParams, useEmployeePageQuery } from '../hooks';
+import { isEmployeeListFiltered } from '../search-params';
 import { EmployeeTable } from './employee-table';
 import styles from './employee.module.css';
 
@@ -19,15 +21,18 @@ const keepPageSize = (): void => {};
  * "Hồ sơ nhân viên" of the working company (UC 4.8 step 1), a page at a time, which stays while
  * reading it again fails.
  */
-export const EmployeeList = ({ loading, renderError }: IEmployeeListProps) => {
+export const EmployeeList = ({ loading, renderError, onCreate }: IEmployeeListProps) => {
   const { t } = useTranslation('employee');
-  const [, setParams] = useEmployeeListParams();
-  const { data, failure, isReading } = useKeptRead(useEmployeePageQuery());
+  const [params, setParams] = useEmployeeListParams();
+  const query = useEmployeePageQuery();
+  const { data, failure, isReading } = useKeptRead(query);
 
   if (failure) return renderError({ onRetry: failure.onRetry, requestId: failure.requestId });
   if (!data) return loading;
 
   const { items, meta } = data;
+  // An empty list kept from the filter before would be told with the sentence of the new one.
+  if (query.isPlaceholderData && meta.total === 0) return loading;
   const { from, to } = getPageRange(meta.page, ADMIN_LIST_PAGE_SIZE, meta.total);
 
   return (
@@ -41,7 +46,11 @@ export const EmployeeList = ({ loading, renderError }: IEmployeeListProps) => {
       {items.length > 0 ? (
         <EmployeeTable rows={items} />
       ) : (
-        <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('page.noMatch')}</p>
+        <EmptyList
+          createLabel={t('action.create')}
+          isFiltered={isEmployeeListFiltered(params) || meta.total > 0}
+          onCreate={onCreate}
+        />
       )}
       {meta.totalPages > 1 ? (
         <Pagination

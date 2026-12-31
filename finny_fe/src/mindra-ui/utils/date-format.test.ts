@@ -1,6 +1,7 @@
 import {
   formatDayText,
   formatIsoAsVnDate,
+  getVnTodayIso,
   maskVnDateText,
   parseVnDate,
   readIsoDate,
@@ -54,4 +55,22 @@ describe('Vietnamese date format', () => {
       '31/0',
     ]);
   });
+});
+
+describe('getVnTodayIso', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['UTC', 'America/New_York'])(
+    'gives the day of Vietnam on a computer set to %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      // 17:00 UTC is midnight in Vietnam: the next day there, still the same one on that computer.
+      expect(getVnTodayIso(new Date('2027-02-04T16:59:00.000Z'))).toBe('2027-02-04');
+      const midnight = new Date('2027-02-04T17:00:00.000Z');
+      expect(midnight.getDate()).toBe(4);
+      expect(getVnTodayIso(midnight)).toBe('2027-02-05');
+    },
+  );
 });

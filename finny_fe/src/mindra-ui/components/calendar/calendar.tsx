@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { ChevronLeftIcon, ChevronRightIcon } from '../../icons';
-import { cn } from '../../utils';
+import { cn, getVnTodayIso } from '../../utils';
 import { IconButton } from '../icon-button';
 import {
   addMonths,
@@ -9,7 +9,6 @@ import {
   getMonthOf,
   getMonthWeeks,
   getNextFocusDate,
-  getTodayIso,
 } from './calendar-month';
 import styles from './calendar.module.css';
 
@@ -37,7 +36,7 @@ export interface ICalendarProps {
   max?: string;
   /** Focuses the selected day (or today) on mount, e.g. when a Date Input opens the calendar. */
   autoFocus?: boolean;
-  /** Today, ISO; the user's local day by default. */
+  /** Today, ISO; the day of Vietnam by default. */
   today?: string;
   /** Monday first; Vietnamese by default ("T2" … "CN"). */
   weekdayLabels?: string[];
@@ -67,8 +66,8 @@ export const Calendar = ({
   nextMonthLabel = 'Tháng sau',
   className,
 }: ICalendarProps) => {
-  const [localToday] = useState(getTodayIso);
-  const today = todayProp ?? localToday;
+  const [vnToday] = useState(getVnTodayIso);
+  const today = todayProp ?? vnToday;
   const [focusedDate, setFocusedDate] = useState(() => clampIsoDate(value ?? today, min, max));
   // A value changed from outside (typed in a Date Input, a controlled calendar) shows its month.
   const [shownValue, setShownValue] = useState(value);

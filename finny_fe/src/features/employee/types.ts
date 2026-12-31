@@ -55,4 +55,6 @@ export interface IEmployeeListErrorProps {
 export interface IEmployeeListProps {
   loading: ReactNode;
   renderError: (props: IEmployeeListErrorProps) => ReactNode;
+  /** Starts "Thêm nhân viên"; given when the viewer may add one. */
+  onCreate?: () => void;
 }

@@ -492,3 +492,11 @@ Các lần chạy trước:
 - H16, H27: đăng nhập xong thì vào đúng Hồ sơ của tôi. Kiểm thêm ngoài các bước của case: người này gõ thẳng địa chỉ `/` thì vẫn mở được trang chủ trống, không có dữ liệu nghiệp vụ. Đặc tả ngày 2026-12-22 muốn đưa về Hồ sơ của tôi kèm câu không có quyền; hành vi này có từ trước, nằm ở `out_of_scope` của story.
 
 - H09: đặc tả v2.39 đổi nhánh 5b; người chỉ còn vai trò ở pháp nhân ngừng hoạt động nay vào pháp nhân đó để xem. Thay bằng H15 (vào pháp nhân ngừng hoạt động) và H16 (không có vai trò nào).
+
+## Case của TASK-1573: giờ kết thúc khóa tạm (bug, 2026-12-30)
+
+Đặc tả: `finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b`.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| E110 | Mục 6 dòng 1, 3b | TASK-1573. Máy đặt UTC, rồi America/New_York; nhập sai mật khẩu 5 lần. Kiểm: test frontend (`login-form.test.tsx`, `format-time.test.ts`, `vn-time.guard.test.ts`), app thật (UTC) | Giờ hết khóa tạm theo giờ Việt Nam: 11:15 UTC thì hiện "đến 18:30" | PASS | artifacts/E110-buoc-1-may-dat-utc.png |

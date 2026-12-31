@@ -37,6 +37,22 @@ export type TEmployeeFlagFilter = (typeof EMPLOYEE_FLAG_FILTERS)[number];
 
 export type TEmployeeListParams = inferParserType<typeof employeeListSearchParams>;
 
+/** Whether the list the URL describes was narrowed: the status it opens with is no filter. */
+export const isEmployeeListFiltered = ({
+  q,
+  departmentId,
+  status,
+  hasResignationDate,
+  isUnlinked,
+  isMissingCitizenId,
+}: TEmployeeListParams): boolean =>
+  q.trim() !== '' ||
+  departmentId !== null ||
+  (status !== EEmployeeStatus.Active && status !== EMPLOYEE_STATUS_ALL) ||
+  hasResignationDate ||
+  isUnlinked ||
+  isMissingCitizenId;
+
 /** What `GET /employees` is asked for the list the URL describes. */
 export const toEmployeeListQuery = ({
   q,

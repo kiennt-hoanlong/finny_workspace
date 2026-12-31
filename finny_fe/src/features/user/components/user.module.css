@@ -123,12 +123,6 @@
   overflow-wrap: anywhere;
 }
 
-.empty {
-  margin: 0;
-  padding: var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
-}
-
 .pagination {
   border-top: var(--mindra-border-width-1) solid var(--mindra-border);
 }

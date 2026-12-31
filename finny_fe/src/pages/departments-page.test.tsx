@@ -567,13 +567,13 @@ describe('department page, UC 4.7 as specified', () => {
     it.each([
       ['', 'none asked for'],
       ['?q=QC&status=INACTIVE', 'a search and a filter in the address'],
-    ])('US-07 H66 names the company, and opens "Thêm phòng ban" (%s)', async (search) => {
+    ])('US-07 H66 says there is no data yet, and opens "Thêm phòng ban" (%s)', async (search) => {
       answerEmpty(true);
       renderPage(search);
 
-      const state = (await screen.findByText('Mindra chưa có phòng ban nào')).parentElement;
+      const state = (await screen.findByText('Chưa có dữ liệu')).parentElement;
       if (!state) throw new Error('No empty state');
-      expect(state).toHaveTextContent(/^Mindra chưa có phòng ban nàoThêm phòng ban$/);
+      expect(state).toHaveTextContent(/^Chưa có dữ liệuThêm phòng ban$/);
       expect(screen.getByText('Cây phòng ban của Mindra.')).toBeInTheDocument();
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
@@ -585,8 +585,8 @@ describe('department page, UC 4.7 as specified', () => {
       answerEmpty(false);
       renderPage();
 
-      const state = (await screen.findByText('Mindra chưa có phòng ban nào')).parentElement;
-      expect(state).toHaveTextContent(/^Mindra chưa có phòng ban nào$/);
+      const state = (await screen.findByText('Chưa có dữ liệu')).parentElement;
+      expect(state).toHaveTextContent(/^Chưa có dữ liệu$/);
       expect(screen.queryByRole('button', { name: 'Thêm phòng ban' })).not.toBeInTheDocument();
     });
 
@@ -594,7 +594,7 @@ describe('department page, UC 4.7 as specified', () => {
       answerEmpty(true);
       renderPage('', 'en');
 
-      expect(await screen.findByText('Mindra has no departments yet')).toBeInTheDocument();
+      expect(await screen.findByText('No data yet')).toBeInTheDocument();
     });
   });
 
@@ -663,9 +663,7 @@ describe('department page, UC 4.7 as specified', () => {
     it('US-07 E66 says when nothing matches, and keeps the search at hand', async () => {
       renderPage('?q=qc&status=INACTIVE');
 
-      expect(
-        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(await findSearchBox()).toHaveValue('qc');
     });
@@ -802,9 +800,7 @@ describe('department page, UC 4.7 as specified', () => {
       await press('Lưu');
 
       expect(await screen.findByText('Đã lưu phòng ban KD')).toBeInTheDocument();
-      expect(
-        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });

@@ -35,6 +35,10 @@ export interface IUserListItem {
   status: EUserAccountStatus;
 }
 
+export const EUserListSortDirection = { Asc: 'asc', Desc: 'desc' } as const;
+export type EUserListSortDirection =
+  (typeof EUserListSortDirection)[keyof typeof EUserListSortDirection];
+
 /** Query of `GET /users`. `q` matches the name (ignoring accents and case) or the email. */
 export interface IUserListQuery {
   page?: number;
@@ -43,6 +47,8 @@ export interface IUserListQuery {
   departmentId?: string;
   role?: ECompanyRole;
   status?: EUserAccountStatus;
+  /** The order of the names, over the whole list (QT-29 f); A to Z when left out. */
+  sortDirection?: EUserListSortDirection;
 }
 
 /** `GET /users/filters`: what the list can be filtered by at the working company. */

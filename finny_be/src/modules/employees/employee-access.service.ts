@@ -36,8 +36,9 @@ export class EmployeeAccessService {
   ) {}
 
   /**
-   * R34 (QT-21): a record is reached from its own company only. One of another company answers as
-   * one that does not exist, so nothing of it shows, and the attempt is logged as refused.
+   * R34 (QT-21): a record is reached from its own company only, and an attempt on one of another
+   * company is logged as refused. Whoever holds a role there is told it does not exist: it opens
+   * once they change the working company. Whoever holds none may not do it at all (mục 6 dòng 11).
    */
   async assertInCompany(
     companyId: string,
@@ -62,8 +63,18 @@ export class EmployeeAccessService {
         objectId: id,
         companyId: record.companyId,
       });
+      if (!(await this.holdsRoleAt(audit.actorId, record.companyId))) {
+        throw employeeRefusal.permissionDenied();
+      }
     }
     throw new NotFoundException('Employee record not found');
+  }
+
+  private async holdsRoleAt(userId: string | null, companyId: string): Promise<boolean> {
+    if (userId === null) {
+      return false;
+    }
+    return (await this.prisma.userCompanyRole.count({ where: { userId, companyId } })) > 0;
   }
 
   /** `assertInCompany` for a write: a record deleted since the page read it says who did it. */
@@ -85,7 +96,7 @@ export class EmployeeAccessService {
 
   /**
    * FIN-01 mục 6 dòng 7: a record of this company deleted since names who deleted it
-   * (MSG-CHUNG-10). One that never was, or of another company, is not found, there or deleted.
+   * (MSG-CHUNG-10). One that never was, or deleted at another company, is not found.
    */
   async refuseMissing(
     db: Prisma.TransactionClient,

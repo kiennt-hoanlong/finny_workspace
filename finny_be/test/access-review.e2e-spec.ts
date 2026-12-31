@@ -232,7 +232,7 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
 
       const page = await app.api.get(`/users/${outsider.id}`, { token: qt.token });
 
-      expect(page.status).toBe(404);
+      expect([page.status, page.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
     });
 
     describe('printing (step 5, TASK-1522)', () => {

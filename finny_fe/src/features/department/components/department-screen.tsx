@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { getCompanyShortName, useSessionQuery } from '@/features/auth';
+import { EmptyList } from '@/features/list-filter';
 import { useKeptRead, useOpenDialog, useTreeFolds } from '@/lib';
 import { Card, cn } from '@mindra-ui';
 
@@ -8,7 +9,6 @@ import { useDepartmentTreeQuery, useSelectedDepartment } from '../hooks';
 import { useFilteredDepartments } from '../use-department-filter';
 import { CreateDepartmentDialog } from './create-department-dialog';
 import { DepartmentActions } from './department-actions';
-import { DepartmentEmptyState } from './department-empty-state';
 import { DepartmentFilters } from './department-filters';
 import { DepartmentTreeTable } from './department-tree-table';
 import styles from './department.module.css';
@@ -52,8 +52,9 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
       {isEmpty ? null : <DepartmentFilters />}
       <Card className={styles.tableCard}>
         {isEmpty ? (
-          <DepartmentEmptyState
-            company={company}
+          <EmptyList
+            createLabel={t('action.create')}
+            isFiltered={false}
             onCreate={tree.canCreate ? openCreate : undefined}
           />
         ) : (
@@ -77,9 +78,7 @@ const DepartmentTreeView = ({ tree }: { tree: IDepartmentTree }) => {
                   selectedId={selected?.id}
                 />
               ) : (
-                <p className={cn(styles.noMatch, 'mindra-text-sm-regular')}>
-                  {t('filter.noMatch')}
-                </p>
+                <EmptyList isFiltered createLabel={t('action.create')} />
               )}
             </div>
           </>

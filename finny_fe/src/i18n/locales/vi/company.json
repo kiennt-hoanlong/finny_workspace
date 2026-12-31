@@ -23,7 +23,6 @@
     "count": "{{count}} pháp nhân · sắp theo mã",
     "search": "Tìm theo mã, tên, mã số thuế",
     "searchField": "Ô tìm",
-    "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc",
     "statusFilter": "Trạng thái",
     "allStatuses": "Tất cả trạng thái",
     "dualRoleCount": "{{count}} người",

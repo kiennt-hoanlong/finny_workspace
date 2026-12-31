@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { formatClockTime, isSaveLost } from '@/lib';
+import { formatVnTime, isSaveLost } from '@/lib';
 import {
   Button,
   Callout,
@@ -44,9 +44,9 @@ export const PasswordConfirmationError = ({
   /** Under a "Lưu": a lost connection says that nothing was saved (MSG-CHUNG-34). */
   isForm?: boolean;
 }) => {
-  const { t, i18n } = useTranslation('common');
+  const { t } = useTranslation('common');
   const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(error, attemptedAt);
-  const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
+  const time = lockedUntil ? formatVnTime(lockedUntil) : undefined;
   return (
     <Callout
       className={styles.wrap}

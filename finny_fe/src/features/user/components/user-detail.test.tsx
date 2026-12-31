@@ -203,6 +203,26 @@ describe('UserDetail', () => {
     expect(screen.getAllByText('—')).toHaveLength(3);
   });
 
+  it('says it in Vietnam time, wherever the computer is set (E94, TASK-1573)', async () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    await renderAccount({
+      ...userDetailFixture,
+      status: EUserAccountStatus.TempLocked,
+      temporaryLocks: [
+        {
+          ip: '171.244.8.30',
+          lockedAt: '2027-01-12T11:15:00.000Z',
+          lockedUntil: '2027-01-12T11:30:00.000Z',
+          failedAttempts: 5,
+        },
+      ],
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/^Tạm khóa đến 18:30 .* lúc 18:15\./);
+  });
+
   it('says until when, for which address and after how many wrong passwords each temporary lock holds (Figma 736:330071, E09)', async () => {
     await renderAccount({
       ...userDetailFixture,
@@ -225,7 +245,7 @@ describe('UserDetail', () => {
     const notes = screen.getAllByRole('status');
     expect(notes).toHaveLength(2);
     expect(notes[0]).toHaveTextContent(
-      /^Tạm khóa đến \d{2}:20 với địa chỉ IP 171\.244\.8\.30Nhập sai mật khẩu 3 lần liên tiếp lúc \d{2}:05\. Phiên đang mở giữ nguyên: 2 phiên\.$/,
+      /^Tạm khóa đến 09:20 với địa chỉ IP 171\.244\.8\.30Nhập sai mật khẩu 3 lần liên tiếp lúc 09:05\. Phiên đang mở giữ nguyên: 2 phiên\.$/,
     );
     expect(notes[1]).toHaveTextContent('10.0.0.7');
   });

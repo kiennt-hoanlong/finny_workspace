@@ -10,8 +10,7 @@
     "title": "Employees",
     "atCompany": "At {{company}}",
     "listTitle": "Employee records",
-    "count": "{{count}} records",
-    "noMatch": "No rows match the search and filters"
+    "count": "{{count}} records"
   },
   "filter": {
     "search": "Search by code or name",

@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { formatClockTime } from '@/lib';
+import { formatVnTime } from '@/lib';
 import {
   Button,
   Callout,
@@ -27,9 +27,9 @@ import type { IConfirmPasswordDialogProps } from '../types';
 type TConfirmPasswordFormProps = Omit<IConfirmPasswordDialogProps, 'isOpen'>;
 
 const ConfirmPasswordError = ({ error, attemptedAt }: { error: unknown; attemptedAt: number }) => {
-  const { t, i18n } = useTranslation('common');
+  const { t } = useTranslation('common');
   const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(error, attemptedAt);
-  const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
+  const time = lockedUntil ? formatVnTime(lockedUntil) : undefined;
   return <Callout title={t(key, { time, attempts: failedAttempts })} tone="destructive" />;
 };
 

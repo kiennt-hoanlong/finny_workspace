@@ -264,12 +264,6 @@
   width: 100%;
 }
 
-.empty {
-  margin: 0;
-  padding: var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
-}
-
 .dualRoleCell {
   display: inline-flex;
   flex-wrap: wrap;

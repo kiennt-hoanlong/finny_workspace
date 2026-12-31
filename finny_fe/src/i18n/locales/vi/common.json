@@ -303,5 +303,9 @@
       "reportLines": "Chỉ tiêu báo cáo",
       "cashFlowMappings": "Nối lưu chuyển tiền"
     }
+  },
+  "list": {
+    "empty": "Chưa có dữ liệu",
+    "noMatch": "Không tìm thấy kết quả phù hợp"
   }
 }

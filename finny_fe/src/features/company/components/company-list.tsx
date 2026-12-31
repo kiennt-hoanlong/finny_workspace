@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 
+import { EmptyList } from '@/features/list-filter';
 import { useKeptRead } from '@/lib';
-import { cn } from '@mindra-ui';
 
-import { useCompaniesQuery } from '../hooks';
+import { useCompaniesQuery, useCompanyListParams } from '../hooks';
+import { isCompanyListFiltered } from '../search-params';
 import { CompanyEvidenceFilter } from './company-evidence-filter';
 import { CompanySearchInput } from './company-search-input';
 import { CompanySection } from './company-section';
@@ -18,13 +19,17 @@ import type { ICompanyListProps } from '../types';
  * (FIN-01 UC 4.6, step 1; Bảng 3.8; Figma 822:11343). The companies read stay while reading them
  * again fails.
  */
-export const CompanyList = ({ loading, renderError }: ICompanyListProps) => {
+export const CompanyList = ({ loading, renderError, onCreate }: ICompanyListProps) => {
   const { t } = useTranslation('company');
-  const { data, failure, isReading } = useKeptRead(useCompaniesQuery());
+  const [params] = useCompanyListParams();
+  const query = useCompaniesQuery();
+  const { data, failure, isReading } = useKeptRead(query);
 
   const renderContent = () => {
     if (failure) return renderError({ onRetry: failure.onRetry, requestId: failure.requestId });
     if (!data) return loading;
+    // An empty list kept from the filter before would be told with the sentence of the new one.
+    if (query.isPlaceholderData && data.items.length === 0) return loading;
     return (
       <CompanySection
         note={t('list.count', { count: data.meta.total })}
@@ -34,7 +39,11 @@ export const CompanyList = ({ loading, renderError }: ICompanyListProps) => {
           {data.items.length > 0 ? (
             <CompanyTable companies={data.items} />
           ) : (
-            <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('list.noMatch')}</p>
+            <EmptyList
+              createLabel={t('list.create')}
+              isFiltered={isCompanyListFiltered(params)}
+              onCreate={onCreate}
+            />
           )}
         </div>
       </CompanySection>

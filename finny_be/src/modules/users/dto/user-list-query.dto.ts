@@ -2,6 +2,7 @@ import {
   ECompanyRole,
   EMAIL_MAX_LENGTH,
   EUserAccountStatus,
+  EUserListSortDirection,
   IUserListQuery,
   USER_LIST_PAGE_SIZE,
 } from '@finny/shared';
@@ -45,4 +46,13 @@ export class UserListQueryDto extends PaginationQueryDto implements IUserListQue
   @IsOptional()
   @IsEnum(EUserAccountStatus)
   status?: EUserAccountStatus;
+
+  @ApiPropertyOptional({
+    enum: EUserListSortDirection,
+    default: EUserListSortDirection.Asc,
+    description: 'The order of the names, over the whole list.',
+  })
+  @IsOptional()
+  @IsEnum(EUserListSortDirection)
+  sortDirection?: EUserListSortDirection;
 }

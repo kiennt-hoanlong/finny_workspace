@@ -40,4 +40,6 @@ export interface ICompanyListProps {
   loading: ReactNode;
   /** Shown in place of the list when it cannot be loaded. */
   renderError: (props: ICompanyListErrorProps) => ReactNode;
+  /** Opens "Thêm pháp nhân"; given when the viewer may add one. */
+  onCreate?: () => void;
 }

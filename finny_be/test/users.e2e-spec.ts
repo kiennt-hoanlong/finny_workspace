@@ -223,6 +223,41 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
       });
     });
 
+    it('H66 sorts the whole list by name either way, in Vietnamese order, within the filters and pages (TASK-1569)', async () => {
+      // Đ comes after D, and Ă, Â after A: the order of the Vietnamese alphabet, not of the bytes.
+      const ordered = [
+        'An',
+        'Ăn',
+        'Ân',
+        'Dương',
+        'Đặng',
+        'Em',
+        'Oanh',
+        'Ông',
+        'Ơn',
+        'Uyên',
+        'Ứng',
+        'Yến',
+      ];
+      for (const [index, name] of [...ordered].reverse().entries()) {
+        const { id } = await createUser(app, {
+          name: `${name} xếp`,
+          email: `xep${index}@example.vn`,
+        });
+        await grantRole(app, id, group.mindra.id, CompanyRole.REQUESTER);
+      }
+      const sorted = ordered.map((name) => `${name} xếp`);
+
+      expect(await namesOf(qt, '?q=xep')).toEqual(sorted);
+      expect(await namesOf(qt, '?q=xep&sortDirection=asc')).toEqual(sorted);
+      expect(await namesOf(qt, '?q=xep&sortDirection=desc')).toEqual([...sorted].reverse());
+      const role = `role=${ECompanyRole.Requester}`;
+      const second = await list(qt, `?q=xep&${role}&sortDirection=desc&limit=4&page=2`);
+      expect(second.data.map(({ name }) => name)).toEqual([...sorted].reverse().slice(4, 8));
+      expect(second.meta).toEqual({ page: 2, limit: 4, total: 12, totalPages: 3 });
+      expect((await app.api.get('/users?sortDirection=up', { token: qt.token })).status).toBe(400);
+    });
+
     it('H58, E49 gives the end of a temporary password while it waits to be used, past or not', async () => {
       const past = new Date(Date.now() - HOUR);
       const coming = new Date(Date.now() + HOUR);
@@ -374,13 +409,37 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
       expect(detail.actions).toEqual({ ...NO_ACTIONS, canEmergencyLock: true });
       expect(detail.roles.map((role) => role.role)).toContain(ECompanyRole.CompanyAdmin);
       // Someone of another company who is no administrator stays out of reach.
-      expect((await getDetail(tgd, qc.id)).status).toBe(404);
+      expect((await getDetail(tgd, qc.id)).status).toBe(403);
       // An administrator who is no director lists nobody extra. The page of someone holding a
       // role at another company where the administrator holds the View cell opens read-only, as
       // the role blocks and the access review show that person (UC 4.9 step 1, UC 4.12 step 4).
       const atHoanLong = await openSession(app, admin.email, { companyId: group.hoanLong.id });
       expect(await namesOf(atHoanLong)).not.toContain('Trưởng bộ phận chiến lược');
       expect((await detailOf(atHoanLong, strategy.id)).actions).toEqual(NO_ACTIONS);
+    });
+
+    it('R54 refuses the page of someone who works only where the caller holds no role, and logs it (TASK-1552)', async () => {
+      const tgd = await openSession(app, ceo.email);
+
+      const reply = await getDetail(tgd, qc.id);
+
+      expect([reply.status, reply.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+      expect(JSON.stringify(reply.body)).not.toContain(qc.name);
+      const logged = await rejections();
+      expect(logged.map((line) => line.after)).toEqual([
+        {
+          path: `/api/v1/users/${qc.id}`,
+          attempted: 'FIN-01.view',
+          reason: EAuditRejectionReason.MissingPermission,
+        },
+      ]);
+      // An account that never was is not found, and logs nothing.
+      expect((await getDetail(tgd, '6f0c4b06-6f0e-4b53-9d0c-2f5b7a1f8f11')).status).toBe(404);
+      expect(await rejections()).toHaveLength(1);
+      // A role there, whatever it opens, keeps the page not found.
+      await grantRole(app, ceo.id, group.mindra.id, CompanyRole.REQUESTER);
+      const again = await openSession(app, ceo.email, { companyId: group.hoanLong.id });
+      expect((await getDetail(again, qc.id)).status).toBe(404);
     });
 
     it('H19, H41 lets an active director without the View cell list and open the administrators, and nobody else (QT-10a)', async () => {

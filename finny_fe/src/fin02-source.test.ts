@@ -386,6 +386,10 @@ describe('the source of the screens (US-01 R48)', () => {
     expect(findSilentCuts(fin02Files).filter((name) => !CUTS_APART.includes(name))).toEqual([]);
   });
 
+  it('US-10 H07 says it on every box of FIN-01 too (TASK-1571)', () => {
+    expect(findSilentCuts(['auth', ...OTHER_FEATURES].flatMap(readFeature))).toEqual([]);
+  });
+
   it('US-01 R94 keeps the dialog of a screen in useOpenDialog', () => {
     expect(findOwnDialogs(files)).toEqual([]);
   });

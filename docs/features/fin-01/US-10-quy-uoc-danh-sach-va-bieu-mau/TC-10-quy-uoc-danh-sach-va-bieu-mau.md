@@ -17,3 +17,14 @@ Các ô có giới hạn: Email 254, Họ và tên 200, Số điện thoại 30,
 | E01 | NFR 8 | Dán chuỗi vừa đúng giới hạn | Không có câu báo | PASS |
 | E02 | NFR 8 | Sau câu báo của H02, gõ thêm hoặc xóa một ký tự | Câu báo biến mất | PASS |
 | E03 | NFR 8 | Ô đã có 190 ký tự, bôi đen 5 ký tự rồi dán 20 ký tự | Ô giữ 200 ký tự, hiện câu báo (5 ký tự bị thay được trừ khi tính) | PASS |
+
+## Case của TASK-1571 (bug, 2026-12-30)
+
+Đặc tả: `finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b`.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H07 | Mục 6 dòng 8, MSG-CHUNG-20 | TASK-1571. Dán quá giới hạn vào mọi ô chữ có giới hạn ở biểu mẫu của FIN-01; dán chữ nhiều dòng. Kiểm: test frontend (`fin01-fields.test.tsx`, `limited-input.test.tsx`, `login-attempt-list.test.tsx`, `payroll-confirmation.test.tsx`), test quét mã nguồn (`fin02-source.test.ts`), app thật | Ô giữ đúng giới hạn, dưới ô hiện câu MSG-CHUNG-20 nêu tên ô và số ký tự | PASS | artifacts/H07-buoc-1-dan-210-ky-tu.png, artifacts/H07-buoc-2-dan-nhieu-dong.png |
+| E04 | Mục 6 dòng 8 | TASK-1571. Kéo thả chữ vào ô, hoặc bàn phím chèn cả cụm chữ quá giới hạn. Kiểm: test frontend, app thật | Cắt và báo như khi dán; gõ từng ký tự thì vẫn không có câu báo | PASS | artifacts/E04-buoc-1-chen-ca-cum-chu.png |
+
+Ngoài H07: số CCCD, mã số thuế, số BHXH, số tài khoản ngân hàng. Đặc tả kiểm dạng số khi Lưu, không đặt số ký tự tối đa cho câu MSG-CHUNG-20; ba ô số cá nhân chỉ giữ 20 chữ số đầu và số quá dài bị từ chối khi Lưu.

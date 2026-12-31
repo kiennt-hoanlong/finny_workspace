@@ -14,8 +14,7 @@
   "filter": {
     "search": "Tìm theo mã, tên",
     "searchField": "Ô tìm",
-    "allStatuses": "Tất cả",
-    "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc"
+    "allStatuses": "Tất cả"
   },
   "column": {
     "code": "Mã",
@@ -90,7 +89,6 @@
       "HEAD": "Đổi trưởng phòng"
     }
   },
-  "empty": "{{company}} chưa có phòng ban nào",
   "toast": {
     "saved": "Đã lưu phòng ban {{code}}",
     "headWithoutRole": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hệ thống đã báo quản trị viên",

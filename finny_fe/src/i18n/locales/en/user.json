@@ -12,7 +12,6 @@
     "create": "Add user",
     "search": "Search by name or email",
     "searchField": "The search box",
-    "empty": "No rows match the search and filters",
     "total": "Total: {{total}}",
     "filter": {
       "all": "All",
