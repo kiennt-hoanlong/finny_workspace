@@ -310,3 +310,13 @@ Case cũ chạy lại ở `/release` của story này (dẫn mã, không sửa f
 | Máy chủ frontend | `requestBackend`, danh sách route | `finny_fe/server/app.test.ts`, `auth-refresh.test.ts` |
 | FIN-13 sổ và tệp đính kèm (chưa có file TC) | `apiNamedFileClient`, `saveBlob`, `FileStore` | Bộ test e2e và test frontend của xuất sổ và của tệp đính kèm bút toán |
 | FIN-21 US-02 Màn Nhật ký | Điều kiện lọc, phạm vi pháp nhân, che số | Các case lọc và case A1, E5 của TC-02 khi file đó có |
+
+### Bổ sung theo quyết định của chủ dự án ngày 31/12/2026
+
+Chủ dự án chốt: tên tệp bằng tiếng Anh theo mẫu đã đề xuất (thay Câu hỏi mở Q3); pháp nhân đang làm việc ngừng hoạt động vẫn xuất được (thay Câu hỏi mở Q4). Hai dòng Q3, Q4 ở bảng Coverage không còn mở.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H40 | 5 | Lọc từ 06/01/2027 đến 12/01/2027; xuất, ở giao diện tiếng Việt rồi tiếng Anh | Tệp tải về tên `Audit log 06-01-2027 to 12-01-2027.xlsx` ở cả hai ngôn ngữ | PENDING | |
+| E55 | 5 | Ô Số thứ tự có 10245; xuất | Tệp tải về tên `Audit log no. 10245.xlsx` | PENDING | |
+| E56 | Quyền | Kế toán trưởng đang làm việc ở Mindra, Mindra ngừng hoạt động; mở màn Nhật ký, xuất 8 dòng | Nút "Xuất Excel" hiện; tệp tải về; một dòng Xuất ghi pháp nhân Mindra; không hiện MSG-CHUNG-08 | PENDING | |
