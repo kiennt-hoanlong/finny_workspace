@@ -142,7 +142,7 @@ Theo `00-tong-quan.md@9fdb4da`, bảng Yêu cầu chung.
 Đã gửi bảng đầy đủ về session điều phối ngày 30/12/2026; chưa có số issue. Không câu nào chặn `/work`: trong lúc chờ làm theo đề xuất.
 
 - Q1: phần tóm tắt của mốc viết thành câu "tên trường: giá trị trước thành giá trị sau" hay giữ ba cột Việc, Trước, Sau như Figma 823:12096. Phần đơn vị mốc không hỏi nữa: chủ dự án đã chốt ở D1.
-- Q2: mở lịch sử người dùng từ màn Nhật ký thì các lần gán, gỡ vai trò lọc theo Xem FIN-01 (bước 1) hay theo Xem FIN-21 kèm E3 (D8). Chủ dự án đã duyệt gửi BA ngày 31/12/2026; trong lúc chờ làm theo D8.
+- Q2: mở lịch sử người dùng từ màn Nhật ký thì các lần gán, gỡ vai trò lọc theo Xem FIN-01 (bước 1) hay theo Xem FIN-21 kèm E3 (D8). Đã thành issue #139 ở finny-tai-lieu-ba (31/12/2026); trong lúc chờ làm theo D8.
 - Q3: nút "Xem lịch sử bản ghi" ở dòng không có bản ghi bị tác động, và ở dòng của bản ghi con.
 - Q4: vai trò nạp sẵn không có mốc Thêm (bước 4).
 - Đang chờ sẵn: issue #130 (loại bản ghi có Lịch sử thay đổi), issue #131 (tên tiếng Việt của trường), issue #137 (Lịch sử thay đổi có giữ tên bản ghi lúc ghi qua cột `objectLabel` như màn Nhật ký không; trong lúc chờ hiện tên hiện tại).
