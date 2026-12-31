@@ -3,6 +3,13 @@ import { createContext, use } from 'react';
 /** What the dialog says; the common sentence (MSG-CHUNG-01) without a title. */
 export interface IRefusal {
   title?: string;
+  /** A way on, under the sentence: "Về trang Người dùng" (FIN-21 UC-02 E1). */
+  link?: IRefusalLink;
+}
+
+export interface IRefusalLink {
+  to: string;
+  label: string;
 }
 
 /** Outside `RequireAuth` there is no dialog to open. */

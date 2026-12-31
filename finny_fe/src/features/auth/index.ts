@@ -4,6 +4,7 @@ export * from './config';
 export * from './format';
 export * from './hooks';
 export { useShowRefusal } from './refusal-context';
+export type { IRefusalLink } from './refusal-context';
 export * from './use-change-password-form';
 export * from './use-password-confirmation';
 export * from './use-refused-reads';

@@ -373,6 +373,72 @@ describe('the overview of "Hệ thống" (FIN-21 UC 4.9 bước 4)', () => {
   });
 });
 
+describe('"Nhật ký" opened without the View cell of FIN-21 (FIN-21 UC-02 E1, issue #134)', () => {
+  const NO_LOG = 'Bạn không có quyền xem nhật ký tại Hoàn Long. Hãy liên hệ quản trị viên';
+
+  it('leads home with the sentence that names the company, one report and no read (R34, R37)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [view(Fin02)] });
+    const app = renderApp(APP_PATHS.auditLogs);
+
+    await expectRefusedToHome(app, NO_LOG);
+
+    expect(checks).toEqual([{ module: Fin21, action: View, path: APP_PATHS.auditLogs }]);
+    expect(calls.filter((call) => call.startsWith('GET /audit-logs'))).toEqual([]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+    await closeDialog();
+  });
+
+  it('names the company the session works in (R36)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [], activeCompany: mindraFixture });
+    const app = renderApp(APP_PATHS.auditLogs);
+
+    await expectRefusedToHome(
+      app,
+      `Bạn không có quyền xem nhật ký tại ${mindraFixture.name}. Hãy liên hệ quản trị viên`,
+    );
+  });
+
+  it('tells an administrator why, with a link to the users page under the sentence (R35)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [view(Fin01)], isAdministrator: true });
+    const app = renderApp(APP_PATHS.auditLogs);
+
+    await expectRefusedToHome(app, ADMINISTRATOR);
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('link', { name: 'Về trang Người dùng' }),
+    );
+
+    await waitFor(() => expect(app.router.state.location.pathname).toBe(APP_PATHS.users));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(checks).toHaveLength(1);
+  });
+
+  it('opens for a holder of the cell, without any report (H60)', async () => {
+    server.use(
+      http.get('*/api/backend/audit-logs/filter-options', () =>
+        HttpResponse.json({ success: true, data: { companies: [], actors: [], objectTypes: [] } }),
+      ),
+      http.get('*/api/backend/audit-logs', () =>
+        HttpResponse.json({
+          success: true,
+          data: [],
+          meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+        }),
+      ),
+    );
+    beSignedIn({ ...sessionUserFixture, permissions: [view(Fin21)] });
+    const app = renderApp(APP_PATHS.auditLogs);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nhật ký truy cập' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    await app.settle();
+    expect(checks).toEqual([]);
+    expect(app.router.state.location.pathname).toBe(APP_PATHS.auditLogs);
+  });
+});
+
 describe('the account page, which the server decides on (FIN-01 QT-10a)', () => {
   it('leads home when the server refuses, which has logged it already (E08)', async () => {
     server.use(http.get('*/api/backend/users/:id', refuse));
@@ -449,7 +515,7 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
 
 describe('a page the server refuses to read, open by a session read before (QT-33 d, FIN-03 4b)', () => {
   /** Every cell a page of the app asks for. */
-  const ALL_CELLS = [Fin01, Fin01Hr, Fin02, Fin03, Fin13].flatMap((module) =>
+  const ALL_CELLS = [Fin01, Fin01Hr, Fin02, Fin03, Fin13, Fin21].flatMap((module) =>
     [View, Create, Update, Post, AmendPosted].map((action) =>
       composePermissionCode(module, action),
     ),

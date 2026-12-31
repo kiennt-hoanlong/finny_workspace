@@ -5,6 +5,7 @@ import { EMPLOYEES_PATH } from '@/features/employee';
 import { USERS_PATH } from '@/features/user';
 import {
   AccessReviewPage,
+  AuditLogPage,
   CompaniesPage,
   CompanyDetailPage,
   DepartmentsPage,
@@ -47,4 +48,6 @@ export const systemPages: RouteObject[] = [
   { path: APP_PATHS.roles, element: <RolesPage /> },
   { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
   { path: APP_PATHS.sessions, element: <SessionsPage /> },
+  // FIN-21 UC-02.
+  { path: APP_PATHS.auditLogs, element: <AuditLogPage /> },
 ];

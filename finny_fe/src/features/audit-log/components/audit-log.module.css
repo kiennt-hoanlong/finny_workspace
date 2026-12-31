@@ -1,0 +1,165 @@
+/* "Nhật ký truy cập" (FIN-21 UC-02; Figma 1667:211141). */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+/* Filters: a phone stacks them at full width; a desktop puts them on one row. */
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-3);
+}
+
+.filter {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.filterActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.hint,
+.muted {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.listCard,
+.valuesCard {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardHeading {
+  margin: 0;
+}
+
+.cardNote {
+  margin: 0;
+  margin-inline-start: auto;
+  color: var(--mindra-muted-foreground);
+}
+
+/* A wide table scrolls inside its card, never the page. */
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.line {
+  cursor: pointer;
+}
+
+.line:focus-visible {
+  outline: var(--mindra-border-width-2) solid var(--mindra-primary);
+  outline-offset: calc(var(--mindra-border-width-2) * -1);
+}
+
+.empty,
+.previous {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.previous {
+  padding-block: var(--mindra-space-2);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.detailCard {
+  gap: var(--mindra-space-4);
+}
+
+.detailFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  margin: 0;
+}
+
+.detailField {
+  min-width: 0;
+}
+
+.detailField dt {
+  color: var(--mindra-muted-foreground);
+}
+
+.detailField dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.changed {
+  background: var(--mindra-accent);
+}
+
+.value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width >= 768px) {
+  .filter {
+    flex: 1 1 calc(33% - var(--mindra-space-3));
+  }
+
+  .detailFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 1280px) {
+  .filter {
+    flex: 1 1 0;
+  }
+
+  .detailFields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

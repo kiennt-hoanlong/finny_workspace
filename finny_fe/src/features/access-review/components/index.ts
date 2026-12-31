@@ -6,3 +6,4 @@ export * from './print-access-review-button';
 export * from './review-breadcrumb';
 export * from './session-list';
 export * from './session-toolbar';
+export * from './review-pagination';
