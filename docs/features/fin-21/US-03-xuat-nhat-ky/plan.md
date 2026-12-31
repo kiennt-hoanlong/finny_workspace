@@ -6,6 +6,8 @@ Giả định: US-02 đã có màn Nhật ký, route `GET /audit-logs` với mư
 
 Phần US-01 đã có (nhánh `feature/TASK-1535/fin-21-us-01-ghi-nhat-ky`, `7a5136c0`, chưa vào `develop`, theo tin của session US-01 ngày 31/12/2026): dòng Xuất ghi bằng `composeScreenEntry` ở `audit-log/screen-entry.ts`, cần thêm một giá trị vào `EAuditScreen` của `@finny/shared`; giá trị trước, sau đọc qua `maskAuditValues`. Dùng lại hai hàm này ở việc 3 và việc 6. US-01 có hai case chờ story này (E25, E26 của TC-01 FIN-21): báo session US-01 khi có code.
 
+Phần US-02 đã có (nhánh `feature/TASK-1536/fin-21-us-02-man-nhat-ky`, chỉ backend, chưa vào `develop`, theo tin của session US-02 ngày 31/12/2026): điều kiện lọc và phạm vi dòng ở `audit-log/audit-log-query.rules.ts` (`composeAuditLogConditions`, `assertAuditLogQuery`); che và dựng giá trị trước, sau ở `audit-values.rules.ts`. Dùng lại ở việc 3 đến 5. Màn Nhật ký sắp xếp được theo cả bảy cột (`sort`, `direction` của `GET /audit-logs`); tệp không nhận hai tham số này và luôn xếp theo thời gian, mới nhất ở trên (case H87 của US-02 đã ghi theo).
+
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
 | 1 | Hằng số, mã lỗi, kiểu dùng chung: ngưỡng 1.000.000 dòng, giới hạn 32.767 ký tự một ô, trạng thái lượt xuất, `AUDIT_EXPORT_EMPTY`, `AUDIT_EXPORT_TOO_LARGE`, `AUDIT_EXPORT_NOT_READY` | — | `packages/shared/src/audit-export.ts`, `api-error.ts` |
