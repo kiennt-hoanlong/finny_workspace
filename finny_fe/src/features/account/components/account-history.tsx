@@ -16,6 +16,7 @@ import styles from './account.module.css';
  */
 export const AccountHistory = ({ id }: { id: string }) => {
   const { t } = useTranslation('account');
+  const { t: tCommon } = useTranslation('common');
   const errorText = useAccountErrorText();
   const { data, failure } = useKeptRead(useAccountHistoryQuery(id), { isKeptWhenRefused: true });
 
@@ -34,8 +35,12 @@ export const AccountHistory = ({ id }: { id: string }) => {
       {data.items.map((entry) => (
         <li key={entry.id} className="mindra-text-sm-regular">
           <span className={styles.muted}>
-            {formatVnDateTime(new Date(entry.occurredAt))} · {entry.actorName}
+            {formatVnDateTime(new Date(entry.occurredAt))} ·{' '}
+            {entry.actorName ?? tCommon('history.system')}
           </span>
+          {entry.isValueHidden ? (
+            <span className={styles.historyChange}>{tCommon('history.valueHidden')}</span>
+          ) : null}
           {entry.changes.map((change, index) => (
             // One save tells its changes in the order of the form: the order is their identity.
             <span key={`${change.change}-${String(index)}`} className={styles.historyChange}>

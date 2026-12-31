@@ -354,7 +354,7 @@ export class RecordHistoryService {
    */
   private async hideUnreadable(
     milestones: IRawMilestone[],
-    { userId, workingCompanyId, grantedModule }: IHistoryViewer,
+    { userId, workingCompanyId, grantedModule, lineCompanyIds }: IHistoryViewer,
   ): Promise<IRawMilestone[]> {
     const modules = [
       ...new Set(
@@ -372,10 +372,13 @@ export class RecordHistoryService {
     }
     return milestones.map((milestone) => {
       const companyId = milestone.companyId ?? workingCompanyId;
+      // A line of no module at all is open to whoever reads it from the access log (FIN-21 v2.51,
+      // "Xem giá trị trước, giá trị sau"): a restore from a backup, for one.
       const isReadable =
-        milestone.module !== null &&
-        (milestone.module === grantedModule ||
-          (companyId !== null && (readable.get(milestone.module)?.has(companyId) ?? false)));
+        milestone.module === null
+          ? lineCompanyIds !== undefined
+          : milestone.module === grantedModule ||
+            (companyId !== null && (readable.get(milestone.module)?.has(companyId) ?? false));
       return isReadable ? milestone : hideMilestoneValues(milestone);
     });
   }

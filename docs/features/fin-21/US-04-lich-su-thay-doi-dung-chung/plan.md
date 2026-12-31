@@ -82,6 +82,20 @@ Cơ chế dùng chung của `lessons.md`: màn Nhật ký nằm dưới `Session
 - Code lấy về bằng cherry-pick (chỉ phần code): US-01 `3f877e41`; US-02 `d85ca052`, `0a60d2a9`, `a3c9306c`, `0b8774ed`. Một commit nối hai phần này cho biên dịch được (tên thao tác Đăng xuất và loại đối tượng Nhật ký truy cập trong bảng tên của US-02). PR của US-01 và US-02 nên merge trước.
 - E2E backend: đã chạy trên Postgres và Redis dựng tại chỗ, không có kho tệp giả lập. `audit-record-history.e2e-spec.ts` 25/25 đạt; các bộ `user-history`, `companies`, `departments`, `roles`, `accounts`, `employees`, `prior-leavers`, `audit-log*`: 588 đạt, 11 trượt, cả 11 đều thuộc nhóm tệp căn cứ của pháp nhân và trượt vì thiếu kho tệp giả lập. Cần chạy lại trên bộ docker đầy đủ.
 
+## Đặc tả đổi từ 9fdb4da sang 764e741 (FIN-21 v2.51, đọc ngày 31/12/2026)
+
+| Chỗ đổi | Nguồn | US-04 xử lý |
+| --- | --- | --- |
+| Bảng loại bản ghi có phần Lịch sử thay đổi ở Release 0; bút toán dùng "Lịch sử sửa", kỳ dùng nút "Lịch sử" đã có | `03-lich-su-thay-doi.md@764e741`, đầu tệp; issue #130 (phương án B) | Sáu loại của US-04 đều nằm trong bảng. Loại khác mở từ màn Nhật ký: route mới đã đọc được dòng của mọi loại |
+| Danh sách thao tác đổi dữ liệu thành "STT 1 đến 11, 17, 18, 23, 26" (thêm Duyệt, Ghi đảo) | UC-03 bước 1 | Đã có: D5 giữ `APPROVE`, `REVERSE` trong danh sách được hiện |
+| "Tiêu đề hiện tên hiện tại của bản ghi." | UC-03 bước 2; issue #137 | Đã có: tiêu đề khung lấy tên hiện tại |
+| "Tên trong từng mốc, kể cả tên bản ghi con, giữ đúng lúc ghi, trừ vai trò" | UC-03 bước 2; `quy-tac.md`, dòng "Bản ghi bị tác động"; issue #137 | **Chưa khớp, cần chủ dự án quyết.** Giá trị là chữ (họ tên, tên phòng ban của chính bản ghi) đã giữ đúng lúc ghi. Giá trị là bản ghi khác (trưởng phòng, phòng ban cấp trên, pháp nhân mặc định, kế toán trưởng, ngân hàng) đang lưu mã và hiện tên hiện tại, như TC-06 E29 đã qua QC. Muốn giữ tên lúc ghi phải sửa mọi nơi ghi để lưu thêm tên; dòng cũ không có tên nên vẫn hiện tên hiện tại |
+| Dòng để trống cột Phân hệ: ai có Xem FIN-21 và thấy dòng đều xem được giá trị | `quy-tac.md`, dòng "Xem giá trị trước, giá trị sau" | Đã làm ở lối mở từ màn Nhật ký (E44) |
+| Giá trị bị ẩn thì tóm tắt của mốc cũng không hiện giá trị | Issue #139 (phương án A) | Đã có (R06) |
+| Dòng chữ xám dưới bộ lọc đổi chữ; ô lọc Bản ghi bị tác động dẫn tới "Xem lịch sử bản ghi" | `02-tra-cuu-nhat-ky.md@764e741` | Thuộc US-02 |
+
+Q1 (cách trình bày tóm tắt), Q3 (nút ở dòng không có bản ghi và dòng của bản ghi con), Q4 (mốc Thêm của vai trò nạp sẵn): bản 764e741 không nói thêm; giữ cách làm chủ dự án đã cho phép.
+
 ## Bug QC và hành vi đang có trên cùng màn
 
 | Task hoặc bản sửa | Hành vi đã đặt | Commit, PR | Story này |

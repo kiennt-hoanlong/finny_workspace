@@ -39,22 +39,33 @@ export class AuditRecordHistoryService {
       workingCompanyId: user.activeCompanyId,
       lineCompanyIds: [...(held.get(user.id) ?? [])],
     };
-    const target = await this.findTarget(query);
+    const target = await this.findTarget(query, viewer.lineCompanyIds);
     const { items, meta } = await this.history.findPage(
       this.toSubject(target, viewer.lineCompanyIds),
       query,
       viewer,
     );
-    return { ...target, ...(await this.describe(target, viewer)), items, meta };
+    return {
+      ...target,
+      ...(await this.describe(target, viewer, meta.total > 0)),
+      items,
+      meta,
+    };
   }
 
-  /** A file of evidence is part of the company its lines are written at. */
-  private async findTarget({ objectType, objectId }: IHistoryTarget): Promise<IHistoryTarget> {
+  /**
+   * A file of evidence is part of the company its lines are written at. Only a line the viewer may
+   * read tells which: a file of another company is answered like one that never was.
+   */
+  private async findTarget(
+    { objectType, objectId }: IHistoryTarget,
+    lineCompanyIds: readonly string[],
+  ): Promise<IHistoryTarget> {
     // The query holds more than the record: only its kind and id go on to the answer.
     const asked = { objectType, objectId };
     if (objectType === EAuditObjectType.CompanyDualRoleEvidence) {
       const line = await this.prisma.auditLog.findFirst({
-        where: asked,
+        where: { ...asked, companyId: { in: [...lineCompanyIds] } },
         select: { companyId: true },
       });
       return line?.companyId
@@ -88,20 +99,22 @@ export class AuditRecordHistoryService {
   private async describe(
     target: IHistoryTarget,
     viewer: IHistoryViewer,
+    hasMilestones: boolean,
   ): Promise<Pick<IAuditRecordHistory, 'objectLabel' | 'isDeleted'>> {
     const { objectType, objectId } = target;
     const lastLabel = await this.history.findLastLabel(target, viewer);
-    if (lastLabel === undefined) {
+    // Milestones of its parts alone are enough to know the record: a role held at their company.
+    if (lastLabel === undefined && !hasMilestones) {
       return { objectLabel: null, isDeleted: false };
     }
     if ((await subjectExists(this.prisma, objectType, objectId)) === false) {
-      return { objectLabel: lastLabel, isDeleted: true };
+      return { objectLabel: lastLabel ?? null, isDeleted: true };
     }
     const label = await findSubjectLabel(this.prisma, {
       action: EAuditAction.Update,
       objectType,
       objectId,
     });
-    return { objectLabel: label ?? lastLabel, isDeleted: false };
+    return { objectLabel: label ?? lastLabel ?? null, isDeleted: false };
   }
 }

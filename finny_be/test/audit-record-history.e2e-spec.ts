@@ -408,6 +408,28 @@ describe('FIN-21 UC-02 step 6, UC-03: the history of a record, opened from the a
       expect(closed).toMatchObject({ isValueHidden: true, changes: [] });
     });
 
+    it('E44: a line of no module is open to whoever reads it from the log (FIN-21 v2.51)', async () => {
+      const accountant = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+      const backupId = randomUUID();
+      await write([
+        {
+          action: EAuditAction.BackupRestore,
+          objectType: EAuditObjectType.StoredFile,
+          objectId: backupId,
+          module: null,
+          companyId: null,
+          after: { backup: 'ban-sao-luu-05-01' },
+        },
+      ]);
+
+      const [restore] = (
+        await historyOf(tokenOf(accountant), EAuditObjectType.StoredFile, backupId)
+      ).items;
+
+      expect(restore).toMatchObject({ isValueHidden: false });
+      expect(restore?.comparison).toMatchObject([{ key: 'backup', after: 'ban-sao-luu-05-01' }]);
+    });
+
     it('R08, H10: on the page of a record a line of another module keeps its values back', async () => {
       const admin = await openSession(app, group.people.administrator.email);
       await write([
@@ -489,6 +511,31 @@ describe('FIN-21 UC-02 step 6, UC-03: the history of a record, opened from the a
       }));
 
       expect(answers[0]).toEqual(answers[1]);
+      // A part of a record is no way round: an evidence file of Mindra names its company to nobody.
+      const evidenceId = randomUUID();
+      await write([
+        {
+          action: EAuditAction.Create,
+          objectType: EAuditObjectType.CompanyDualRoleEvidence,
+          objectId: evidenceId,
+          module: EAuditModule.Fin01,
+          companyId: group.mindra.id,
+          after: { fileName: 'van-ban.pdf' },
+        },
+      ]);
+      const evidence = await read(
+        tokenOf(accountant),
+        EAuditObjectType.CompanyDualRoleEvidence,
+        evidenceId,
+      );
+      expect(answerSchema.parse(evidence.data)).toMatchObject({
+        objectType: EAuditObjectType.CompanyDualRoleEvidence,
+        objectId: evidenceId,
+        objectLabel: null,
+        isDeleted: false,
+        items: [],
+      });
+      expect(JSON.stringify(evidence.body)).not.toContain(group.mindra.id);
       expect(answers[0]).toMatchObject({ objectLabel: null, isDeleted: false, items: [] });
     });
 

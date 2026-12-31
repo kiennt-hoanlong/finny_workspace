@@ -288,9 +288,7 @@
       "DELETED": "Delete",
       "FILE_ATTACHED": "File attached",
       "FILE_EDITED": "File edited",
-      "FILE_DETACHED": "File detached",
-      "CREATED": "Add",
-      "UPDATED": "Edit"
+      "FILE_DETACHED": "File detached"
     },
     "action": {
       "CREATE": "Add",

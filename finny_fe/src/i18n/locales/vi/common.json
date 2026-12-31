@@ -288,9 +288,7 @@
       "DELETED": "Xóa",
       "FILE_ATTACHED": "Gắn tệp",
       "FILE_EDITED": "Sửa tệp",
-      "FILE_DETACHED": "Gỡ tệp",
-      "CREATED": "Thêm",
-      "UPDATED": "Sửa"
+      "FILE_DETACHED": "Gỡ tệp"
     },
     "action": {
       "CREATE": "Thêm",

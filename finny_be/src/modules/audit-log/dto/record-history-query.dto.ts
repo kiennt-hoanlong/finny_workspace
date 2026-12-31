@@ -11,7 +11,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
  */
 const ROW_ID = /^\d{1,9}(-\d{1,4})?$/;
 
-/** Query of a "change history" (FIN-01 Bảng 3.8): paged by 50, filtered by a range of days. */
+/** Query of a "change history" (FIN-01 Bảng 3.8): read 20 milestones at a time by the screens (50 at most), filtered by a range of days. */
 export class RecordHistoryQueryDto extends PaginationQueryDto implements IRecordHistoryQuery {
   @ApiPropertyOptional({ default: ADMIN_LIST_PAGE_SIZE, minimum: 1, maximum: ADMIN_LIST_PAGE_SIZE })
   @IsOptional()
