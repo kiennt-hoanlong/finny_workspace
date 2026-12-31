@@ -16,6 +16,7 @@ import { SessionsService } from '../src/modules/sessions/sessions.service';
 import { grantRole, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { aDayOfNextMonth } from './support/days';
 import { addPriorLeaver } from './support/prior-leavers';
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
@@ -410,7 +411,7 @@ describe('Scheduled jobs (e2e)', () => {
         .filter((line) => line.includes('CCCD'))
         .join('\n');
     };
-    const nextMonth = new Date(Date.now() + 32 * 24 * 60 * 60 * 1000);
+    const nextMonth = aDayOfNextMonth();
 
     const whileResigned = await linesOfReport(nextMonth);
     await app.prisma.employee.update({ where: { id }, data: { rehireDate: day(today) } });
@@ -422,9 +423,19 @@ describe('Scheduled jobs (e2e)', () => {
     expect(onceBack).toContain('NV0019');
   });
 
+  it.each([
+    ['2026-12-31T06:00:00.000Z', '2027-01'],
+    ['2027-01-31T16:59:00.000Z', '2027-02'],
+    // 00:30 on the 1st of February in Viet Nam.
+    ['2027-01-31T17:30:00.000Z', '2027-03'],
+    ['2027-03-01T03:00:00.000Z', '2027-04'],
+  ])('reports the month of %s when run on a day of the month after', (now, month) => {
+    expect(calendarDateOf(aDayOfNextMonth(new Date(now))).slice(0, 7)).toBe(month);
+  });
+
   it('sends the report of last month once per company, to its director (H48, QT-46.3 f)', async () => {
     const job = app.get(MonthlyReportJobService);
-    const nextMonth = new Date(Date.now() + 32 * 24 * 60 * 60 * 1000);
+    const nextMonth = aDayOfNextMonth();
 
     await job.run(nextMonth);
     await job.run(nextMonth);
@@ -458,7 +469,7 @@ describe('Scheduled jobs (e2e)', () => {
     });
     expect(back.status).toBe(200);
 
-    await app.get(MonthlyReportJobService).run(new Date(Date.now() + 32 * 24 * 60 * 60 * 1000));
+    await app.get(MonthlyReportJobService).run(aDayOfNextMonth());
 
     const reports = await app.prisma.notificationOutbox.findMany({
       where: { kind: 'MONTHLY_REPORT' },
@@ -504,7 +515,7 @@ describe('Scheduled jobs (e2e)', () => {
     await edit({ isHrDepartment: false });
     await edit({ isHrDepartment: true, name: 'Phòng Nhân sự' });
 
-    await app.get(MonthlyReportJobService).run(new Date(Date.now() + 32 * 24 * 60 * 60 * 1000));
+    await app.get(MonthlyReportJobService).run(aDayOfNextMonth());
 
     const reports = await app.prisma.notificationOutbox.findMany({
       where: { kind: 'MONTHLY_REPORT' },
