@@ -1,8 +1,9 @@
 Last run: PENDING
-Last synced: 2026-12-30
+Last synced: 2026-12-31
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-21/09-xac-nhan-thay-doi-nhay-cam.md@9fdb4da (FIN-21-UC-09, biểu đồ luồng); finny-tai-lieu-ba/docs/r0-fin-21/quy-tac.md@9fdb4da, mục Người quyết định yêu cầu xác nhận, Hiệu lực và vòng đời của yêu cầu xác nhận, Thông báo và nhắc lại yêu cầu xác nhận, Sự cố sửa dữ liệu dòng "Tổng giám đốc thay"; finny-tai-lieu-ba/docs/r0-fin-21/00-tong-quan.md@9fdb4da, Yêu cầu chung; finny-tai-lieu-ba/docs/r0-fin-04/QUY-UOC-GIAO-DIEN-CHUNG.md@9fdb4da; finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4da, bảng câu báo chung; issue #96 dòng 13 -->
+<!-- Đọc lại ngày 31/12/2026 ở bản 7957848 (sau FIN-21 v2.51 `764e741`, FIN-02 v2.81 `936bd40`): trong phạm vi story chỉ đổi câu E4, xem dòng 133 của bảng đối chiếu và mục "Đặc tả đổi sau bản 9fdb4da" của plan.md -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL) và Mindra (MD) đang hoạt động; KTT, KT (Kế toán), TGĐ, QL (Quản lý) của HL; GĐ MD giữ vai trò Tổng giám đốc ở MD; lựa chọn "Tổng giám đốc xác nhận khi đổi ngưỡng" của HL đang Bật.
 Viết tắt: "TC-03", "TC-04", "TC-05" là file TC của FIN-02 US-03, US-04, US-05 trong `docs/features/fin-02/`. "Màn Xác nhận" là Quản trị › Xác nhận của Tổng giám đốc (`/ceo-approvals`).
@@ -24,7 +25,7 @@ Story này là rà soát: case mới chỉ viết cho chỗ lệch và chỗ thi
 | Phân quyền và phạm vi dữ liệu | 5 thao tác × 7 loại người gọi (chưa đăng nhập, người quyết định, TGĐ thay, người đề nghị, người ngoài, TGĐ pháp nhân khác không thay, người đã nghỉ việc): 14/14 cột sau khi gộp | Tầng API: R09, R10, R12–R15, R17. Tầng giao diện: H11, R08. Tầng dữ liệu: R16. Ca riêng: E16–E18 | hồi quy TC-03 R55, R56, R57, E42; `resigned-approvals.e2e-spec.ts` R47 |
 | Phân quyền: ô View | không có: màn Xác nhận và 7 route không xét ô quyền của ma trận (`test-plan.md` mục 3.3), nên không có ca "có ô thao tác, thiếu ô View" | — | — |
 | Nhánh của biểu đồ | 14 nhánh: đã có yêu cầu chờ, không còn TGĐ khác, bấm Không, chưa nhập Lý do, tạo yêu cầu, nhắc lại, rút, pháp nhân ngừng, hai lần bấm, người không quyết định gửi thẳng, người khác rút, hết hiệu lực, từ chối, xác nhận | 14/14 (7 nhánh có case mới, 7 nhánh hồi quy) | R01, R08–R14, E08, E12, H06, H07; hồi quy ở mục Hồi quy |
-| Câu chữ và chi tiết của yêu cầu | Bảng đối chiếu bên dưới: 132 dòng | 106 khớp hoặc khớp một phần (phần chưa khớp có case mới), 18 lệch, 4 thiếu, 3 ngoài phạm vi, 1 dòng gộp bốn câu của quy ước chung (1 khớp, 1 lệch, 2 thiếu) | cột Case của bảng |
+| Câu chữ và chi tiết của yêu cầu | Bảng đối chiếu bên dưới: 133 dòng | 106 khớp hoặc khớp một phần (phần chưa khớp có case mới), 19 lệch, 4 thiếu, 3 ngoài phạm vi, 1 dòng gộp bốn câu của quy ước chung (1 khớp, 1 lệch, 2 thiếu) | cột Case của bảng |
 | Điều hướng | Màn Xác nhận: mở từ menu, mở thẳng có `?request=`, tải lại, Back sau khi quyết định; "Mở bản ghi đích" | 2/2 ô mới | H04, H12; hồi quy TC-03 E26, E116, E118 |
 | Bàn phím và tiêu điểm | Hộp hỏi Từ chối: Enter, Esc, tiêu điểm; hộp hỏi rút ở màn tham số | 3/3 | E05, E06, H09 |
 | Trạng thái đổi khi trang đang mở | Phiên kết thúc; vai trò TGĐ bị gỡ; TGĐ của pháp nhân hoạt động lại; người khác quyết trước; chuyển pháp nhân ở tab khác | 5/5 | E15, E16, E10, R11, E17 |
@@ -49,7 +50,7 @@ Story này là rà soát: case mới chỉ viết cho chỗ lệch và chỗ thi
 | Ngoài phạm vi | Báo cáo ngoại lệ và sự cố của Tổng giám đốc thay (`quy-tac.md`, mục Người quyết định, dòng "Pháp nhân chưa có Tổng giám đốc", hai câu cuối) | — | US-15, US-12 (anh Trung Kiên) |
 | Ngoài phạm vi | Điều kiện riêng của từng thay đổi ở phân hệ gốc; dòng nhật ký xác nhận đổi tham số chưa mang lý do của đề nghị (FIN-02 QT-82, QT-85) | — | FIN-02, mục "Còn lại từ rà soát" của `docs/features/fin-02/index.md` |
 | Ngoài phạm vi | Trình duyệt Edge, Safari; email (QC không kiểm) | — | `test-plan.md` mục 1 |
-| Câu hỏi mở | 1. "Mở bản ghi đích" khi yêu cầu thuộc pháp nhân khác pháp nhân đang làm việc | — | E22, chờ trả lời |
+| Câu hỏi mở | 1. "Mở bản ghi đích" khi yêu cầu thuộc pháp nhân khác pháp nhân đang làm việc. Issue #136 (BA trả lời 30/12/2026) cho nút "Mở bản ghi" của màn Nhật ký: có quyền Xem thì chuyển pháp nhân rồi mở, không có quyền thì nút mờ; chưa nói có áp cho "Mở bản ghi đích" không, và issue #96 dòng 13 ghi mở từ tin thì không chuyển pháp nhân | — | E22, chờ trả lời |
 | Câu hỏi mở | 2. Xác nhận, Từ chối, Rút đề nghị khi pháp nhân đang làm việc đã đổi ở thẻ khác, hoặc đang ngừng hoạt động | — | E17, E18: giữ hành vi đang có tới khi có trả lời |
 | Câu hỏi mở | 3. Nhắc lại ở lần chạy đầu sau khi pháp nhân hoạt động lại, khi yêu cầu chưa qua mốc nhắc mới nào | — | E23, chờ trả lời |
 
@@ -192,6 +193,7 @@ Cột Đối chiếu: khớp, lệch (kèm chữ hoặc hành vi đang có và t
 | 130 | QT-TB | "Mỗi yêu cầu nhận nhiều nhất một tin trong một ngày, tính cả tin gửi lúc chạy bù"; "Pháp nhân của yêu cầu đang ngừng hoạt động thì không gửi tin nhắc lại." | khớp | TC-03 E53, E54, E56 |
 | 131 | QT-TB | "Hoạt động lại thì gửi một lần nhắc ở lần chạy 08:00 đầu tiên, rồi nhắc theo bội số "Số ngày nhắc lại" tính từ ngày tạo yêu cầu, như FIN-01." | khớp khi yêu cầu đã qua một mốc trong lúc ngừng (TC-03 E55); chưa qua mốc nào thì đặc tả chưa rõ | câu hỏi mở 3, E23 |
 | 132 | Issue #96 dòng 13; QƯ mục 2; YCC dòng 9 | "Mở bản ghi từ tin thì không chuyển pháp nhân."; "Danh sách có phân trang, mặc định 50 dòng mỗi trang."; "Tìm hoặc lọc danh sách mà không có dòng nào khớp thì hiện "Không tìm thấy kết quả phù hợp""; "Bấm tiêu đề cột thì sắp tăng, bấm lần nữa thì sắp giảm." | câu 1: khớp theo code (màn không gắn pháp nhân đang làm việc), chưa có case. Câu 2: thiếu, danh sách không phân trang. Câu 3: lệch, lọc không ra vẫn hiện "Chưa có yêu cầu xác nhận nào" (`approval-screen.tsx`; cùng dạng TASK-1494). Câu 4: thiếu, chờ duyệt quyết định 6 | H12, E02, E01, E03 |
+| 133 | E4, QT-HL, bản 7957848 | "Người khác ngoài người đề nghị gửi thì hiện "Chỉ người đề nghị rút được yêu cầu này. Hãy nhờ người đề nghị rút yêu cầu"" (bản 9fdb4da chưa có câu thứ hai; dòng 109 đọc theo câu này) | lệch chữ: "Chỉ người đề nghị rút được yêu cầu này" (`vi/approval.json`, `error.APPROVAL_NOT_REQUESTER`; tiếng Anh cũng thiếu câu thứ hai) | R10, R20 |
 
 ## Hồi quy
 
@@ -281,6 +283,7 @@ Case cũ được thay (kết quả của đợt `/release` này lấy theo case
 | R08 | A3, Quyền | KTT có bốn đề nghị nguồn tiền đang chờ (thêm, đổi người giữ quỹ, ngừng dùng, dùng lại); mở màn Nguồn tiền và chi tiết từng đề nghị ở màn Xác nhận | Không màn nào có nút "Rút đề nghị" cho bốn đề nghị này; đề nghị đổi tham số của cùng người vẫn có nút | PENDING | |
 | R09 | E4, Quyền | API. KTT gửi thẳng `withdraw` cho từng đề nghị nguồn tiền của chính mình | 403, màn hình hiện MSG-CHUNG-01; yêu cầu vẫn Chờ xác nhận, nguồn tiền giữ nguyên, không có dòng Sửa | PENDING | |
 | R10 | E4, Quyền | API. Đề nghị đổi tham số của KTT đang chờ; KT (không thấy yêu cầu) gửi thẳng `withdraw`; rồi TGĐ gửi thẳng `withdraw` | Cả hai: câu E4 "Chỉ người đề nghị rút được yêu cầu này", yêu cầu vẫn Chờ xác nhận | PENDING | |
+| R20 | E4, bản 7957848 | Test frontend và trình duyệt. Máy chủ trả `APPROVAL_NOT_REQUESTER` cho lệnh rút (ở màn Xác nhận, màn tham số, danh sách kỳ, danh sách năm); tiếng Việt rồi tiếng Anh | Hiện đủ hai câu của E4 bản 7957848: "Chỉ người đề nghị rút được yêu cầu này. Hãy nhờ người đề nghị rút yêu cầu"; tiếng Anh có đủ hai câu | PENDING | |
 | R11 | E7 | TGĐ vừa xác nhận đề nghị đổi Hạn khóa kỳ; KTT bấm Rút đề nghị trên trang chưa tải lại (màn tham số, rồi màn Xác nhận) | MSG-CHUNG-04; đề nghị giữ Đã xác nhận; dòng được đọc lại, hết nút Rút | PENDING | |
 | E08 | E7 | KTT mở đề nghị đổi tham số ở hai thẻ, rút ở thẻ A, rồi rút ở thẻ B | Thẻ B hiện lại "Đã rút đề nghị" (màn tham số: kèm tên tham số); yêu cầu vẫn Đã rút; chỉ có một dòng Sửa của lần rút đầu | PENDING | |
 | E09 | E7, đồng thời | e2e. Hai lệnh `withdraw` của người đề nghị tới cùng lúc | Cả hai trả yêu cầu Đã rút; đúng một dòng Sửa; bản ghi đích hết khóa một lần | PENDING | |
@@ -328,7 +331,7 @@ Case chờ story khác (chạy khi session của story đó báo đã có code; 
 | --- | --- | --- |
 | H22 | FIN-21 US-02 | Màn Nhật ký: lọc thao tác Bị từ chối, mở chi tiết dòng |
 | H23 | FIN-21 US-14, US-15 | Việc lập báo cáo ngoại lệ và màn Báo cáo ngoại lệ |
-| H24 | FIN-21 US-04, US-05 | Phần Lịch sử thay đổi của tham số, kỳ, năm tài chính (tham số còn tùy trả lời issue #130) |
+| H27 (thay H24) | FIN-21 US-05 (năm tài chính, nguồn tiền), US-02 và US-04 ("Xem lịch sử bản ghi" ở màn Nhật ký cho tham số) | Phần Lịch sử thay đổi của năm tài chính và của màn mở một nguồn tiền; khung lịch sử ở màn Nhật ký |
 | E28, phần ba màn | FIN-21 US-12, US-15 | Màn Sự cố sửa dữ liệu và màn Báo cáo ngoại lệ cho Tổng giám đốc thay |
 
 Các case liên story còn lại (H25, H26, R19, E24 đến E27, và phần hộp xác nhận của E28) không chờ story nào. E17, E18, E22, E23 chờ trả lời BA, không chờ story.
@@ -337,7 +340,8 @@ Các case liên story còn lại (H25, H26, R19, E24 đến E27, và phần hộ
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
 | H22 | Liên story, FIN-21 US-02 | Sau R12 (KT gửi thẳng lệnh xác nhận bị từ chối); người có quyền Xem FIN-21 mở màn Nhật ký, lọc thao tác Bị từ chối | Có đúng một dòng của lần gửi đó: người làm KT, pháp nhân của yêu cầu, loại đối tượng yêu cầu xác nhận; mở được chi tiết dòng | PENDING | |
 | H23 | Liên story, FIN-21 US-14, US-15 | Trong một tháng: một yêu cầu được xác nhận, một bị từ chối, một hết hiệu lực, một lần gửi thẳng bị từ chối (R12); lập và mở báo cáo ngoại lệ của tháng | Bốn việc có trong báo cáo của pháp nhân của yêu cầu, mỗi việc một dòng; lần rút thứ hai (E08) không sinh dòng | PENDING | |
-| H24 | Liên story, FIN-21 US-04, US-05 | Sau H05; mở Lịch sử thay đổi của tham số, kỳ và năm vừa được xác nhận | Mỗi bản ghi có một mốc của lần xác nhận, ghi phân hệ gốc FIN-02, cùng mã truy vết với dòng Sửa trên yêu cầu | PENDING | |
+| H24 | Liên story, FIN-21 US-04, US-05 | Sau H05; mở Lịch sử thay đổi của tham số, kỳ và năm vừa được xác nhận | Mỗi bản ghi có một mốc của lần xác nhận, ghi phân hệ gốc FIN-02, cùng mã truy vết với dòng Sửa trên yêu cầu | BYPASS | |
+| H27 | Liên story, FIN-21 US-05, US-04, US-02 | Sau H05 và sau một lần xác nhận đổi người giữ quỹ TM-HL. Mở phần Lịch sử thay đổi của năm 2025 (dưới danh sách kỳ) và của TM-HL (màn mở một nguồn tiền); mở màn Nhật ký, bấm dòng của tham số Hạn khóa kỳ, bấm "Xem lịch sử bản ghi"; bấm nút "Lịch sử" của kỳ 12/2025 | Năm, nguồn tiền, tham số: mỗi bản ghi có đúng một mốc của lần xác nhận (không có mốc lúc gửi), ghi phân hệ FIN-02, cùng mã truy vết với dòng Sửa trên yêu cầu. Kỳ: nút "Lịch sử" có lần mở lại. Màn tham số không có phần Lịch sử thay đổi (issue #130) | PENDING | |
 | H25 | Liên story, FIN-02 US-04 | KTT gửi đổi Hạn khóa kỳ, rút qua hộp hỏi, gửi lại với lý do mới; TGĐ xác nhận; KTT tải lại màn tham số | Mỗi bước màn tham số theo đúng trạng thái: nhãn Chờ xác nhận, hết nhãn sau khi rút, giá trị mới và hết nhãn sau khi xác nhận; chạy lại TC-04 H22, H23, H66 không đổi kết quả | PENDING | |
 | H26 | Liên story, FIN-02 US-02, US-05 | KTT gửi mở lại kỳ 12/2025 và sửa ngày phát hành năm 2025; rút đề nghị mở lại qua hộp hỏi mới; gửi lại rồi khóa kỳ 01/2026 | Rút xong kỳ và năm sửa lại được; khóa kỳ liền sau làm đề nghị mở lại Hết hiệu lực như trước; chạy lại TC-05 H10, H22, H30, H39 không đổi kết quả ngoài câu hỏi của hộp rút | PENDING | |
 | R19 | Liên story, FIN-02 US-03 | KTT có đề nghị đổi người giữ quỹ TM-HL và ngừng dùng VCB-HL đang chờ; mở màn Nguồn tiền; rồi HL ngừng hoạt động, mở lại | Hai dòng có nhãn chờ, không có nút Rút đề nghị ở cả hai lúc; VCB-HL (chỉ chờ ngừng dùng) vẫn sửa được khi HL hoạt động; chạy lại TC-03 R44, R44b | PENDING | |
@@ -347,3 +351,6 @@ Các case liên story còn lại (H25, H26, R19, E24 đến E27, và phần hộ
 | E27 | Liên story, FIN-03 | Giờ giả. Yêu cầu đổi mã đối tác của MD chờ duyệt, Số ngày nhắc lại của MD là 2; chạy việc nhắc sau khi đổi luật nhắc của yêu cầu xác nhận (việc 6 của plan) | Yêu cầu đổi mã đối tác vẫn được nhắc theo luật riêng của FIN-03 như trước; chạy lại TC-04 H41 và `partner-code-changes.e2e-spec.ts` | PENDING | |
 | E28 | Liên story, FIN-21 US-12, US-15; FIN-01, FIN-02 hộp xác nhận | HL không còn TGĐ đang hoạt động: mở màn Xác nhận, Sự cố sửa dữ liệu, Báo cáo ngoại lệ bằng GĐ MD. Lần khác: mở hộp xóa phòng ban (FIN-01) và hộp ngừng dùng loại tiền (FIN-02) | Cùng một người (GĐ MD) là Tổng giám đốc thay của HL ở cả ba màn. Hai hộp xác nhận dùng chung `ConfirmQuestionDialog` giữ nguyên chữ và màu nút | PENDING | |
 
+## Ghi chú kết quả
+
+- H24: BYPASS trước khi chạy. BA trả lời issue #130 ngày 30/12/2026: tham số kiểm soát không có phần Lịch sử thay đổi, kỳ kế toán dùng nút "Lịch sử" đã có. Thay bằng H27.

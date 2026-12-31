@@ -11,12 +11,12 @@ Căn cứ: `finny-tai-lieu-ba/docs/r0-fin-21/09-xac-nhan-thay-doi-nhay-cam.md@9f
 | 5 | Kiểm lại khi xác nhận: người đề nghị bị khóa tạm không còn chặn | H06, R05 | `approvals.service.ts` (`assertRequesterActive`), `test/cash-sources.e2e-spec.ts` |
 | 6 | Lịch nhắc: nhắc đúng ngày bội số tính từ ngày tạo, phân biệt chạy bù với đổi Số ngày nhắc lại; chạy lại sau lần hỏng | E12, E13 | `approval.rules.ts` (`isReminderDue`), `approval.rules.spec.ts`, `approvals.service.ts` (`remindDue`) |
 | 7 | Test e2e cho phần đã khớp nhưng chưa có case: cột Phân hệ của hai dòng nhật ký, hai Tổng giám đốc cùng pháp nhân, 401, id của người khác, 500 yêu cầu | H05, E04, E11, R15, R16 | `finny_be/test/approvals.e2e-spec.ts` (mới) |
-| 8 | Câu chữ tiếng Việt và tiếng Anh: "Rút đề nghị", "Bỏ", câu E1 và E3 theo loại (nguồn tiền không có vế rút; tham số gọi đúng tên), bỏ câu riêng của `APPROVAL_WITHDRAW_DECIDED`, câu MSG-CHUNG-20, 21 của Ý kiến, câu hỏi Từ chối | H01, H08, H14, H15, R01, R02, R03, R04, R11 | `finny_fe/src/i18n/locales/{vi,en}/approval.json`, `fiscal-year.json`, `features/approval/approval-error-text.ts` (+ test) |
+| 8 | Câu chữ tiếng Việt và tiếng Anh: "Rút đề nghị", "Bỏ", câu E1 và E3 theo loại (nguồn tiền không có vế rút; tham số gọi đúng tên), bỏ câu riêng của `APPROVAL_WITHDRAW_DECIDED`, câu MSG-CHUNG-20, 21 của Ý kiến, câu hỏi Từ chối | H01, H08, H14, H15, R01, R02, R03, R04, R11, R20 | `finny_fe/src/i18n/locales/{vi,en}/approval.json`, `fiscal-year.json`, `features/approval/approval-error-text.ts` (+ test) |
 | 9 | Màn Xác nhận: hộp hỏi Từ chối bằng `ConfirmQuestionDialog` (không dựng bằng form), Ý kiến 500 ký tự qua `ApprovalTextField`, câu lỗi cũ mất khi có câu mới, ô Trạng thái và ô Bản ghi đích ở chi tiết, câu lọc không ra, phân trang 50 dòng, sắp xếp cột (nếu duyệt), nút rút màu chính | H03, H07, E01, E02, E03, E05, E06, E07, E14, E15, E20, E21, R06, R18 | `features/approval/components/approval-decision.tsx`, `approval-facts.tsx`, `approval-screen.tsx`, `approval-table.tsx`, `schemas.ts`, `approval-view.ts`, `pages/ceo-approvals-page.test.tsx` |
 | 10 | "Mở bản ghi đích" của yêu cầu mở lại kỳ tới đúng năm và kỳ; mở thẳng chi tiết từ đường dẫn; người quyết định thay trên giao diện | H04, H11, H12 | `features/approval/config.ts`, `finny_be/src/modules/period-locks/period-reopen.approval-handler.ts` (`findTargetId`), `pages/ceo-approvals-page.test.tsx` |
 | 11 | Màn gốc của FIN-02: hộp hỏi khi rút ở màn tham số (`useOpenDialog`), câu hỏi chung ở danh sách kỳ và năm, gỡ nút Rút đề nghị ở màn Nguồn tiền, phần tự điền của hộp gửi nêu giá trị cũ và mới | H02, H09, H10, R08 | `features/accounting-policy/components/control-settings-section.tsx`, `features/fiscal-year/components/{period,fiscal-year}-withdraw-dialog.tsx`, `features/cash-source/{cash-source-view.ts,use-cash-source-actions.ts}`, `features/approval/components/approval-send-dialog.tsx` và sáu nơi gọi |
 | 12 | Sửa test tự động đang chốt hành vi bị đổi; file TC của các story trước không sửa, case thay ghi ở bảng "Case cũ được thay" của TC-11 | hồi quy in đậm của TC-11 | `finny_be/test/cash-sources.e2e-spec.ts`, `control-settings.e2e-spec.ts`, `finny_fe/src/pages/cash-sources-page.test.tsx`, `accounting-policies-controls.test.tsx` |
-| 13 | Kiểm trên Chrome ở 375, 768, 1440, tiếng Việt và tiếng Anh; chạy nhóm case liên story (case cần màn của story FIN-21 chưa làm thì chạy ở `/release` của story đó) | H16–H21, H14, H15, H22–H26, E24–E28, R19 | — |
+| 13 | Kiểm trên Chrome ở 375, 768, 1440, tiếng Việt và tiếng Anh; chạy nhóm case liên story (case cần màn của story FIN-21 chưa làm thì chạy ở `/release` của story đó) | H16–H21, H14, H15, H22–H27, E24–E28, R19 | — |
 | 14 | Chờ trả lời BA mới làm | E17, E18, E22, E23 | theo trả lời |
 
 ## Quyết định kỹ thuật
@@ -36,6 +36,22 @@ Dòng có "(cần duyệt)" là chỗ đổi hành vi đang chạy hoặc tự c
 11. Không có migration: story không đổi schema.
 
 Cơ chế dùng chung được dùng lại, không viết mới: `SessionGate` (màn đã nằm dưới `AppLayout`), `useKeptRead` (đã dùng ở `approval-screen.tsx`), `LeaveGuard`, `useOpenDialog` (hộp rút ở màn tham số), `ReadGateDialog` và `ChoiceReadNotice` (hộp gửi đã dùng), `refreshAfterWrite` (ba lệnh ghi đã gọi), `ConfirmQuestionDialog`, `ApprovalTextField`. Ô Ý kiến không phải biểu mẫu có nút Hủy nên không thêm `useFormLeave`; `LimitedInput` không dùng vì ô nhiều dòng đã có `ApprovalTextField`.
+
+## Đặc tả đổi sau bản 9fdb4da
+
+Đọc lại ngày 31/12/2026 ở bản `7957848` của `finny-tai-lieu-ba` (sau FIN-21 v2.51 `764e741` và FIN-02 v2.81 `936bd40`). Đã so `09-xac-nhan-thay-doi-nhay-cam.md`, ba mục về yêu cầu xác nhận và mục Sự cố sửa dữ liệu của `quy-tac.md`, Yêu cầu chung của `00-tong-quan.md`, `QUY-UOC-GIAO-DIEN-CHUNG.md`, và năm tệp FIN-02 đã dẫn (`03`, `04`, `07`, `16`, `quy-tac.md`).
+
+| Chỗ đổi | Nguồn | Ảnh hưởng tới story |
+| --- | --- | --- |
+| Câu E4 thêm câu thứ hai: "Chỉ người đề nghị rút được yêu cầu này. Hãy nhờ người đề nghị rút yêu cầu" | `09-xac-nhan-thay-doi-nhay-cam.md@7957848`, E4; `quy-tac.md@7957848`, mục Hiệu lực và vòng đời, dòng "Rút đề nghị" | Thêm chỗ lệch chữ (dòng 133 của TC-11), case R20, làm ở việc 8 |
+| Tham số kiểm soát không có phần Lịch sử thay đổi; kỳ dùng nút "Lịch sử" đã có; năm tài chính và nguồn tiền có, nguồn tiền ở màn mở một nguồn tiền dạng chỉ xem | issue #130 (BA trả lời 30/12/2026); `r0-fin-02/03-mo-nam-tai-chinh.md@7957848`, `16-nguon-tien.md@7957848` | H24 BYPASS, thay bằng H27 (chờ US-05, US-04, US-02) |
+| Thao tác "Duyệt" chỉ dùng cho đổi mã và gộp đối tác của FIN-03 | issue #133 | Không đổi: xác nhận, từ chối, rút yêu cầu xác nhận vẫn ghi Sửa như UC-09 bước 6, A3 |
+| Dòng nhật ký giữ mã, số, tên của bản ghi lúc ghi | issue #137 | Không đổi case; dòng trên yêu cầu xác nhận do US-01 ghi, chạy lại bộ hồi quy khi rebase |
+| Nút "Mở bản ghi" của màn Nhật ký với bản ghi của pháp nhân khác: có quyền Xem thì chuyển pháp nhân rồi mở, không có thì nút mờ | issue #136 | Chưa trả lời cho "Mở bản ghi đích" của UC-09: câu hỏi 1 vẫn mở, thêm lựa chọn "làm như issue #136" |
+
+Phần còn lại của UC-09 và ba mục quy tắc không đổi chữ nào giữa hai bản. Ba câu hỏi BA của story chưa thành issue (issue #130 đến #139 không có câu nào trong ba câu này) và chưa có trả lời. Không chỗ đổi nào trái quyết định đã chốt của chủ dự án.
+
+Trả lời cho US-05 (lịch sử của bản ghi đang chờ xác nhận), theo code và UC-09 bước 2, bước 6: lúc gửi chỉ có dòng Thêm trên yêu cầu xác nhận, không có dòng trên bản ghi đích, nên đổi người giữ quỹ, ngừng dùng, dùng lại nguồn tiền và sửa ngày phát hành của năm chỉ có một mốc trên bản ghi đích, lúc được xác nhận; bị từ chối hoặc rút thì không có mốc. Riêng thêm nguồn tiền: nguồn tiền được tạo ngay ở trạng thái Chờ xác nhận nên có mốc Thêm lúc gửi và mốc Sửa trạng thái lúc xác nhận; bị từ chối hoặc rút thì có dòng Xóa.
 
 ## Bug QC và hành vi đang có trên cùng màn
 
@@ -75,7 +91,7 @@ Tìm bằng `git grep` trên `finny_be/src`, `finny_fe/src`, `packages/shared/sr
 | --- | --- | --- | --- |
 | Xa, nay là H22 | US-11 (R12) | US-02 màn Nhật ký | Lệnh xác nhận gửi thẳng bị từ chối hiện một dòng Bị từ chối, loại đối tượng yêu cầu xác nhận, mở được chi tiết dòng |
 | Xb, nay là H23 | US-11 (H05, H07, R12) | US-14, US-15 báo cáo ngoại lệ | Yêu cầu được xác nhận, bị từ chối, hết hiệu lực và dòng Bị từ chối của tháng có trong báo cáo |
-| Xc, nay là H24 | US-11 (H05) | US-04, US-05 Lịch sử thay đổi | Bản ghi đích sau khi được xác nhận có mốc lịch sử ghi phân hệ gốc, cùng mã truy vết với dòng trên yêu cầu |
+| Xc, nay là H27 (H24 đã BYPASS theo issue #130) | US-11 (H05) | US-04, US-05 Lịch sử thay đổi | Bản ghi đích sau khi được xác nhận có mốc lịch sử ghi phân hệ gốc, cùng mã truy vết với dòng trên yêu cầu |
 | Xd, nay là R19 | US-11 (R08) | FIN-02 US-03 màn Nguồn tiền | Nguồn tiền có đề nghị chờ không còn nút Rút đề nghị, kể cả khi pháp nhân ngừng hoạt động (mục N7 của FIN-02) |
 | Xe, nay là E28 | US-11 (H11) | US-12, US-15 | Tổng giám đốc thay của một pháp nhân là cùng một người ở màn Xác nhận, sự cố và báo cáo ngoại lệ (đề nghị anh Trung Kiên dùng lại `composeFallbackOrder`) |
 
@@ -105,4 +121,4 @@ Từng dòng của `00-tong-quan.md@9fdb4da`, mục Yêu cầu chung.
 
 ## Ước lượng
 
-Hai session `/work` (một cho việc 2 đến 7 ở backend, một cho việc 8 đến 12 ở frontend) và một session `/release` (73 case mới cùng bộ hồi quy của ba file TC FIN-02). `index.md` đang ghi một session cho US-11. Phân trang ở máy chủ, nếu được chọn ở quyết định 6, thêm một session.
+Hai session `/work` (một cho việc 2 đến 7 ở backend, một cho việc 8 đến 12 ở frontend) và một session `/release` (75 case, trong đó H24 đã BYPASS, cùng bộ hồi quy của ba file TC FIN-02). `index.md` đang ghi một session cho US-11. Phân trang ở máy chủ, nếu được chọn ở quyết định 6, thêm một session.
