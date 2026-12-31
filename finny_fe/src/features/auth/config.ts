@@ -24,6 +24,11 @@ export const LARK_SDK_URL =
   'https://lf-package-sg.larksuitecdn.com/obj/lark-static-sgsaas/lark/op/h5-js-sdk-1.5.44.js';
 /** FIN-04 UC-04 A2: without an answer of Lark in this time the login screen shows. */
 export const LARK_CODE_TIMEOUT_MS = 10_000;
+/**
+ * The one address Lark is asked at. Lark answers only a page whose path is, letter for letter, in
+ * the "Redirect URL" list of the app, and no list holds the address of every record.
+ */
+export const LARK_ASK_PATH = '/';
 
 /** How long opening a page waits for the answer on its session; without one the page opens. */
 export const SESSION_CHECK_TIMEOUT_MS = 3000;
