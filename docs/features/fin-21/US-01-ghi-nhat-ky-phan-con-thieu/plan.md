@@ -63,7 +63,7 @@ Việc trên tệp (A6) và việc trên yêu cầu xác nhận (A8) ghi bằng 
 | Gửi, quyết định yêu cầu xác nhận | `approvals/approvals.service.ts`, loại đối tượng `APPROVAL_REQUEST` | Đã có | US-11 đối chiếu chi tiết |
 | Gửi, duyệt, từ chối, rút yêu cầu đổi mã đối tác | `partners/partner-code-changes.service.ts`, loại đối tượng `PARTNER_CODE_CHANGE` | Đã có; bước duyệt ghi `APPROVE` | Quyết định kỹ thuật 5 |
 
-Giá trị của `EAuditAction` có trong code mà đặc tả mới không nhắc: `UNPOST` (không nơi ghi), `REVERSE` (`journal-posting.service.ts:283`), `APPROVE` (`partner-code-changes.service.ts:458`, `partner-merge-suggestions.service.ts:416`), `LEDGER_MISMATCH` (`period-history.service.ts`), `JOB_FAILED` (`job-failure.service.ts:52`, `monthly-report-job.service.ts:92`). Giữ nguyên, không gỡ. Tên hiển thị: issue #133 ở finny-tai-lieu-ba (tên hiển thị của bốn thao tác đã có dòng mà Danh sách thao tác không nêu); trong lúc chờ dùng "Đảo bút toán", "Duyệt", "Lệch sổ", "Việc chạy hỏng". Không chặn story này vì tên hiển thị thuộc US-02.
+Giá trị của `EAuditAction` có trong code mà đặc tả mới không nhắc: `UNPOST` (không nơi ghi), `REVERSE` (`journal-posting.service.ts:283`), `APPROVE` (`partner-code-changes.service.ts:458`, `partner-merge-suggestions.service.ts:416`), `LEDGER_MISMATCH` (`period-history.service.ts`), `JOB_FAILED` (`job-failure.service.ts:52`, `monthly-report-job.service.ts:92`). Giữ nguyên, không gỡ. Tên hiển thị: BA đã trả lời issue #133 và đưa vào đặc tả v2.51 (`quy-tac.md@764e741`, STT 7, 26, 27, 28): "Duyệt", "Ghi đảo", "Lệch sổ", "Việc chạy hỏng". `UNPOST` không có trong danh sách và không có nơi ghi.
 
 ## 3. Bảng đối chiếu: Dữ liệu của một dòng nhật ký
 
@@ -208,3 +208,20 @@ Không tự sửa tệp story; báo session điều phối.
 Một session `/work` kèm `/release`, như `index.md` đã ghi. Thêm tối đa một session nếu việc 4 làm vỡ nhiều test e2e hơn Bảng ảnh hưởng.
 
 Trước khi báo xong: `pnpm lint`, `pnpm prettier`, `pnpm type-check`, `pnpm test` ở `finny_be`; `pnpm test:ci`, `pnpm i18n:check` ở `finny_fe`; `pnpm --filter finny-be test:e2e` vì story sửa auth.
+
+## 12. Đặc tả v2.51 so với bản đã làm
+
+BA đẩy đặc tả FIN-21 v2.51 ngày 30/12/2026 (`finny-tai-lieu-ba@764e741`; đọc lại ngày 31/12/2026 ở `main@7957848`, phần FIN-21 không đổi thêm). So với `9fdb4da` trong phạm vi story:
+
+| # | Chỗ đổi | Nguồn | So với code ở PR #270 | Việc |
+| --- | --- | --- | --- | --- |
+| 1 | Thêm bốn thao tác vào Danh sách: STT 7 Duyệt (duyệt một bước của yêu cầu đổi mã, xác nhận gộp đối tác; từ chối, rút vẫn ghi Sửa), 26 Ghi đảo, 27 Lệch sổ, 28 Việc chạy hỏng | `quy-tac.md@764e741`, Danh sách thao tác được ghi nhật ký | Khớp với quyết định kỹ thuật 5 (giữ ghi Duyệt). Danh sách nay có 24 thao tác | Không sửa code; H36 |
+| 2 | Lệch sổ: giá trị trước Trống, giá trị sau Có | STT 27 | Lệch: `period-history.service.ts` ghi mã kiểm tra sổ cũ ở giá trị trước | Chờ chủ dự án duyệt sửa; H35 |
+| 3 | "Dòng Khóa tạm, Xóa theo hạn lưu, Khôi phục sao lưu để trống cột này" (cột Phân hệ) | `01-ghi-nhat-ky.md@764e741`, bảng dòng 5; `quy-tac.md@764e741`, dòng Xem giá trị trước, giá trị sau | Lệch ở hai nơi: dòng Khóa tạm ghi FIN-01 (`temporary-lock.service.ts`); dòng Xóa theo hạn lưu của dữ liệu cá nhân trên hồ sơ nhân viên ghi FIN-01-HR (`retention-job.service.ts`). Các dòng Xóa theo hạn lưu khác đã để trống | Chờ chủ dự án duyệt sửa; H33, H34 |
+| 4 | Dòng để trống cột Phân hệ: ai có Xem FIN-21 và thấy dòng thì xem được giá trị | `00-tong-quan.md@764e741`; issue #135 | Không thuộc story (quyền đọc ở US-02). Dòng Đăng nhập, Đăng xuất của story để trống Phân hệ nên theo luật này | US-02 |
+| 5 | Cột Bản ghi bị tác động giữ mã, số và tên lúc ghi dòng | `quy-tac.md@764e741`, dòng Bản ghi bị tác động; issue #137 | Không thuộc story: US-02 đã thêm cột `objectLabel` | US-02 |
+| 6 | E1 thêm câu "Dữ liệu đã nhập vẫn giữ trên biểu mẫu" | `01-ghi-nhat-ky.md@764e741`, E1 | Khớp: R13, R15, E22 đã kiểm dữ liệu còn nguyên | Không sửa |
+| 7 | Nơi hiện câu báo: lỗi của cả việc hiện trong hộp thông báo có nút "Đóng" | `00-tong-quan.md@764e741` | Đăng xuất gặp E1 đã hiện trong hộp có nút "Đóng". Biểu mẫu Sửa đối tác hiện E1 ở khung báo lỗi đầu biểu mẫu, là cách đang có của FIN-03 | Không sửa ở story này; nêu để US-02 và FIN-03 biết |
+| 8 | Dòng Ghi sổ: giá trị trước "Trạng thái: Nháp", giá trị sau "Trạng thái: Đã ghi sổ" và số bút toán | `quy-tac.md@764e741`, dòng Ghi sổ bút toán | Chưa đối chiếu với nơi ghi của FIN-13 | Nêu cho session điều phối; ngoài việc đã duyệt của story |
+
+Câu trả lời của BA cho ba câu hỏi của story: câu 1 thành issue #133, đã trả lời (dòng 1 ở trên). Câu 2 và 3 chủ dự án đã chốt không hỏi; bản v2.51 không nói khác.

@@ -7,7 +7,7 @@ Last synced: 2026-12-30
 Story không có route và màn hình mới. Đầu ô Điều kiện ghi tầng kiểm: [e2e] là test trên Postgres và Redis thật, đọc bảng `audit_logs`; [unit] là test hàm thuần ở backend; [FE] là test màn hình ở `finny_fe`; [tay] là kiểm trên Chrome. Tài khoản theo mục 5 của [test-plan.md](../test-plan.md); kế hoạch làm ở [plan.md](plan.md).
 Nền hồi quy: TC-01 của FIN-01 (`docs/features/fin-01/US-01-nhat-ky-truy-cap/`) và DEC-002. "Hàm đọc" là hàm đọc giá trị trước, sau dùng chung mà story thêm (plan.md, việc 7).
 
-Số case: 82. HAPPY 32, EDGE 30, ERROR 20. Theo nhóm: Chức năng 46, UI 9, Quyền 14, Responsive 1, Liên story 12. Lần chạy 31/12/2026: PASS 74, PENDING 8, FAIL 0.
+Số case: 86. HAPPY 36, EDGE 30, ERROR 20. Theo nhóm: Chức năng 50, UI 9, Quyền 14, Responsive 1, Liên story 12. Lần chạy 31/12/2026: PASS 75, PENDING 11, FAIL 0. Đặc tả đã đọc lại ở bản `764e741` (v2.51) ngày 31/12/2026; chỗ đổi ở plan.md, mục 12.
 
 ## Coverage
 
@@ -62,7 +62,7 @@ Số case: 82. HAPPY 32, EDGE 30, ERROR 20. Theo nhóm: Chức năng 46, UI 9, Q
 | Ngoài phạm vi | Lần tự đăng nhập khi mở Finny trong Lark | — | FIN-04 (TASK-1404) |
 | Ngoài phạm vi | Tải tệp Excel gốc của lượt nhập đối tác (STT 15) | — | FIN-03, chưa có story nhận; đã báo session điều phối |
 | Ngoài phạm vi | Trình duyệt Edge, Safari | — | Chủ dự án chỉ cam kết Chrome |
-| Câu hỏi mở | Năm thao tác có trong code mà Danh sách thao tác không nêu hiện tên gì (bước duyệt yêu cầu đổi mã đối tác giữ ghi Duyệt) | — | issue #133 ở finny-tai-lieu-ba. Không chặn: tên hiển thị thuộc US-02 |
+| Đã chốt | BA trả lời issue #133, đặc tả v2.51: thêm Duyệt, Ghi đảo, Lệch sổ, Việc chạy hỏng vào Danh sách thao tác | — | H36; H35 chờ duyệt sửa code |
 | Đã chốt | Chủ dự án duyệt ngày 30/12/2026, không hỏi BA: dòng Đăng xuất để trống Phân hệ; dòng Khóa tạm giữ gắn tài khoản bị khóa; tám quyết định kỹ thuật ở plan.md | — | H01, H05, H26, R02 |
 
 ## Đối chiếu từng câu của đặc tả
@@ -329,6 +329,17 @@ Case đi xuyên sang story hoặc phân hệ khác, lấy từ Bảng ảnh hư�
 | E29 | Liên story | [e2e] US-07: tải một tệp đính kèm của bút toán | Số dòng nhật ký theo quyết định của US-07 (hiện đang ghi một dòng Xuất, đặc tả mới không nêu) | PENDING | |
 | E30 | Liên story | [e2e] FIN-01, FIN-02, FIN-03, FIN-13: chạy lại các test e2e đếm dòng Xuất, In, Đăng nhập của rà soát quyền, danh mục tài khoản, bảng tra MISA, đối tác, sổ | Mọi test qua với loại đối tượng mới; không test nào còn đúng một cách vô nghĩa | PASS | |
 
+### Đặc tả v2.51
+
+Case thêm ngày 31/12/2026 theo `finny-tai-lieu-ba/docs/r0-fin-21/01-ghi-nhat-ky.md@764e741` và `quy-tac.md@764e741` (bảng so sánh ở plan.md, mục 12).
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H33 | Bảng dòng 5 | [e2e] Nhập sai mật khẩu 5 lần liên tiếp cho một email từ một IP | Dòng Khóa tạm để trống Phân hệ | PENDING | |
+| H34 | Bảng dòng 5 | [e2e] Việc xóa theo hạn lưu chạy khi có dòng nhật ký, lần đăng nhập, phiên và dữ liệu cá nhân của hồ sơ nhân viên đã hết hạn lưu | Mọi dòng Xóa theo hạn lưu để trống Phân hệ, kể cả dòng trên hồ sơ nhân viên | PENDING | |
+| H35 | STT 27 | [e2e] Bấm Kiểm tra sổ ở một kỳ đã khóa mà sổ đã bị đổi | Dòng Lệch sổ có giá trị trước trống, giá trị sau có | PENDING | |
+| H36 | STT 7, 26, 28 | [unit] Gọi hàm định hình giá trị cho Duyệt, Ghi đảo, Việc chạy hỏng | Duyệt, Ghi đảo: giữ cả giá trị trước và sau. Việc chạy hỏng: giá trị trước trống | PASS | |
+
 ## Ảnh chụp
 
 Ảnh chụp trên Chrome (Chromium 2x), dữ liệu là dữ liệu test của bộ mẫu.
@@ -340,6 +351,7 @@ Case đi xuyên sang story hoặc phân hệ khác, lấy từ Bảng ảnh hư�
 
 - H04: PENDING. Chưa chạy đủ chuỗi đăng nhập bằng mật khẩu tạm, đổi mật khẩu, đăng nhập lại để đếm 2 dòng Đăng nhập và 1 dòng Sửa; mới có test từng bước ở FIN-01.
 - R08: PENDING. Chưa tìm thấy test khẳng định sửa bút toán đã ghi sổ thiếu Lý do thì không có dòng nhật ký.
+- H33, H34, H35: PENDING. Đặc tả v2.51 khác code ở PR #270 (plan.md, mục 12, dòng 2 và 3); chờ chủ dự án duyệt sửa code.
 - E24 đến E29: PENDING, chờ story khác có code. E24, E27 chờ US-02. E25 chờ US-02, US-03. E26 chờ US-02 và US-03 (chi tiết dòng, tệp xuất), US-04 cùng US-02 (khung lịch sử mở từ màn Nhật ký); Lịch sử thay đổi ngay ở màn nguồn tiền thuộc US-05. E28 chờ US-14. E29 chờ quyết định của US-07.
 - E07: mới kiểm phiên hết hạn; phiên bị kết thúc từ thiết bị khác, do đổi mật khẩu hay do mã làm mới bị dùng lại chưa có test riêng. Chỉ đường Đăng xuất ghi dòng này.
 - E12: mất kết nối lúc bấm Đăng xuất thì tab về trang Đăng nhập nhưng phiên trên máy chủ còn; mở lại Finny vẫn đang đăng nhập. Đây là hành vi đang có của FIN-01, story không đổi.
