@@ -52,8 +52,6 @@ export const EApiErrorCode = {
    */
   SessionEndedByRoleChange: 'SESSION_ENDED_BY_ROLE_CHANGE',
   EmailTaken: 'EMAIL_TAKEN',
-  /** Someone else saved the account after the form was opened. */
-  UserChanged: 'USER_CHANGED',
   /** The email of a CEO, chief accountant or accountant only changes by a signed document. */
   EmailChangeForbidden: 'EMAIL_CHANGE_FORBIDDEN',
   CannotActOnSelf: 'CANNOT_ACT_ON_SELF',
@@ -125,8 +123,8 @@ export const EApiErrorCode = {
   /** UC 4.7 step 4, in `fieldErrors`: of an inactive department only that mark changes. */
   DepartmentInactiveFieldLocked: 'DEPARTMENT_INACTIVE_FIELD_LOCKED',
 
-  /** Someone else changed the company after the page was loaded, its status included. */
-  CompanyChanged: 'COMPANY_CHANGED',
+  /** FIN-01 mục 6 dòng 12: someone else stopped it, or put it back to work, first. */
+  CompanyStatusChanged: 'COMPANY_STATUS_CHANGED',
   /** The caller works in the company they try to deactivate (N1a). */
   CompanyIsWorkingCompany: 'COMPANY_IS_WORKING_COMPANY',
   /** The root company is never deactivated (N1b). */
@@ -137,8 +135,8 @@ export const EApiErrorCode = {
   CompanyParentInactive: 'COMPANY_PARENT_INACTIVE',
   /** No active user holds the administrator role there (N3b). */
   CompanyHasNoActiveAdministrator: 'COMPANY_HAS_NO_ACTIVE_ADMINISTRATOR',
-  /** Someone else changed the department after the page was loaded, its status included. */
-  DepartmentChanged: 'DEPARTMENT_CHANGED',
+  /** Someone else has just done it: stopped the department, or put it back to use (MSG-CHUNG-04). */
+  DepartmentStatusChanged: 'DEPARTMENT_STATUS_CHANGED',
   /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
   DepartmentRemoved: 'DEPARTMENT_REMOVED',
   /** It still has an active child department (5a). */
@@ -185,8 +183,6 @@ export const EApiErrorCode = {
   DepartmentHeadConfirmationRequired: 'DEPARTMENT_HEAD_CONFIRMATION_REQUIRED',
   /** The role is not held there any more: someone removed it first. */
   RoleNotAssigned: 'ROLE_NOT_ASSIGNED',
-  /** Someone saved the role's matrix or name after the page was loaded. */
-  RoleChanged: 'ROLE_CHANGED',
   /** View cannot go off while another action of the row is on (4a, QT-30 b). */
   ViewCellRequired: 'VIEW_CELL_REQUIRED',
   /** The cell is a hard lock (Bảng 3.1a). */
@@ -304,11 +300,9 @@ export const EApiErrorCode = {
   /** X1f: the record is linked to an account. */
   EmployeeIsLinked: 'EMPLOYEE_IS_LINKED',
 
-  /** Someone else changed the record after the page was loaded. */
-  EmployeeChanged: 'EMPLOYEE_CHANGED',
   /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
   EmployeeRemoved: 'EMPLOYEE_REMOVED',
-  /** The action does not fit the record's state now (N1b, N4a, L1b, L3a). */
+  /** The action does not fit the record's state now, or someone else has just done it (MSG-CHUNG-04). */
   EmployeeStateChanged: 'EMPLOYEE_STATE_CHANGED',
   // Warnings that do not block: sent again with the code in `acknowledged` (`EEmployeeWarning`).
   /**

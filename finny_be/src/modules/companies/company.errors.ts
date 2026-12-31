@@ -8,8 +8,9 @@ const conflict = (code: EApiErrorCode, message: string, mentions?: string[]): Ap
 
 /** The refusals of FIN-01 UC 4.6 that are not about one field of the form. */
 export const companyRefusal = {
-  changed: () =>
-    conflict(EApiErrorCode.CompanyChanged, 'Someone else changed this company. Reload the page.'),
+  /** MSG-CHUNG-04: someone else stopped it, or put it back to work, first. */
+  statusChanged: () =>
+    conflict(EApiErrorCode.CompanyStatusChanged, 'Someone else has done this already'),
   inactive: () =>
     new AppException(
       HttpStatus.FORBIDDEN,

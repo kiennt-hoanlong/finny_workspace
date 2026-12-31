@@ -1,7 +1,14 @@
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ApiError, getErrorTextKey, getRecordActor, hasErrorCode, isSaveLost } from '@/lib';
+import {
+  ApiError,
+  findStaleRecordText,
+  getErrorTextKey,
+  getRecordActor,
+  hasErrorCode,
+  isSaveLost,
+} from '@/lib';
 
 /**
  * The sentence of a failed write: one of the `employee` namespace when the backend names a rule of
@@ -20,6 +27,12 @@ export const useRefusalText = ({ isForm = false }: { isForm?: boolean } = {}) =>
       return t(actor.role ? 'error.EMPLOYEE_REMOVED' : 'error.EMPLOYEE_REMOVED_NO_ROLE', {
         ...actor,
       });
+    }
+    // MSG-CHUNG-02, 03: changed since the page was opened.
+    const staleText = findStaleRecordText(error, tCommon);
+    if (staleText) return staleText;
+    if (hasErrorCode(error, EApiErrorCode.EmployeeStateChanged)) {
+      return tCommon('error.doneBySomeoneElse');
     }
     const key = error instanceof ApiError ? `error.${error.code}` : null;
     const mention = error instanceof ApiError ? error.mentions.join(', ') : '';

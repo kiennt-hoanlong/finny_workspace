@@ -9,6 +9,8 @@ import {
 import { ILastChange } from '../audit-log/audit-log.service';
 import {
   findSaveRight,
+  findLeadingObjects,
+  isGroupChange,
   needsRightAtRoot,
   readCellBefore,
   readRolesBefore,
@@ -90,10 +92,52 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
         }),
       );
 
-    expect(change(EControlSettingKey.CeoConfirmsThresholdChange)).toBe(Ceo);
+    expect(change(EControlSettingKey.CeoConfirmsThresholdChange)).toEqual([Ceo]);
     expect(change(EControlSettingKey.PeriodLockDeadlineDay)).toBe(
       cell(EPermissionAction.ChangePolicy),
     );
+  });
+
+  it('a company, a role and its cells needed the administrator at Hoàn Long', () => {
+    for (const objectType of [
+      EAuditObjectType.Company,
+      EAuditObjectType.Role,
+      EAuditObjectType.RolePermission,
+    ]) {
+      const line = lineOf({ objectType, module: EAuditModule.Fin01 });
+      expect(findSaveRight(line)).toEqual([ECompanyRole.CompanyAdmin]);
+      expect(isGroupChange(line)).toBe(true);
+    }
+    // The first period of a company moves with a year, by whoever may write that year.
+    const moved = lineOf({ objectType: EAuditObjectType.Company, module: EAuditModule.Fin02 });
+    expect(findLeadingObjects(moved)).toEqual([EAuditObjectType.FiscalYear]);
+  });
+
+  it('a user needed the cell, the CEO for "Khóa khẩn", and nobody for their own account', () => {
+    const user = (over: Partial<ILastChange>) =>
+      findSaveRight(
+        lineOf({
+          objectType: EAuditObjectType.User,
+          module: EAuditModule.Fin01,
+          objectId: 'someone',
+          ...over,
+        }),
+      );
+
+    expect(user({})).toBe('FIN-01.update');
+    expect(user({ before: { status: 'ACTIVE' }, after: { status: 'LOCKED' } })).toBe(
+      'FIN-01.delete',
+    );
+    expect(user({ action: EAuditAction.EmergencyLock })).toEqual([Ceo]);
+    expect(user({ objectId: 'ktt-2' })).toBeNull();
+  });
+
+  it('the roles of a person needed the cell "Sửa", given or taken away', () => {
+    for (const action of [EAuditAction.Create, EAuditAction.Delete]) {
+      expect(findSaveRight(lineOf({ objectType: EAuditObjectType.UserCompanyRole, action }))).toBe(
+        'FIN-01.update',
+      );
+    }
   });
 
   it('an employee record deleted needed the HR role, a department the cell', () => {
@@ -107,10 +151,33 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
         }),
       );
 
-    expect(removed(EAuditObjectType.Employee)).toBe(ECompanyRole.Hr);
+    expect(removed(EAuditObjectType.Employee)).toEqual([ECompanyRole.Hr]);
     expect(removed(EAuditObjectType.Department)).toBe(
       `${EAuditModule.Fin01Hr}.${EPermissionAction.Delete}`,
     );
+  });
+
+  it('an employee record saved needed the HR role, but moves with an account or a payroll request', () => {
+    const { Create, Update } = EAuditAction;
+    const saved = (action: EAuditAction) =>
+      lineOf({ action, module: EAuditModule.Fin01Hr, objectType: EAuditObjectType.Employee });
+
+    expect([Create, Update].map((action) => findSaveRight(saved(action)))).toEqual([
+      [ECompanyRole.Hr],
+      [ECompanyRole.Hr],
+    ]);
+    expect(findLeadingObjects(saved(Create))).toEqual([]);
+    expect(findLeadingObjects(saved(Update))).toEqual([
+      EAuditObjectType.User,
+      EAuditObjectType.PayrollAccountRequest,
+    ]);
+    const decided = lineOf({
+      module: EAuditModule.Fin01Hr,
+      objectType: EAuditObjectType.PayrollAccountRequest,
+      before: { status: 'PENDING' },
+      after: { status: 'APPROVED' },
+    });
+    expect(findSaveRight(decided)).toEqual([Ceo, ECompanyRole.Hr]);
   });
 
   it('a new level, or the lock lifted, of a shared account needed the right at Hoàn Long', () => {

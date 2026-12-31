@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H122: chữ mặc định của ô chọn; chụp lại ảnh H120, H121); 2026-12-29 (H120, H121, E120 đến E122, R120, R121 của TASK-1468); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
+Last run: 2026-12-30 (hai người sửa cùng lúc, TASK-1556: E130 đến E133). Trước đó: 2026-12-29 (H122: chữ mặc định của ô chọn; chụp lại ảnh H120, H121); 2026-12-29 (H120, H121, E120 đến E122, R120, R121 của TASK-1468); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -324,7 +324,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83,
 | E76 | TASK-1450 | Bấm Ngừng dùng lúc mất mạng. Kiểm: test frontend | Không hiện hộp hỏi; báo không kết nối được tới máy chủ | PASS |
 | E77 | TASK-1450 | Mở hộp hỏi Ngừng dùng rồi bấm Enter. Kiểm: test frontend | Tiêu điểm mở ở "Không" nên Enter chỉ đóng hộp; nút "Ngừng dùng" dùng màu chính, không đỏ | PASS |
 | E78 | TASK-1450 | Bấm Ngừng dùng, đóng hộp hỏi. Kiểm: test frontend, ứng dụng thật | Tiêu điểm về lại nút Ngừng dùng; bấm hai lần khi đang kiểm tra chỉ gửi một yêu cầu (E64) | PASS |
-| E79 | TASK-1450 | Người khác vừa ngừng dùng phòng ban; bấm Ngừng dùng, hoặc bấm xác nhận. Kiểm: test frontend | Báo dữ liệu đã đổi; cây đọc lại, nút thành Dùng lại | PASS |
+| E79 | TASK-1450 | Người khác vừa ngừng dùng phòng ban; bấm Ngừng dùng, hoặc bấm xác nhận. Kiểm: test frontend | Báo MSG-CHUNG-04; cây đọc lại, nút thành Dùng lại | PASS |
 | E80 | TASK-1448 | Lọc Đang dùng, mở Sửa và gõ; phòng ban đó rời bộ lọc trong lúc ấy. Kiểm: test frontend | Biểu mẫu còn mở, chữ đang gõ còn nguyên | PASS |
 | E81 | Mục 6 dòng 17 | Đang sửa phòng ban, đã gõ tên mới; bấm Lưu lúc mất mạng, lúc máy chủ lỗi 500, lúc phòng ban không còn. Kiểm: test frontend | Biểu mẫu còn mở kèm câu lỗi, chữ đang gõ và cây phía sau còn nguyên | PASS |
 | E82 | TASK-1450 | Bấm Ngừng dùng lúc mất mạng, cây cũng không đọc được. Kiểm: test frontend | Báo không kết nối được; cây đang hiện còn nguyên | PASS |
@@ -430,3 +430,14 @@ Lựa chọn trống của ô chọn hiện "Chọn <tên ô>" thay cho dòng tr
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
 | H122 | 4.6 bước 3, S1d; 4.7 bước 2 | Mở Thêm, Sửa pháp nhân và Thêm, Sửa phòng ban, xem ô chưa chọn và danh sách; ở Sửa pháp nhân chọn dòng đầu để bỏ chọn; lưu pháp nhân không có người đại diện rồi mở chi tiết, lịch sử. Kiểm: test frontend (`blank-choices.test.tsx`), `company-pages.test.tsx`, `company-form.test.tsx`; app thật | Ô và dòng đầu danh sách ghi "Chọn công ty mẹ", "Chọn người đại diện theo pháp luật", "Chọn kế toán trưởng", "Chọn phòng ban cha"; không ai giữ vai trò Kế toán trưởng thì câu nhắc của S1d vẫn hiện; bỏ chọn thì gửi `null`; chi tiết và lịch sử không có chữ "Chọn ..." | PASS | artifacts/H122-buoc-1-them-phap-nhan-chua-chon.png, artifacts/H122-buoc-2-them-phap-nhan-mo-cong-ty-me.png, artifacts/H122-buoc-3-them-phap-nhan-mo-nguoi-dai-dien.png, artifacts/H122-buoc-4-sua-phap-nhan-mo-cong-ty-me.png, artifacts/H122-buoc-5-sua-phap-nhan-bo-chon.png, artifacts/H122-buoc-6-ke-toan-truong-danh-sach-rong.png, artifacts/H122-buoc-7-them-phong-ban-chua-chon.png, artifacts/H122-buoc-8-them-phong-ban-mo-phong-ban-cha.png, artifacts/H122-buoc-9-chi-tiet-khong-luu-chu-mac-dinh.png, artifacts/H122-buoc-10-lich-su-khong-luu-chu-mac-dinh.png |
+
+## Case của TASK-1556: hai người sửa cùng lúc (bug, 2026-12-30)
+
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b, mục 6 dòng 7 và 12, mục 7.2 điểm 3. Kiểm bằng e2e (`fin01-record-versions.e2e-spec.ts`, `fin01-hr-versions.e2e-spec.ts`), test frontend và app thật với hai trình duyệt hoặc hai thẻ.
+
+| ID | Nguồn | Các bước | Kết quả mong đợi | Kết quả |
+| --- | --- | --- | --- | --- |
+| E130 | TC-1501, MSG-CHUNG-02 | Hai quản trị viên cùng mở "Sửa pháp nhân" RUNB29; người 1 lưu, người 2 lưu địa chỉ khác | "Pháp nhân RUNB29 đã được <họ tên>, Quản trị, đổi lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | PASS, `artifacts/E130-phap-nhan.png` |
+| E131 | TC-1502, MSG-CHUNG-02 | Hai người Nhân sự cùng mở "Sửa phòng ban" R1003; người 1 lưu, người 2 lưu tên khác | "Phòng ban R1003 đã được <họ tên>, Nhân sự, đổi lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | PASS, `artifacts/E131-phong-ban.png` |
+| E132 | MSG-CHUNG-04 | Hai người cùng mở hộp Ngừng hoạt động một pháp nhân, hộp Ngừng dùng một phòng ban; người 1 xác nhận trước | Người 2 thấy "Việc này vừa được người khác làm. Hãy tải lại trang" | PASS, `artifacts/E132-phap-nhan.png`, `artifacts/E132-phong-ban.png` |
+| E133 | Mục 6 dòng 7 | Hai thẻ của một người lưu cùng tên phòng ban; pháp nhân kiểm bằng e2e | Thẻ 2 hiện lại câu thành công; một dòng nhật ký | PASS, `artifacts/E133-luu-lai.png` |

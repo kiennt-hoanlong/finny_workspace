@@ -276,6 +276,8 @@ export interface IRecordResignationInput {
   /** `YYYY-MM-DD`. */
   date: string;
   acknowledged: EEmployeeWarning[];
+  /** `updatedAt` of the record as the page read it; a page loaded before this field leaves it out. */
+  updatedAt?: string;
 }
 
 /**
@@ -289,6 +291,8 @@ export interface IRehireInput {
   citizenId: string | null;
   /** Left out: nothing accepted yet. */
   acknowledged?: EEmployeeWarning[];
+  /** `updatedAt` of the record as the page read it; a page loaded before this field leaves it out. */
+  updatedAt?: string;
 }
 
 /** The answer of `POST` and `PATCH /employees/:id/rehire`: the record as it is now. */

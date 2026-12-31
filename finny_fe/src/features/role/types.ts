@@ -4,6 +4,8 @@ export interface IAssignRolesVariables {
   userId: string;
   companyId: string;
   roles: ECompanyRole[];
+  /** The roles held at the company as the dialog opened on them. */
+  expectedRoles: ECompanyRole[];
   /** The caller answered "Vẫn gán" to the dual-role question (3d, 3g). */
   isDualRoleConfirmed?: boolean;
 }
@@ -12,6 +14,8 @@ export interface IRemoveRoleVariables {
   userId: string;
   companyId: string;
   role: ECompanyRole;
+  /** As of `IAssignRolesVariables`: `role` is one of them. */
+  expectedRoles: ECompanyRole[];
   /** The caller answered "Vẫn gỡ" to the question about a department head (G2d). */
   isDepartmentHeadConfirmed?: boolean;
 }

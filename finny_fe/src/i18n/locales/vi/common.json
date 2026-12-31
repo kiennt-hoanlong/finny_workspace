@@ -69,7 +69,13 @@
     "DEFAULT_ACCOUNT_ANY": "Tài khoản ngầm định dòng {{detail}}",
     "CURRENCY": "Loại tiền {{name}}",
     "CASH_SOURCE": "Nguồn tiền {{name}}",
-    "ACCOUNTING_REGULATION": "Quy chế {{name}}"
+    "ACCOUNTING_REGULATION": "Quy chế {{name}}",
+    "USER": "Người dùng {{name}}",
+    "COMPANY": "Pháp nhân {{name}}",
+    "DEPARTMENT": "Phòng ban {{name}}",
+    "EMPLOYEE": "Hồ sơ nhân viên {{name}}",
+    "ROLE_PERMISSION": "Ma trận quyền của vai trò {{name}}",
+    "USER_COMPANY_ROLE": "Vai trò của {{name}} tại {{detail}}"
   },
   "notFound": {
     "title": "Không tìm thấy trang",

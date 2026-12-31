@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (R29, E89, E90 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E62, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-30 (hai người sửa cùng lúc, TASK-1556, TASK-1557, TASK-1566: E95 đến E99). Trước đó: 2026-12-29 (R29, E89, E90 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E62, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -176,7 +176,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E62 (rời tra
 | H21 | 4.12 lối vào chung | Người có quyền Xem FIN-01 bấm "Hệ thống" trên menu; người không có quyền Xem ở phân hệ nào của trang bấm "Hệ thống" | Trang "Hệ thống tổng quan" hiện ô Người dùng dẫn tới danh sách; mỗi ô chỉ hiện khi có quyền Xem ở phân hệ đó; trang không có dữ liệu riêng. Từ TASK-1383 (fin-01 US-16): người không có quyền Xem ở phân hệ nào của trang thì về Trang chủ kèm hộp không có quyền. | PASS |
 | E01 | QT-11a | Mindra có đúng hai quản trị viên A và B; hai yêu cầu khóa A và khóa B gửi cùng lúc | Đúng một yêu cầu thành công; Mindra còn một quản trị viên đang hoạt động | PASS |
 | E02 | QT-01 | Hai yêu cầu tạo tài khoản cùng một email gửi cùng lúc | Đúng một tài khoản được tạo, đúng một email mật khẩu tạm được gửi | PASS |
-| E03 | Kiểm thêm 4 của 4.4 | Hai quản trị viên cùng mở trang sửa QC; người thứ nhất lưu trước, người thứ hai bấm Lưu | Người thứ hai nhận "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang"; không lưu gì của người thứ hai | PASS |
+| E03 | Kiểm thêm 4 của 4.4 | Hai quản trị viên cùng mở trang sửa QC; người thứ nhất lưu trước, người thứ hai bấm Lưu | Người thứ hai nhận câu MSG-CHUNG-02 (E95); không lưu gì của người thứ hai | PASS |
 | E04 | QT-01 | Tạo tài khoản với email viết hoa và có dấu cách hai đầu, trùng một email đã có sau khi chuẩn hóa | Bị từ chối như 3c | PASS |
 | E05 | Bảng 4.4 | Tạo tài khoản với email dài đúng 254 ký tự, họ tên đúng 200 ký tự, số điện thoại đúng 30 ký tự | Tạo được | PASS |
 | E06 | Bảng 3.7 | QT đổi email của một tài khoản Đã khóa, sau đó mở khóa | Đổi được, không gửi mật khẩu tạm lúc đổi; mở khóa thì mật khẩu tạm tới địa chỉ mới | PASS |
@@ -449,3 +449,17 @@ Cách chạy khác với chữ của case:
 
 - H27: `artifacts/H27-buoc-1-lua-chon-trong.png`, lựa chọn trống đứng đầu danh sách; `artifacts/H27-buoc-2-da-luu.png`, lưu để trống được.
 - H28: `artifacts/H28-buoc-1-tu-dien-khi-gan-lan-dau.png`, gán xong thì trang chi tiết hiện pháp nhân mặc định Hoàn Long.
+
+## Case của TASK-1556, TASK-1557, TASK-1566: hai người sửa cùng lúc (bug, 2026-12-30)
+
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b, mục 6 dòng 7 và 12, mục 7.2 điểm 3. Kiểm bằng e2e (`fin01-record-versions.e2e-spec.ts`, `fin01-hr-versions.e2e-spec.ts`), test frontend và app thật với hai trình duyệt hoặc hai thẻ.
+
+| ID | Nguồn | Các bước | Kết quả mong đợi | Kết quả |
+| --- | --- | --- | --- | --- |
+| E95 | TC-576, TC-1508, MSG-CHUNG-02 | TASK-1556. Hai quản trị viên cùng mở "Sửa người dùng"; người 1 đổi họ tên và lưu, người 2 lưu họ tên khác | "Người dùng <họ tên sau lần đổi> đã được <họ tên>, Quản trị, đổi lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất"; dữ liệu của người 1 giữ nguyên | PASS, `artifacts/E95-nguoi-khac-doi.png` |
+| E96 | TC-1372, MSG-CHUNG-03 | TASK-1556. Một người mở hai thẻ; thẻ 1 đổi họ tên và lưu, thẻ 2 lưu họ tên khác | "Bạn vừa đổi người dùng <họ tên> ở thẻ trình duyệt khác lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | PASS, `artifacts/E96-chinh-minh-doi.png` |
+| E97 | Mục 6 dòng 12, MSG-CHUNG-04 | TASK-1557. Hai trình duyệt cùng mở hộp Khóa; trình duyệt 1 khóa, trình duyệt 2 bấm Khóa. Làm với hai người khác nhau và với cùng một tài khoản | Cả hai lần: "Việc này vừa được người khác làm. Hãy tải lại trang"; một dòng nhật ký, một email. Khóa khẩn cũng vậy | PASS, `artifacts/E97-hai-nguoi.png`, `artifacts/E97-cung-mot-nguoi.png` |
+| E98 | Mục 6 dòng 7 | TASK-1566. Hai thẻ cùng nhập họ tên "Run2 Quản lý P W"; lưu thẻ 1 rồi thẻ 2 | Thẻ 2 hiện lại câu lưu thành công; lịch sử chỉ có một dòng | PASS, `artifacts/E98-the-1.png`, `artifacts/E98-the-2.png` |
+| E99 | Mục 6 dòng 12 | Bấm Mở khóa hai lần cùng một người; người khác bấm sau. Kiểm: e2e | Cùng người: thành công như lần đầu, gửi một mật khẩu tạm; người khác: MSG-CHUNG-04 | PASS |
+
+Khác với đặc tả ở một chỗ: đặc tả viết chính mình bấm lại cùng việc thì hiện câu thành công của lần đầu, còn QC (TASK-1557) khóa bằng cùng một tài khoản và mong MSG-CHUNG-04. Việc khóa làm theo QC; các việc khác theo đặc tả.

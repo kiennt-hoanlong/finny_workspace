@@ -69,7 +69,13 @@
     "DEFAULT_ACCOUNT_ANY": "The default account of line {{detail}}",
     "CURRENCY": "Currency {{name}}",
     "CASH_SOURCE": "Cash source {{name}}",
-    "ACCOUNTING_REGULATION": "Regulation {{name}}"
+    "ACCOUNTING_REGULATION": "Regulation {{name}}",
+    "USER": "User {{name}}",
+    "COMPANY": "Company {{name}}",
+    "DEPARTMENT": "Department {{name}}",
+    "EMPLOYEE": "Employee record {{name}}",
+    "ROLE_PERMISSION": "The permission matrix of role {{name}}",
+    "USER_COMPANY_ROLE": "The roles of {{name}} at {{detail}}"
   },
   "notFound": {
     "title": "Page not found",

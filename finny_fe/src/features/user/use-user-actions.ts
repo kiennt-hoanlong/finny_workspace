@@ -46,15 +46,16 @@ export const useUserActions = (user: IUserDetail, arrivalNotices: IUserNotice[])
     void refresh();
   };
   /** Always `true`: for `onRefusal`, the page says why and the dialog closes. */
-  const showFailure = (error: unknown): boolean => {
-    finish([{ tone: 'destructive', text: t(getUserActionErrorTextKey(error), { company }) }]);
+  const showFailure = (error: unknown, doneCode?: EApiErrorCode): boolean => {
+    const text = t(getUserActionErrorTextKey(error, doneCode), { company });
+    finish([{ tone: 'destructive', text }]);
     return true;
   };
 
   const reissue = usePasswordConfirmation({
     mutationFn: reissueTemporaryPassword,
     onSuccess: (issue) => finish([composeReissuedNotice(issue, t)]),
-    onRefusal: showFailure,
+    onRefusal: (error) => showFailure(error),
   });
   const unlock = usePasswordConfirmation({
     mutationFn: unlockUser,
@@ -62,14 +63,14 @@ export const useUserActions = (user: IUserDetail, arrivalNotices: IUserNotice[])
     // The dialog itself says that the owner has resigned (M1a) and stays open.
     onRefusal: (error) => {
       if (hasErrorCode(error, EApiErrorCode.UserResigned)) return false;
-      return showFailure(error);
+      return showFailure(error, EApiErrorCode.UserNotLocked);
     },
   });
   const emergencyLock = usePasswordConfirmation({
     mutationFn: emergencyLockUser,
     onSuccess: () =>
       finish([{ tone: 'success', text: t('emergencyLock.done', { name: user.name }) }]),
-    onRefusal: showFailure,
+    onRefusal: (error) => showFailure(error, EApiErrorCode.UserLocked),
   });
 
   /** The check at save found a last holder (2a, 2b): the fresh account says of which companies. */
@@ -84,7 +85,7 @@ export const useUserActions = (user: IUserDetail, arrivalNotices: IUserNotice[])
     onSuccess: (result) => finish(composeLockedNotices(user, result, t)),
     onError: async (error) => {
       if (hasErrorCode(error, EApiErrorCode.LastHolder)) await showLockBlockers();
-      else showFailure(error);
+      else showFailure(error, EApiErrorCode.UserLocked);
     },
     onSettled: () => setIsLockAsked(false),
   });
@@ -93,6 +94,7 @@ export const useUserActions = (user: IUserDetail, arrivalNotices: IUserNotice[])
     onSuccess: () =>
       finish([{ tone: 'success', text: t('removeTempLock.done', { name: user.name }) }]),
     onError: (error) => {
+      // Not "done by someone else": a temporary lock also ends by itself.
       showFailure(error);
     },
   });

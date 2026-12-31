@@ -22,7 +22,7 @@ import { useRevealedNumbers } from './use-revealed-numbers';
 
 import type { IEmployeeDetail } from '@finny/shared';
 
-import type { TEmployeeDialog } from './employee-actions';
+import type { IOpenedEmployeeDialog } from './employee-actions';
 
 const GENERAL_TAB = 'general';
 const HISTORY_TAB = 'history';
@@ -41,7 +41,7 @@ interface IEmployeeDetailProps {
 export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployeeDetailProps) => {
   const { t } = useTranslation('employee');
   const refusal = useRefusalText();
-  const { dialog, open, close, finish, isClear } = useOpenDialog<TEmployeeDialog>();
+  const { dialog, open, close, finish, isClear } = useOpenDialog<IOpenedEmployeeDialog>();
   /** A sentence of Bảng 3.6 once a step is saved. */
   const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [tab, setTab] = useState(GENERAL_TAB);
@@ -65,7 +65,7 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
           onOpen={(next) => {
             setNotice(null);
             deletion.forget();
-            open(next);
+            open({ kind: next, updatedAt: employee.updatedAt });
           }}
         />
       </header>

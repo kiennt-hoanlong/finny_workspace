@@ -42,9 +42,10 @@ export const useAssignRoles = ({ onAssigned, onFailed }: IAssignRolesOptions) =>
   return usePasswordMutation({
     mutationFn: assignRoles,
     onError: onFailed,
-    onSuccess: (_data, variables) => {
+    onSuccess: async (_data, variables) => {
+      // First: the next change of this company goes with the roles held after this one.
+      await refresh();
       onAssigned(variables);
-      void refresh();
     },
   });
 };
@@ -59,9 +60,10 @@ export const useRemoveRole = ({ onRemoved, onFailed }: IRemoveRoleOptions) => {
   return usePasswordMutation({
     mutationFn: removeRole,
     onError: onFailed,
-    onSuccess: (_data, variables) => {
+    onSuccess: async (_data, variables) => {
+      // First: the next change of this company goes with the roles held after this one.
+      await refresh();
       onRemoved(variables);
-      void refresh();
     },
   });
 };

@@ -232,6 +232,23 @@ export class NotificationsService implements OnModuleDestroy {
     return outcome === null;
   }
 
+  /** Whether the mail of the temporary password issued at `since` was refused by the mail server. */
+  async hasTemporaryPasswordFailed(
+    db: Prisma.TransactionClient,
+    userId: string,
+    since: Date,
+  ): Promise<boolean> {
+    const failed = await db.notificationOutbox.count({
+      where: {
+        kind: ENotificationKind.TemporaryPassword,
+        recipientUserIds: { has: userId },
+        status: OutboxStatus.FAILED,
+        createdAt: { gte: since },
+      },
+    });
+    return failed > 0;
+  }
+
   /**
    * One try. Answers `null` when there is nothing left to send, the failure otherwise. It reads,
    * sends and then writes in separate steps, which is safe only because one process sends a

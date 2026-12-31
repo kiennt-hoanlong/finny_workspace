@@ -7,7 +7,7 @@ import { PasswordActionDialog } from '@/features/auth';
 import { hasErrorCode, useRoleNames } from '@/lib';
 import { Callout } from '@mindra-ui';
 
-import { composeRemoveErrorText } from '../change-format';
+import { composeRemoveErrorText, listHeld } from '../change-format';
 import { getErrorMentions, joinNames } from '../format';
 import { useRemoveRole } from '../hooks';
 import styles from './company-roles.module.css';
@@ -38,6 +38,7 @@ export const RemoveRoleDialog = ({
   onDone,
 }: IRemoveRoleDialogProps) => {
   const { t } = useTranslation(['role', 'common']);
+  const { t: tCommon } = useTranslation('common');
   const { nameOf } = useRoleNames();
   const subject = { name: user.name, company: block.companyName };
   const words = { ...subject, role: nameOf(assigned.role, assigned.name) };
@@ -58,7 +59,7 @@ export const RemoveRoleDialog = ({
   const isHeadAsked = hasErrorCode(remove.error, EApiErrorCode.DepartmentHeadConfirmationRequired);
   const errorText =
     remove.error && !isHeadAsked
-      ? composeRemoveErrorText(remove.error, assigned.role, subject, t)
+      ? composeRemoveErrorText(remove.error, assigned.role, subject, { t, tCommon })
       : null;
 
   return (
@@ -84,6 +85,7 @@ export const RemoveRoleDialog = ({
             userId: user.id,
             companyId: block.companyId,
             role: assigned.role,
+            expectedRoles: listHeld(block),
             isDepartmentHeadConfirmed: isHead || undefined,
           },
           password,

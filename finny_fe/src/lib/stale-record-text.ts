@@ -2,6 +2,7 @@ import { EApiErrorCode, EAuditObjectType } from '@finny/shared';
 
 import { hasErrorCode } from './api-error';
 import { formatVnMomentText } from './format-time';
+import { formatRoleText } from './role-name';
 
 import type { TFunction } from 'i18next';
 
@@ -22,7 +23,7 @@ const toInSentence = (record: string): string =>
   record.charAt(0).toLocaleLowerCase('vi') + record.slice(1);
 
 /**
- * MSG-CHUNG-02, 03 and 10 (FIN-01 mục 6 dòng 7) for a catalogue of FIN-02: which record, who changed
+ * MSG-CHUNG-02, 03 and 10 (FIN-01 mục 6 dòng 7) for the records of FIN-01 and FIN-02: which record, who changed
  * or deleted it, their role only when they hold just one, and when. `null` for any other failure.
  * `describeDetail`: the words of a feature for a second part the backend sends as a value.
  */
@@ -36,7 +37,8 @@ export const findStaleRecordText = (
   if (!isOwn && !isRemoved && !hasErrorCode(error, EApiErrorCode.RecordChanged)) return null;
   const [kind = '', name = '', detail = '', ...change] = error.mentions;
   const record = tCommon(`recordName.${kind}${getVariant(kind, name, detail)}`, {
-    name,
+    // The matrix is called by its role, which the screens say in the language of the app.
+    name: kind === EAuditObjectType.RolePermission ? formatRoleText(name, tCommon) : name,
     detail: describeDetail(detail),
   });
   if (isOwn) {

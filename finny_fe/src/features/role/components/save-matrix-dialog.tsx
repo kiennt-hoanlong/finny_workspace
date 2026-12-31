@@ -24,7 +24,8 @@ const CELL_SEPARATOR = '; ';
  */
 export const SaveMatrixDialog = ({ roleName, preview, ...dialog }: ISaveMatrixDialogProps) => {
   const { t } = useTranslation(['role', 'common']);
-  const refusal = composeMatrixRefusalText(dialog.error, t);
+  const { t: tCommon } = useTranslation('common');
+  const refusal = composeMatrixRefusalText(dialog.error, t, tCommon);
   const formatCells = (cells: IRoleCellChange[]): string =>
     cells
       .map(({ module, action }) =>

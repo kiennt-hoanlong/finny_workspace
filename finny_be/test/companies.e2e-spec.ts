@@ -847,13 +847,13 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(await detailOf(qt, group.mindra.id)).toMatchObject({ code: 'MDR', currency: 'VND' });
     });
 
-    it('refuses a save over a newer one (COMPANY_CHANGED)', async () => {
+    it('refuses a save over a newer one of the same person (MSG-CHUNG-03)', async () => {
       const stale = await formOf(group.mindra.id, { name: 'One' });
       await edit(qt, group.mindra.id, await formOf(group.mindra.id, { name: 'Two' }));
 
       const reply = await edit(qt, group.mindra.id, stale);
 
-      expect(reply.code).toBe(EApiErrorCode.CompanyChanged);
+      expect(reply.code).toBe(EApiErrorCode.RecordChangedByYou);
       expect((await detailOf(qt, group.mindra.id)).name).toBe('Two');
     });
 
@@ -1160,6 +1160,23 @@ describe('FIN-01 UC 4.6: companies', () => {
       ]);
     });
 
+    it('S1f takes an evidence file sent twice by one person as done, once (mục 6 dòng 12)', async () => {
+      const x = await companyX();
+      expect((await edit(qt, x.id, await formOf(x.id, { isDualRoleAllowed: true }))).status).toBe(
+        200,
+      );
+      const [alone, withForm] = [await uploaded(), await uploaded()];
+      const form = await formOf(x.id, { evidenceFileId: withForm });
+      const twice = async (send: () => Promise<IReply>): Promise<number[]> =>
+        [...(await Promise.all([send(), send()])), await send()].map(({ status }) => status);
+
+      const added = await twice(() => add(qt, x.id, alone));
+      expect(new Set(added).size).toBe(1);
+      expect(added[0]).toBeLessThan(300);
+      expect(await twice(() => edit(qt, x.id, form))).toEqual([200, 200, 200]);
+      expect((await detailOf(qt, x.id)).evidences).toHaveLength(2);
+    });
+
     it('S1f adds a company with the mark, with and without a file, and tells the director once', async () => {
       const bare = await createdByQt({ isDualRoleAllowed: true });
       const full = await createdByQt({
@@ -1265,7 +1282,7 @@ describe('FIN-01 UC 4.6: companies', () => {
 
       const replies = await Promise.all([add(qt, x.id, fileId), add(qt, x.id, fileId)]);
 
-      expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 201]);
       expect(await app.prisma.companyDualRoleEvidence.count({ where: { companyId: x.id } })).toBe(
         1,
       );
@@ -1310,7 +1327,7 @@ describe('FIN-01 UC 4.6: companies', () => {
       ];
 
       expect(replies.map(({ status, code }) => [status, code])).toEqual([
-        [409, EApiErrorCode.CompanyChanged],
+        [409, EApiErrorCode.RecordChanged],
         [403, EApiErrorCode.CompanyInactive],
         [400, EApiErrorCode.FieldsRejected],
         [400, EApiErrorCode.FieldsRejected],
@@ -1684,12 +1701,10 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(refused?.after).toMatchObject({ reason: EAuditRejectionReason.LastHolder });
     });
 
-    it('answers COMPANY_CHANGED for a status already reached', async () => {
+    it('tells a status nobody was logged to have changed as done by someone else (MSG-CHUNG-04)', async () => {
       const x = await companyX();
 
-      expect((await reactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyChanged);
-      await deactivate(qt, x.id);
-      expect((await deactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyChanged);
+      expect((await reactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyStatusChanged);
     });
 
     it('R36 keeps the company inactive when the mail server refuses a notice, and marks it failed', async () => {
@@ -1717,8 +1732,7 @@ describe('FIN-01 UC 4.6: companies', () => {
 
       const replies = await Promise.all([deactivate(qt, x), deactivate(qt, x)]);
 
-      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
-      expect(replies.find(({ status }) => status === 409)?.code).toBe(EApiErrorCode.CompanyChanged);
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 200]);
       expect(
         await app.prisma.auditLog.count({ where: { objectId: x, action: EAuditAction.Update } }),
       ).toBe(1);

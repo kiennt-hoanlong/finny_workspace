@@ -7,7 +7,7 @@ import {
 } from '@finny/shared';
 
 import { isPasswordRefusal } from '@/features/auth';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { findStaleRecordText, getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { formatRoleDate, getErrorMentions, joinNames } from './format';
 
@@ -57,7 +57,9 @@ const findConflict = (
   return first ? { ...first, roles: [...new Set(all.flatMap(({ roles }) => roles))] } : null;
 };
 
-const listHeld = (block: ICompanyRoles): ECompanyRole[] => block.roles.map(({ role }) => role);
+/** The roles the person holds at the company, as the page read them. */
+export const listHeld = (block: ICompanyRoles): ECompanyRole[] =>
+  block.roles.map(({ role }) => role);
 
 /** What the roles chosen meet, among themselves and with those held (UC 4.9, 3b, 3c, 3d, 3g). */
 export const findChosenConflict = (
@@ -132,15 +134,18 @@ interface IAssignErrorContext extends IRoleSubject {
   options: IRoleOption[];
   sayRole: TSayRole;
   t: TTranslate;
+  tCommon: TFunction<'common'>;
 }
 
 /** Why the roles were not assigned (UC 4.9, 3a to 3j, Z1a); `null` leaves it to the common text. */
 export const composeAssignErrorText = (
   error: unknown,
-  { name, company, options, sayRole, t }: IAssignErrorContext,
+  { name, company, options, sayRole, t, tCommon }: IAssignErrorContext,
 ): string | null => {
   const conflict = readConflict(error, options);
   if (conflict) return composeConflictText(conflict, sayRole, t);
+  const staleText = findStaleRecordText(error, tCommon);
+  if (staleText) return staleText;
   if (hasErrorCode(error, ...ROLE_CONFLICT_CODES))
     return t('error.changedSinceRead', { ns: 'common' });
   const roles = joinNames(
@@ -173,8 +178,10 @@ export const composeRemoveErrorText = (
   error: unknown,
   role: ECompanyRole,
   subject: IRoleSubject,
-  t: TTranslate,
+  { t, tCommon }: { t: TTranslate; tCommon: TFunction<'common'> },
 ): string | null => {
+  const staleText = findStaleRecordText(error, tCommon);
+  if (staleText) return staleText;
   if (hasErrorCode(error, EApiErrorCode.LastHolder)) {
     return role === ECompanyRole.Ceo
       ? t('remove.error.lastDirector')

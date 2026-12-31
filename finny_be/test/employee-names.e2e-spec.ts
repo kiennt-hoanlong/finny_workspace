@@ -475,7 +475,7 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
     });
 
     expect(reply.status).toBe(409);
-    expect(reply.code).toBe(EApiErrorCode.EmployeeChanged);
+    expect(reply.code).toBe(EApiErrorCode.RecordChanged);
     expect(await recordOf(person.id, books.company.id)).toMatchObject({
       fullName: SECOND,
       jobTitle: opened.jobTitle,

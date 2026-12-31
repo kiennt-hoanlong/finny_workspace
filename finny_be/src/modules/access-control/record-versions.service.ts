@@ -3,7 +3,12 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { IRecordRemoval, ISharedRecord, StaleRecordService } from './stale-record.service';
+import {
+  IRecordRemoval,
+  ISharedRecord,
+  StaleRecordService,
+  TLoggedValues,
+} from './stale-record.service';
 
 type TClient = Prisma.TransactionClient;
 
@@ -19,14 +24,34 @@ export interface IVersionedRecord extends ISharedRecord {
 /** `repeat`: the caller has done it already, so nothing is written and the answer is the success. */
 export type TWriteVerdict = 'write' | 'repeat';
 
+/** An action found done already. */
+export interface IDoneAction {
+  /** What tells the lines of that very action; every change of the record when left out. */
+  match?: Prisma.AuditLogWhereInput;
+  /** Someone else did the same first (MSG-CHUNG-04, FIN-01 mục 6 dòng 12). */
+  alreadyDone: () => AppException;
+  /**
+   * For a record that may come to look so by another way: `isIt` tells whether the last line found
+   * logged that very action, `otherwise` answers when it did not.
+   */
+  unless?: { isIt: (after: TLoggedValues) => boolean; otherwise: () => Promise<'repeat'> };
+}
+
 /** An action that moves the status of a record: "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại". */
 export interface IStatusMove {
   current: string;
   from: string;
   to: string;
-  /** Someone else did the same first (MSG-CHUNG-04, FIN-01 mục 6 dòng 12). */
   alreadyDone: () => AppException;
 }
+
+/** The lines "Sửa" that moved the status of a record that way. */
+export const matchStatusMove = (from: string, to: string): Prisma.AuditLogWhereInput => ({
+  AND: [
+    { before: { path: ['status'], equals: from } },
+    { after: { path: ['status'], equals: to } },
+  ],
+});
 
 /** How the refusal of a write on a record that is gone is made. */
 export interface IMissingRecord {
@@ -48,7 +73,7 @@ const refusal = (
 
 /**
  * "Hai người sửa cùng lúc" (FIN-01 mục 6 dòng 7) and "Bấm một nút hai lần" (dòng 12) for the
- * catalogues of FIN-02. Asked in the transaction that writes, before anything is written.
+ * records of FIN-01 and the catalogues of FIN-02. Asked in the transaction that writes, before anything is written.
  */
 @Injectable()
 export class RecordVersionsService {
@@ -68,6 +93,16 @@ export class RecordVersionsService {
     if (record.updatedAt.getTime() === Date.parse(expectedUpdatedAt)) {
       return 'write';
     }
+    return this.settleStale(tx, record, context, isSameAsSent);
+  }
+
+  /** An edit known to come from an old reading: the refusal, or `repeat`. */
+  async settleStale(
+    tx: TClient,
+    record: IVersionedRecord,
+    context: IAuditContext,
+    isSameAsSent: boolean,
+  ): Promise<'repeat'> {
     const { isOwn, mentions } = await this.staleRecords.describeChange(
       tx,
       record,
@@ -92,22 +127,28 @@ export class RecordVersionsService {
     if (current !== to) {
       return this.assertFresh(tx, record, expectedUpdatedAt, context, false);
     }
-    const lastMove: ISharedRecord = {
-      ...record,
-      actions: [EAuditAction.Update],
-      match: {
-        AND: [
-          { before: { path: ['status'], equals: from } },
-          { after: { path: ['status'], equals: to } },
-        ],
-      },
-    };
-    const { isOwn } = await this.staleRecords.describeChange(
+    return this.settleDone(tx, { ...record, actions: [EAuditAction.Update] }, context, {
+      match: matchStatusMove(from, to),
+      alreadyDone,
+    });
+  }
+
+  /** An action the record shows as done: `repeat` for whoever did it, refused for anyone else. */
+  async settleDone(
+    tx: TClient,
+    record: ISharedRecord & Pick<IVersionedRecord, 'updatedAt'>,
+    context: IAuditContext,
+    { match, alreadyDone, unless }: IDoneAction,
+  ): Promise<'repeat'> {
+    const { isOwn, after } = await this.staleRecords.describeChange(
       tx,
-      lastMove,
+      { ...record, ...(match && { match }) },
       record.updatedAt,
       context,
     );
+    if (unless && !(after && unless.isIt(after))) {
+      return unless.otherwise();
+    }
     if (isOwn) {
       return 'repeat';
     }

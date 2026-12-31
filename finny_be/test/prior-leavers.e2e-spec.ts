@@ -21,6 +21,7 @@ import {
   findDepartmentId,
   openHrAtMindra,
 } from './support/prior-leavers';
+import { versionOf } from './support/versions';
 
 const CITIZEN_ID = '001190012345';
 const TAX_CODE = '8123456789';
@@ -112,10 +113,16 @@ describe('Records of prior leavers (e2e)', () => {
     return (reply.data as { code: string }[]).map(({ code }) => code);
   };
 
-  const rehire = (id: string, body: Record<string, unknown>): Promise<IReply> =>
+  const rehire = async (id: string, body: Record<string, unknown>): Promise<IReply> =>
     app.api.post(`/employees/${id}/rehire`, {
       ...asHr(),
-      body: { date: null, isResignationMistaken: false, citizenId: null, ...body },
+      body: {
+        date: null,
+        isResignationMistaken: false,
+        citizenId: null,
+        updatedAt: await versionOf(app, 'employee', id),
+        ...body,
+      },
     });
 
   const runMidnight = (date = today) => app.get(ResignationJobService).run(midnightOf(date));
@@ -568,15 +575,16 @@ describe('Records of prior leavers (e2e)', () => {
     });
 
     it('refuses every step that does not fit its state (R53)', async () => {
-      const date = { date: '2026-11-29', acknowledged: [] };
-      const back = { date: today, isResignationMistaken: false, citizenId: null };
+      const updatedAt = await versionOf(app, 'employee', id);
+      const date = { date: '2026-11-29', acknowledged: [], updatedAt };
+      const back = { date: today, isResignationMistaken: false, citizenId: null, updatedAt };
 
       const replies = await Promise.all([
         app.api.post(`/employees/${id}/resignation`, { ...asHr(), body: date }),
         app.api.patch(`/employees/${id}/resignation`, { ...asHr(), body: date }),
-        app.api.delete(`/employees/${id}/resignation`, asHr()),
+        app.api.delete(`/employees/${id}/resignation?updatedAt=${updatedAt}`, asHr()),
         app.api.patch(`/employees/${id}/rehire`, { ...asHr(), body: back }),
-        app.api.delete(`/employees/${id}/rehire`, asHr()),
+        app.api.delete(`/employees/${id}/rehire?updatedAt=${updatedAt}`, asHr()),
       ]);
 
       expect(replies.map(({ code }) => code)).toEqual(
@@ -671,6 +679,7 @@ describe('Records of prior leavers (e2e)', () => {
         body: {
           date: '2026-11-30',
           acknowledged: [EApiErrorCode.ResignationDateFar, EApiErrorCode.ResignationTakesEffect],
+          updatedAt: await versionOf(app, 'employee', id),
         },
       });
       expect(resigned.status).toBe(200);
@@ -682,7 +691,12 @@ describe('Records of prior leavers (e2e)', () => {
     it('stays exempt when the return is cancelled before its day (E43)', async () => {
       const returnDate = addDays(today, 30);
       expect((await rehire(id, { date: returnDate })).status).toBe(200);
-      expect((await app.api.delete(`/employees/${id}/rehire`, asHr())).status).toBe(200);
+      const updatedAt = await versionOf(app, 'employee', id);
+      const cancelled = await app.api.delete(
+        `/employees/${id}/rehire?updatedAt=${updatedAt}`,
+        asHr(),
+      );
+      expect(cancelled.status).toBe(200);
 
       await runMidnight(returnDate);
 

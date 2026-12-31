@@ -45,6 +45,16 @@ const employeeEntry = (
 });
 
 /**
+ * Marks the records settled (QT-43.6 c). In SQL, so `updatedAt` stays: the mark is not on any page,
+ * and a form opened before it is not out of date.
+ */
+const markSettled = async (db: Prisma.TransactionClient, condition: Prisma.Sql): Promise<void> => {
+  await db.$executeRaw`
+    UPDATE "employees" SET "resignationProcessedAt" = ${new Date()}::timestamptz AT TIME ZONE 'UTC'
+    WHERE ${condition} AND "status" = 'RESIGNED' AND "resignationProcessedAt" IS NULL`;
+};
+
+/**
  * The 00:00 job (FIN-01 QT-43.6, sequence diagram 10, system-jobs): records due back to work
  * first, then records past their last working day turn resigned, then each person those records
  * belong to is settled. Each record and each person is one transaction: a failure leaves that part
@@ -203,10 +213,7 @@ export class ResignationJobService {
 
   /** A record linked to no account has nobody to settle: it is only marked done. */
   private async markUnlinkedRecordsSettled(): Promise<void> {
-    await this.prisma.employee.updateMany({
-      where: { status: EEmployeeStatus.Resigned, resignationProcessedAt: null, userId: null },
-      data: { resignationProcessedAt: new Date() },
-    });
+    await markSettled(this.prisma, Prisma.sql`"userId" IS NULL`);
   }
 
   /** QT-43.2 to QT-43.2c for one person, then the records are marked settled (QT-43.6 c). */
@@ -277,10 +284,7 @@ export class ResignationJobService {
           outcome.lock ? undefined : [...new Set(settling.map(({ companyId }) => companyId))],
         )),
       ];
-      await tx.employee.updateMany({
-        where: { id: { in: settling.map(({ id }) => id) }, resignationProcessedAt: null },
-        data: { resignationProcessedAt: new Date() },
-      });
+      await markSettled(tx, Prisma.sql`"id" = ANY(${settling.map(({ id }) => id)})`);
       return noticeIds;
     });
     this.notifications.dispatchAll(noticeIds);

@@ -58,7 +58,8 @@ export interface IAuditRejection {
  */
 export interface ILastChangeQuery {
   objectType: EAuditObjectType;
-  objectId: string;
+  /** Several when the changes of one record are logged under more than one key. */
+  objectId: string | readonly string[];
   companyId: string | null | undefined;
   actions: readonly EAuditAction[];
   /** What else the line must hold, when the lines of `objectId` tell of several records. */
@@ -160,7 +161,13 @@ export class AuditLogService {
     { objectType, objectId, companyId, actions, match }: ILastChangeQuery,
   ): Promise<ILastChange | null> {
     const line = await tx.auditLog.findFirst({
-      where: { ...match, objectType, objectId, companyId, action: { in: [...actions] } },
+      where: {
+        ...match,
+        objectType,
+        objectId: typeof objectId === 'string' ? objectId : { in: [...objectId] },
+        companyId,
+        action: { in: [...actions] },
+      },
       orderBy: { seq: 'desc' },
       select: {
         seq: true,

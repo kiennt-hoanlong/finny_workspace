@@ -375,13 +375,21 @@ export interface ICompanyRoles {
   assignBlock: EAssignBlock | null;
 }
 
-export interface IAssignRolesInput {
+interface IRolesReading {
+  /**
+   * The roles the person held at the company when the page was read: a save made on others is
+   * refused (FIN-01 mục 6 dòng 7). A page loaded before this field existed leaves it out.
+   */
+  expectedRoles?: ECompanyRole[];
+}
+
+export interface IAssignRolesInput extends IRolesReading {
   roles: ECompanyRole[];
   /** The caller answered "Vẫn gán" to the dual-role question (3d, 3g). */
   isDualRoleConfirmed?: boolean;
 }
 
-export interface IRemoveRoleInput {
+export interface IRemoveRoleInput extends IRolesReading {
   /** The caller answered "Vẫn gỡ" to the department head question (G2d). */
   isDepartmentHeadConfirmed?: boolean;
 }

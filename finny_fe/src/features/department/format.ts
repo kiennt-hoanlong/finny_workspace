@@ -69,7 +69,7 @@ export const DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInp
 
 /**
  * What to say above the fields of a department dialog for a refusal that is not about one field:
- * a save made by someone else in between, a missing permission, a failure. `undefined` when every
+ * a missing permission, a failure; `useDepartmentErrors` adds a save made in between. `undefined` when every
  * refused field has its sentence.
  */
 export const getDepartmentSaveErrorKey = (error: unknown): string | undefined => {
@@ -79,7 +79,6 @@ export const getDepartmentSaveErrorKey = (error: unknown): string | undefined =>
       ? undefined
       : 'common:error.unexpected';
   }
-  if (hasErrorCode(error, EApiErrorCode.DepartmentChanged)) return 'common:error.changedSinceRead';
   return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };
 
@@ -101,8 +100,8 @@ export interface IDepartmentRefusalText {
 /** The sentence of a refused stop, reuse or delete. */
 export const getDepartmentRefusalText = (error: unknown): IDepartmentRefusalText => {
   const parent = isApiError(error) ? (error.mentions[0] ?? '') : '';
-  if (hasErrorCode(error, EApiErrorCode.DepartmentChanged)) {
-    return { key: 'error.changedSinceRead', ns: 'common', parent };
+  if (hasErrorCode(error, EApiErrorCode.DepartmentStatusChanged)) {
+    return { key: 'error.doneBySomeoneElse', ns: 'common', parent };
   }
   const refusal = REFUSAL_KEYS.find(([code]) => hasErrorCode(error, code));
   return refusal

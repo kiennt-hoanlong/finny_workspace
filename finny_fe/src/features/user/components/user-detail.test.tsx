@@ -489,6 +489,19 @@ describe('UserDetail', () => {
       await waitFor(() => expect(actionNames()).toEqual(['Mở khóa']));
     });
 
+    it('says the account was just locked by someone else, and locks nothing (TASK-1557)', async () => {
+      answerAction('lock', () => refuse(EApiErrorCode.UserLocked));
+      await renderAccount();
+      await press('Khóa tài khoản');
+      const dialog = screen.getByRole('dialog', { name: 'Khóa tài khoản' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Khóa' }));
+
+      expect(
+        await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('reminds to remove the report viewer role of someone without an employee record (H59)', async () => {
       await renderAccount({ ...userDetailFixture, isReportViewerWithoutEmployee: true });
       await press('Khóa tài khoản');

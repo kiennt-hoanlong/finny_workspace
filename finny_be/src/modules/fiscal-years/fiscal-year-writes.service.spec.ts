@@ -138,9 +138,9 @@ class FakeDatabase {
 
   readonly company = {
     findUnique: () => Promise.resolve({ firstPeriodStart: this.firstPeriodStart }),
-    update: ({ data }: { data: { firstPeriodStart: Date | null } }) => {
+    updateMany: ({ data }: { data: { firstPeriodStart: Date | null } }) => {
       this.firstPeriodStart = data.firstPeriodStart;
-      return Promise.resolve();
+      return Promise.resolve({ count: 1 });
     },
   };
 
@@ -236,6 +236,15 @@ describe('FiscalYearWritesService', () => {
     (auditLog.record.mock.calls as [unknown, unknown, IAuditEntry | IAuditEntry[]][]).flatMap(
       ([, , entry]) => entry,
     );
+  /** The company has a line of its own when its first period moves (FIN-01 mục 6 dòng 7). */
+  const firstPeriodMove = (from: string | null, to: string): unknown =>
+    expect.objectContaining({
+      action: EAuditAction.Update,
+      objectType: 'COMPANY',
+      objectId: HL,
+      before: { firstPeriodStart: from },
+      after: { firstPeriodStart: to },
+    });
   const create = (body: object) =>
     service.create(
       { year: 2025, startDate: '2025-01-01', endDate: '2025-12-31', ...body },
@@ -311,6 +320,7 @@ describe('FiscalYearWritesService', () => {
             periodCount: 12,
           }) as unknown,
         }),
+        firstPeriodMove(null, '2025-07-01'),
       ]);
     });
 
@@ -472,6 +482,7 @@ describe('FiscalYearWritesService', () => {
           before: { taxNoticeNo: null, firstPeriodStart: '2025-07-01' },
           after: { taxNoticeNo: '12/TB-HL', firstPeriodStart: '2025-04-01' },
         }),
+        firstPeriodMove('2025-07-01', '2025-04-01'),
       ]);
     });
 

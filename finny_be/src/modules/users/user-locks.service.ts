@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  EAuditObjectType,
   EAuditRejectionReason,
   ELastHolderKind,
   IUserLockResult,
@@ -11,6 +12,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { matchStatusMove, RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { LoginFailureWindowService } from '../auth/login-failure-window.service';
@@ -69,6 +71,7 @@ export class UserLocksService {
     private readonly auditLog: AuditLogService,
     private readonly larkLinks: LarkLinksService,
     private readonly custodians: CustodianNoticesService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -178,7 +181,7 @@ export class UserLocksService {
         throw new NotFoundException('User not found');
       }
       if (!(await this.credentials.unlock(tx, id, password))) {
-        throw await this.explainUnlockRefusal(tx, id);
+        return this.settleUnlocked(tx, id, audit);
       }
       await this.loginAttempts.clear(tx, [before.email]);
       const recipients = await this.controlRecipients.findForAccountChange(tx, id);
@@ -207,6 +210,9 @@ export class UserLocksService {
       );
       return { email: before.email, noticeIds };
     });
+    if ('validUntil' in saved) {
+      return saved;
+    }
     await this.failureWindow.forget([saved.email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
@@ -218,22 +224,52 @@ export class UserLocksService {
   }
 
   /**
-   * Why no unlock went through. The account is read again: another unlock may have gone through
-   * since the first read. An emergency lock comes before a resignation, which HR could undo
-   * without the account becoming one to unlock here.
+   * No unlock went through. The account is read again: another unlock may have gone through since
+   * the first read, and whoever made it is answered as then (FIN-01 mục 6 dòng 12). An emergency
+   * lock comes before a resignation, which HR could undo without the account becoming one to
+   * unlock here.
    */
-  private async explainUnlockRefusal(
+  private async settleUnlocked(
     tx: Prisma.TransactionClient,
     id: string,
-  ): Promise<AppException> {
-    const now = await tx.user.findUnique({
+    audit: IAuditContext,
+  ): Promise<ITemporaryPasswordIssueView> {
+    const now = await tx.user.findUniqueOrThrow({
       where: { id },
-      select: { status: true, isEmergencyLocked: true },
+      select: {
+        email: true,
+        status: true,
+        isEmergencyLocked: true,
+        tempPasswordUntil: true,
+        updatedAt: true,
+      },
     });
-    if (now?.status !== UserStatus.LOCKED) {
-      return userRefusal.notLocked();
+    if (now.status === UserStatus.LOCKED) {
+      throw now.isEmergencyLocked ? userRefusal.emergencyLocked() : userRefusal.resigned();
     }
-    return now.isEmergencyLocked ? userRefusal.emergencyLocked() : userRefusal.resigned();
+    await this.versions.settleDone(
+      tx,
+      {
+        objectType: EAuditObjectType.User,
+        objectId: id,
+        actions: [EAuditAction.Update],
+        updatedAt: now.updatedAt,
+      },
+      audit,
+      {
+        match: matchStatusMove(UserStatus.LOCKED, UserStatus.ACTIVE),
+        alreadyDone: userRefusal.notLocked,
+      },
+    );
+    if (now.tempPasswordUntil === null) {
+      // Its owner has signed in and chosen a password since: there is nothing left to tell of.
+      throw userRefusal.notLocked();
+    }
+    return {
+      email: now.email,
+      validUntil: now.tempPasswordUntil,
+      isMailed: !(await this.notifications.hasTemporaryPasswordFailed(tx, id, now.updatedAt)),
+    };
   }
 
   /**
@@ -261,6 +297,7 @@ export class UserLocksService {
       },
     });
     if (count === 0) {
+      // MSG-CHUNG-04 (FIN-01 mục 6 dòng 12): locked already, be it by the caller in another browser.
       throw userRefusal.locked();
     }
     // FIN-04 "Tài khoản chuyển Đã khóa": the Lark link keeps receiving notices and signs in no more.

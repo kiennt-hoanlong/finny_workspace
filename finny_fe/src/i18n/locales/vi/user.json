@@ -75,7 +75,6 @@
       "emailLocked": "Email của người giữ vai trò này chỉ đổi được theo văn bản của Tổng giám đốc. Hãy gửi văn bản cho đội phát triển",
       "nameTooLong": "Họ và tên dài quá {{max}} ký tự. Hãy rút gọn",
       "phoneInvalid": "Số điện thoại không đúng định dạng. Hãy chỉ nhập chữ số và dấu cách, tối đa {{max}} ký tự",
-      "changed": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
       "defaultCompanyNotAllowed": "Pháp nhân mặc định phải là pháp nhân đang hoạt động mà người này có vai trò. Hãy chọn pháp nhân khác"
     },
     "createdTitle": "Đã thêm tài khoản",

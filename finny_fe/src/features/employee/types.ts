@@ -33,6 +33,13 @@ export interface IWarningAsked {
   details: readonly unknown[];
 }
 
+/** "Hủy nghỉ việc" and "Hủy làm việc lại". */
+export interface ICancelStepVariables {
+  id: string;
+  /** `updatedAt` of the record as its dialog opened on it. */
+  updatedAt: string;
+}
+
 export interface IDeleteEmployeeVariables {
   id: string;
   acknowledged: EEmployeeWarning[];
