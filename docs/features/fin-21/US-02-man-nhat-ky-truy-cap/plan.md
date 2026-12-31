@@ -189,7 +189,7 @@ Chủ dự án dặn (31/12/2026): case liên story ghi thẳng vào tệp TC c�
 | Bấm "Hiện" số giấy tờ của đối tác Cá nhân: màn Nhật ký có dòng Hiện, giá trị sau là tên trường, số vẫn che | FIN-03 US-07 | Màn Nhật ký | FIN-03 US-07, US-02 |
 | Mở thẳng một màn không có quyền ở bất kỳ phân hệ nào: màn Nhật ký có đúng một dòng Bị từ chối với đường dẫn đó | FIN-01 US-16 | Màn Nhật ký | FIN-01 US-16, US-02 |
 | Tắt ô Xem FIN-21 của một vai trò: mục Nhật ký mất khỏi menu của người giữ vai trò đó, lần lọc kế tiếp bị từ chối | FIN-01 US-08 | Màn Nhật ký | FIN-01 US-08, US-02 |
-| Lọc và sắp xếp ở màn Nhật ký rồi Xuất Excel: tệp đúng các dòng và thứ tự đang xem | US-02 | US-03 | US-02, US-03 |
+| Lọc và sắp xếp ở màn Nhật ký rồi Xuất Excel: tệp đúng các dòng khớp bộ lọc; dòng trong tệp luôn xếp theo thời gian, mới nhất ở trên (US-03 đã chốt) | US-02 | US-03 | US-02, US-03 |
 | Từ chi tiết dòng bấm "Xem lịch sử bản ghi", kể cả bản ghi đã xóa | US-02 | US-04 | US-02, US-04 |
 | Từ sự cố Lệch chuỗi nhật ký bấm "Mở dòng nhật ký": màn Nhật ký mở với ô Số thứ tự điền sẵn | US-12 | Màn Nhật ký | US-12, US-02 |
 | Đổi tên hiển thị của vai trò: cột Bản ghi bị tác động của dòng cũ hiện "tên mới (tên gốc)" | FIN-01 US-08 | Màn Nhật ký | FIN-01 US-08, US-02 |
