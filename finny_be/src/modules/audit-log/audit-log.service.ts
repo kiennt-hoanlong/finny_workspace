@@ -271,7 +271,8 @@ export class AuditLogService {
     // Read before the head row is locked: every writer of the system waits behind that lock.
     const labels: (string | null)[] = [];
     for (const entry of list) {
-      labels.push(await findSubjectLabel(tx, entry));
+      // A login or a logout is about no record, whatever the caller passed: it has no label.
+      labels.push(isSessionAction(entry.action) ? null : await findSubjectLabel(tx, entry));
     }
     const head = await tx.auditLogHead.update({
       where: { id: HEAD_ID },
