@@ -98,7 +98,11 @@ export const RequireAuth = ({ refusalReport, userChangedScreen }: IRequireAuthPr
         <Outlet />
       </RefusalContext>
       {refusal ? (
-        <NoPermissionDialog onClose={() => setRefusal(null)} title={refusal.title} />
+        <NoPermissionDialog
+          link={refusal.link}
+          onClose={() => setRefusal(null)}
+          title={refusal.title}
+        />
       ) : null}
     </ToastProvider>
   );
