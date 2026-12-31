@@ -1,7 +1,7 @@
 {
   "title": "Access log",
   "breadcrumb": "Log",
-  "hint": "To see every change of a voucher or a partner, open that record and look at its Change history",
+  "hint": "To see every change of a partner or an account of the chart, open that record and look at its Change history",
   "list": {
     "title": "Log lines",
     "newestFirst": "Newest first",
@@ -79,7 +79,7 @@
     "POST": "Post",
     "UNPOST": "Unpost",
     "AMEND_POSTED": "Amend posted entry",
-    "REVERSE": "Reverse entry",
+    "REVERSE": "Reversing entry",
     "CANCEL": "Cancel",
     "APPROVE": "Approve",
     "LOCK_PERIOD": "Lock period",

@@ -1,7 +1,7 @@
 {
   "title": "Nhật ký truy cập",
   "breadcrumb": "Nhật ký",
-  "hint": "Muốn xem mọi thay đổi của một chứng từ hay đối tác, có thể mở bản ghi đó, phần Lịch sử thay đổi",
+  "hint": "Muốn xem mọi thay đổi của một đối tác hay tài khoản kế toán, có thể mở bản ghi đó, phần Lịch sử thay đổi",
   "list": {
     "title": "Dòng nhật ký",
     "newestFirst": "Mới nhất ở trên",
@@ -79,7 +79,7 @@
     "POST": "Ghi sổ",
     "UNPOST": "Bỏ ghi sổ",
     "AMEND_POSTED": "Sửa bút toán đã ghi sổ",
-    "REVERSE": "Đảo bút toán",
+    "REVERSE": "Ghi đảo",
     "CANCEL": "Hủy",
     "APPROVE": "Duyệt",
     "LOCK_PERIOD": "Khóa kỳ",

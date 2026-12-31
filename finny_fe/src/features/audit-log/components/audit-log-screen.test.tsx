@@ -206,9 +206,21 @@ describe('AuditLogScreen: the filters (table "Điều kiện lọc nhật ký")'
     );
     expect(
       screen.getByText(
-        'Muốn xem mọi thay đổi của một chứng từ hay đối tác, có thể mở bản ghi đó, phần Lịch sử thay đổi',
+        'Muốn xem mọi thay đổi của một đối tác hay tài khoản kế toán, có thể mở bản ghi đó, phần Lịch sử thay đổi',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('offers the actions of the list of the spec: "Ghi đảo" among them, "Bỏ ghi sổ" not (H26)', async () => {
+    renderScreen();
+    await screen.findByRole('table');
+    await openMore();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Thao tác' }));
+
+    expect(screen.getByRole('option', { name: 'Ghi đảo' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Việc chạy hỏng' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Bỏ ghi sổ' })).not.toBeInTheDocument();
   });
 
   it('filters as soon as a choice is made, with one request (H34, H22)', async () => {
