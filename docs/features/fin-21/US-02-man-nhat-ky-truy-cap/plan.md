@@ -50,12 +50,12 @@ Chủ dự án quyết ở session US-03 và xác nhận phạm vi gỡ ở sess
 | Đã gỡ | Còn lại |
 | --- | --- |
 | Tham số `sort`, `direction` của `GET /audit-logs`; `EAuditLogSort`, `EAuditLogSortDirection` ở `@finny/shared`. Gửi hai tham số này thì nhận 400 (ValidationPipe từ chối tham số lạ) | `AUDIT_LOG_ORDER` ở `audit-log-query.rules.ts`: `occurredAt DESC, seq DESC` |
-| D4 và ba bảng `AUDIT_ACTION_SORT_NAMES`, `AUDIT_MODULE_SORT_NAMES`, `AUDIT_OBJECT_TYPE_SORT_NAMES`, cùng test so khớp với file ngôn ngữ | Tên hiển thị chỉ còn ở file ngôn ngữ của frontend. Danh sách loại đối tượng của ô lọc lấy từ `EAuditObjectType` |
+| D4 (sắp theo chữ) và việc dùng ba bảng tên làm khóa sắp xếp | Ba bảng tên còn lại ở `@finny/shared` với tên mới `AUDIT_ACTION_NAMES`, `AUDIT_MODULE_NAMES`, `AUDIT_OBJECT_TYPE_NAMES`: tệp Excel của US-03 do backend ghi cần cùng tên với màn hình (đặc tả v2.51). Test `shared-names.test.ts` giữ chúng bằng file ngôn ngữ tiếng Việt. Danh sách loại đối tượng của ô lọc lấy từ `EAuditObjectType` |
 | Chỉ mục `audit_logs_objectLabel_seq_idx`: sửa thẳng migration `20261231090000_fin21_audit_log_read` vì chưa merge | Các chỉ mục phục vụ ô lọc và thứ tự thời gian |
 | Tiêu đề cột bấm được; `sort`, `direction` trên địa chỉ | Bảy tiêu đề cột thường, như Figma |
 | Case H10 đến H17, E01, R05, R49: đánh dấu BYPASS, giữ mã | Case mới H90, H91, R59 ở cuối file TC |
 
-Hệ quả cho story khác: US-03 đã xuất theo thời gian nên không đổi. US-03 và US-01 từng phải thêm tên cho `Logout`, `AuditLog` vào ba bảng tên sắp xếp; nay ba bảng không còn, chỉ cần thêm tên vào `finny_fe/src/i18n/locales/{vi,en}/audit-log.json`.
+Hệ quả cho story khác: US-03 đã xuất theo thời gian nên không đổi. US-03 và US-01 từng phải thêm tên cho `Logout`, `AuditLog` vào ba bảng tên sắp xếp; nay phải thêm tên vào `AUDIT_ACTION_NAMES`, `AUDIT_OBJECT_TYPE_NAMES` và vào `finny_fe/src/i18n/locales/{vi,en}/audit-log.json`.
 
 Câu của QUGD mục 1 ("Bấm tiêu đề cột thì sắp tăng, bấm lần nữa thì sắp giảm") không áp dụng ở màn này theo quyết định trên; dòng 138 của bảng đối chiếu trong file TC ghi rõ.
 
