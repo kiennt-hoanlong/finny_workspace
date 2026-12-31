@@ -44,7 +44,7 @@ Các ý 1 đến 5 và ý 7 cần chủ dự án duyệt trước `/work`.
 10. Xuất theo bộ lọc đang áp cho danh sách, không theo ô đang gõ dở hay đang báo lỗi (E05).
 11. Lỗi lúc đếm là lỗi đọc: dùng `ReadGateDialog` và câu lỗi đọc kèm "Tải lại" (L-012, L-039). Câu E2 chỉ dùng cho lỗi từ bước tạo tệp trở đi. Mất kết nối lúc xuất dùng `getNoSaveErrorText`, không dùng MSG-CHUNG-34 vì không có dữ liệu nhập nào để lưu.
 
-Chủ dự án duyệt ngày 31/12/2026: ý 2 (thư viện `exceljs`), ý 3 (dòng Xuất ghi lúc giao tệp lần đầu), ý 5 (nội dung tệp chỉ có tiếng Việt, đã báo QC ở TASK-1537), ý 7 (ngưỡng của bài E43). Ý 1 còn chờ: chủ dự án hỏi vì sao hỏi trạng thái định kỳ mà không dùng cách máy chủ đẩy tin.
+Chủ dự án duyệt ngày 31/12/2026: ý 2 (thư viện `exceljs`), ý 3 (dòng Xuất ghi lúc giao tệp lần đầu), ý 5 (nội dung tệp chỉ có tiếng Việt, đã báo QC ở TASK-1537), ý 7 (ngưỡng của bài E43). Ý 1 (lượt xuất chạy nền, hỏi trạng thái mỗi 2 giây) cũng đã duyệt ngày 31/12/2026; chưa dựng kênh máy chủ đẩy tin vì Finny chưa có kênh nào và kênh đó cũng bị giới hạn 15 giây cắt.
 
 Chủ dự án đổi ý 4 ngày 31/12/2026: đã bấm "Xuất" thì lượt không dừng. "Không" và Esc chỉ đóng hộp; lượt chạy tiếp, nút "Xuất Excel" mờ và ghi "Đang xử lý…" tới khi có kết quả; chuyển sang màn khác của Finny thì lượt vẫn chạy và tệp vẫn tải về (E57 đến E60). Vì vậy trạng thái lượt đang chạy giữ ở một store của feature `audit-log`, gắn ở khung trang, không ở component của màn. Tải lại trang hoặc đóng tab thì không còn ai nhận tệp: lượt tự hết hạn, không có dòng Xuất (E29). Bỏ route `DELETE /audit-logs/exports/:id` và trạng thái đã hủy.
 
