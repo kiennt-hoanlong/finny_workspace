@@ -252,6 +252,23 @@ Case của nhóm này kiểm phần story sửa có làm hỏng nơi khác khôn
 | E42 | Liên story, FIN-01 US-13 | Chạy test "every page after login"; phiên bị kết thúc rồi điều hướng tới màn Nhật ký và tới năm màn có lịch sử. Kiểm: `router.session.test.tsx` | Mọi trang có phần lịch sử vẫn nằm dưới `SessionGate`; phiên hết thì về màn đăng nhập kèm câu báo, không trang nào hiện mốc cũ | PENDING | |
 | R21 | Liên story, FIN-01 US-03, US-16 | Với từng route trong sáu route chi tiết: người không có ô Xem của phân hệ đó gọi route; mở thẳng đường dẫn của trang. Kiểm: e2e sáu route | Mỗi route vẫn từ chối đúng mã như trước story, không trả mốc nào và ghi đúng một dòng Bị từ chối; cách xử lý mở thẳng đường dẫn của US-16 không đổi | PENDING | |
 
+## Case chờ story khác
+
+Các case dưới đây chỉ chạy được khi story ghi ở cột giữa đã có code (đã push sau `/work`, hoặc đã vào `develop`). Case không có trong bảng thì không chờ story nào. Khi nhận tin story đó xong, chạy các case này và ghi kết quả ở bảng case phía trên.
+
+| Case | Chờ story | Cần gì ở story đó |
+| --- | --- | --- |
+| H12, H13, H14, H15, H16, E18, E19, E20, E21, E22, E23, E24, R02, R03, R17, R18, R19, R20 | FIN-21 US-02 | Màn Nhật ký, vùng chi tiết dòng (nơi đặt nút "Xem lịch sử bản ghi"), feature nhật ký ở frontend |
+| E28, E29, E30 | FIN-21 US-02 | Màn Nhật ký để chụp khung ở ba bề rộng |
+| E12, E17, E27, R01 (phần ở khung của màn Nhật ký) | FIN-21 US-02 | Như trên; phần ở năm màn FIN-01 của E27, R01 không chờ |
+| H18, E40, E42 | FIN-21 US-02 | Màn Nhật ký, nút "Mở bản ghi", route của màn nằm dưới `SessionGate` |
+| H19 | FIN-21 US-01 và US-02 | Số cá nhân đọc ra ở dạng che ở vùng chi tiết dòng của màn Nhật ký |
+| E05 (phần suy phân hệ của dòng cũ) | FIN-21 US-02 | Bảng phân hệ theo loại đối tượng dùng chung (D6); US-04 làm trước thì US-02 dùng lại |
+
+Case e2e của route mới (H11, E08, E14, E15, E16, E25, R04, R06, R07, R10 đến R16) không chờ US-02: route do story này làm; chỉ tên route chốt cùng US-02. H03 và R08 dùng dòng dựng thẳng nên không chờ US-06.
+
+Story khác đang chờ story này: US-05 (phần dùng chung, hợp đồng mốc, cách đăng ký bản ghi con); US-06, US-08 (khóa của dòng Liên kết tệp ở D4); US-02 (nút "Xem lịch sử bản ghi" trong vùng chi tiết dòng). Khi code của story này được push sau `/work` và khi vào `develop`, báo các session đó và session điều phối.
+
 ## Hồi quy
 
 Story sửa thành phần dùng chung, nên các case lịch sử đang PASS ở FIN-01 phải chạy lại ở `/release`. Theo lời dặn của chủ dự án ngày 31/12/2026, case mới ghi ở file này, file TC của các story trước không bị sửa. Không case nào mang mã TASK-1384: các case 20 mốc và "Xem thêm" ghi mã TASK-1358 và issue #129.
