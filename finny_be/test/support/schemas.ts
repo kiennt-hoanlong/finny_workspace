@@ -698,6 +698,7 @@ export const accessReviewRowSchema = z.strictObject({
   assignedByName: z.string().nullable(),
   assignedAt: z.iso.datetime().nullable(),
   notes: z.array(z.string()),
+  isRoleWithoutScreen: z.boolean(),
 });
 
 export const accessReviewPrintoutSchema = z.strictObject({

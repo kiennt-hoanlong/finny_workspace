@@ -127,7 +127,7 @@ const composeResignationMail = (
   subject: 'Finny: hồ sơ nhân viên của bạn',
   text: notice.isCancelled
     ? `Ngày nghỉ việc trên hồ sơ ${notice.employeeCode} tại ${notice.companyName} vừa được hủy lúc ${formatDateTime(new Date(notice.at))}`
-    : `Hồ sơ nhân viên ${notice.employeeCode} tại ${notice.companyName} vừa được ghi nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastDay)}. Tài khoản sẽ bị khóa lúc 00:00 ${formatNextDay(notice.lastDay)} nếu bạn không còn làm ở công ty nào khác. Nếu không đúng, hãy báo ngay Tổng giám đốc`,
+    : `Hồ sơ nhân viên ${notice.employeeCode} tại ${notice.companyName} vừa được ghi nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastDay)}. Tài khoản sẽ bị khóa lúc 00:00 ${formatNextDay(notice.lastDay)} nếu bạn không còn làm ở pháp nhân nào khác. Nếu không đúng, hãy báo ngay bộ phận Nhân sự`,
 });
 
 /**

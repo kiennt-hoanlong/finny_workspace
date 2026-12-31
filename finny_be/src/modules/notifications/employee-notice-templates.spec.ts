@@ -66,7 +66,7 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
 
     expect(composeStoredMail(ENotificationKind.ResignationRecorded, recorded)).toEqual({
       subject: 'Finny: hồ sơ nhân viên của bạn',
-      text: 'Hồ sơ nhân viên NV012 tại Mindra vừa được ghi nghỉ việc, ngày làm việc cuối cùng 20/01/2027. Tài khoản sẽ bị khóa lúc 00:00 21/01/2027 nếu bạn không còn làm ở công ty nào khác. Nếu không đúng, hãy báo ngay Tổng giám đốc',
+      text: 'Hồ sơ nhân viên NV012 tại Mindra vừa được ghi nghỉ việc, ngày làm việc cuối cùng 20/01/2027. Tài khoản sẽ bị khóa lúc 00:00 21/01/2027 nếu bạn không còn làm ở pháp nhân nào khác. Nếu không đúng, hãy báo ngay bộ phận Nhân sự',
     });
     expect(
       composeStoredMail(ENotificationKind.ResignationRecorded, { ...recorded, isCancelled: true })
@@ -157,7 +157,7 @@ describe('employee notices (FIN-01 Bảng 3.3a, 3.3d)', () => {
         lastWorkingDay: '2027-01-20',
       }).text,
     ).toBe(
-      'Tài khoản Finny của bạn đã bị khóa lúc 09:15 05/01/2027 vì bạn nghỉ việc, ngày làm việc cuối cùng 20/01/2027. Nếu bạn không biết lý do, hãy liên hệ quản trị viên',
+      'Tài khoản Finny của bạn đã bị khóa lúc 09:15 05/01/2027 vì bạn nghỉ việc, ngày làm việc cuối cùng 20/01/2027. Nếu không đúng, hãy báo ngay bộ phận Nhân sự',
     );
   });
 

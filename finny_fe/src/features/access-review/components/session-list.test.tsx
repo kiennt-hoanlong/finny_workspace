@@ -155,8 +155,9 @@ describe('SessionList', () => {
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Kết thúc phiên này' }));
       return screen.findByRole('dialog', { name: 'Kết thúc phiên' });
     };
-    const confirm = async (dialog: HTMLElement): Promise<void> =>
-      userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc phiên' }));
+    // TASK-1533: "Kết thúc" for someone else, "Kết thúc phiên" for the session in use (K1c).
+    const confirm = async (dialog: HTMLElement, name = 'Kết thúc'): Promise<void> =>
+      userEvent.click(within(dialog).getByRole('button', { name }));
     const refuseWith = (code: string, status: number): void =>
       server.use(
         http.post('*/api/backend/access-review/sessions/:id/end', () =>
@@ -283,7 +284,7 @@ describe('SessionList', () => {
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Kết thúc phiên này' }));
       const dialog = await screen.findByRole('dialog', { name: 'Kết thúc phiên đang dùng' });
 
-      await confirm(dialog);
+      await confirm(dialog, 'Kết thúc phiên');
 
       expect(await within(dialog).findByText(FAILED)).toBeInTheDocument();
       expect(getLogouts()).toBe(0);
@@ -319,7 +320,7 @@ describe('SessionList', () => {
       await userEvent.keyboard('{Escape}');
 
       expect(within(dialog).getByRole('button', { name: 'Không' })).toBeDisabled();
-      expect(within(dialog).getByRole('button', { name: 'Kết thúc phiên' })).toBeDisabled();
+      expect(within(dialog).getByRole('button', { name: 'Kết thúc' })).toBeDisabled();
       answer();
       expect(await screen.findByText('Đã kết thúc 1 phiên đăng nhập')).toBeInTheDocument();
       expect(ended).toHaveLength(1);

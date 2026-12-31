@@ -33,6 +33,7 @@ const account = (overrides: Partial<IReviewAccount> = {}): IReviewAccount => ({
   status: EReviewAccountStatus.Active,
   isResigned: false,
   hasEmployeeRecord: true,
+  hasPermissionCell: true,
   lastSeenAt: new Date('2027-04-01T00:00:00.000Z'),
   ...overrides,
 });
@@ -101,6 +102,23 @@ describe('composeReviewRows (FIN-01 UC 4.12, steps 1 and 3)', () => {
       });
     expect(notesOf(at('2027-04-04T03:00:00.000Z'))).toEqual([[]]);
     expect(notesOf(at('2027-04-05T03:00:00.000Z'))).toEqual([[EAttentionNote.Inactive90Days]]);
+  });
+
+  it('adds to the 90 days that the roles have no screen yet, and says it of nothing else (QT-46.6 d, TASK-1525)', () => {
+    const cashier = (overrides: Partial<IReviewAccount>) =>
+      composeReviewRows(
+        compose({ accounts: [account({ hasPermissionCell: false, ...overrides })] }),
+      ).map(({ notes, isRoleWithoutScreen }) => [notes, isRoleWithoutScreen]);
+    const lastSeenAt = new Date('2027-01-04T02:00:00.000Z');
+
+    expect(cashier({ lastSeenAt })).toEqual([[[EAttentionNote.Inactive90Days], true]]);
+    expect(cashier({ lastSeenAt, hasPermissionCell: true })).toEqual([
+      [[EAttentionNote.Inactive90Days], false],
+    ]);
+    expect(cashier({})).toEqual([[[], false]]);
+    expect(cashier({ lastSeenAt, status: EReviewAccountStatus.Locked })).toEqual([
+      [[EAttentionNote.LockedWithRoles], false],
+    ]);
   });
 
   it('does not mark a locked account as not logged in for 90 days', () => {

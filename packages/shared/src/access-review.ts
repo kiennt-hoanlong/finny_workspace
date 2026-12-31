@@ -52,6 +52,11 @@ export interface IAccessReviewRow {
   assignedByName: string | null;
   assignedAt: string | null;
   notes: EAttentionNote[];
+  /**
+   * Said beside `INACTIVE_90_DAYS`: no role held has a cell of the matrix, as the cashier's
+   * (QT-46.6 d). Not a note of its own: a frontend from before refuses a note it does not know.
+   */
+  isRoleWithoutScreen: boolean;
 }
 
 export interface IAccessReviewQuery {

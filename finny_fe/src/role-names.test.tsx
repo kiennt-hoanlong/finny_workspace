@@ -50,6 +50,7 @@ const reviewRow: IAccessReviewRow = {
   assignedByName: 'Trung Anh',
   assignedAt: '2027-01-05T02:00:00.000Z',
   notes: [],
+  isRoleWithoutScreen: false,
 };
 
 const renderApp = (route: string, locale: 'vi' | 'en'): void => {

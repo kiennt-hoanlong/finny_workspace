@@ -123,5 +123,6 @@ export const payrollApprovalFixture: IPayrollApproval = {
   isMissingFile: false,
   inUseBy: null,
   linkChangedAt: null,
+  senderEmailChangedAt: null,
   isOwnerLocked: false,
 };

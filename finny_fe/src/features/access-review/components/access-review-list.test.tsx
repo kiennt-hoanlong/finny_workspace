@@ -32,6 +32,7 @@ const lockedRow: IAccessReviewRow = {
   assignedByName: 'Trung Anh',
   assignedAt: '2027-01-05T02:00:00.000Z',
   notes: [EAttentionNote.LockedWithRoles],
+  isRoleWithoutScreen: false,
 };
 
 /** A row of its own about a company (step 3): no user, no role, no assigner. */
@@ -49,6 +50,7 @@ const companyRow: IAccessReviewRow = {
   assignedByName: null,
   assignedAt: null,
   notes: [EAttentionNote.DualRoleNotReviewed],
+  isRoleWithoutScreen: false,
 };
 
 const filters: IAccessReviewFilters = {
@@ -115,6 +117,19 @@ const chooseOption = async (field: string, option: string): Promise<void> => {
 describe('AccessReviewList', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('says beside the 90 days that the role has no screen yet (TASK-1525)', async () => {
+    const notes = [EAttentionNote.Inactive90Days, EAttentionNote.DualRole];
+    renderReview('?onlyAttention=true', [{ ...lockedRow, notes, isRoleWithoutScreen: true }]);
+
+    expect(
+      (
+        await screen.findAllByText(
+          'Không đăng nhập 90 ngày · Vai trò chưa có màn hình · Được kiêm nhiệm',
+        )
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   it('shows one row per assignment with the columns of the review, 50 rows a page (H18, H24)', async () => {

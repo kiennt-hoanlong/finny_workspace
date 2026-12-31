@@ -6,10 +6,9 @@ import { renderWithProviders } from '@/test-utils';
 
 import { AppSidebar } from './app-sidebar';
 
-/** Figma "Sidebar" → "Phân hệ". */
+/** Figma "Sidebar" → "Phân hệ", less "Đề nghị & duyệt": it had no page (TASK-1550). */
 const MODULE_LABELS = [
   'Tổng quan',
-  'Đề nghị & duyệt',
   'Tiền mặt',
   'Tiền gửi',
   'Mua hàng',

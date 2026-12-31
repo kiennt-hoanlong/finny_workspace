@@ -34,6 +34,8 @@ export const accessReviewRowSchema = z.object({
   assignedByName: z.string().nullable(),
   assignedAt: z.string().nullable(),
   notes: z.array(z.enum(EAttentionNote)),
+  // A backend from before the field does not say it.
+  isRoleWithoutScreen: z.boolean().default(false),
 }) satisfies z.ZodType<IAccessReviewRow>;
 
 export const accessReviewPageSchema = paginatedSchema(accessReviewRowSchema);

@@ -70,6 +70,7 @@ const REVIEW_ROW: IAccessReviewRow = {
   assignedByName: 'Trung Anh',
   assignedAt: '2027-01-05T02:00:00.000Z',
   notes: [EAttentionNote.LockedWithRoles],
+  isRoleWithoutScreen: false,
 };
 
 const LOGIN_ATTEMPT: IReviewLoginAttempt = {

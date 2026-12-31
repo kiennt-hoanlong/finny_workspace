@@ -163,12 +163,13 @@ const composeEmailChangedMail = (notice: IEmailChangedNotice): TMailContent => (
 });
 
 const composeAccountLockedMail = (notice: IAccountLockedNotice): TMailContent => {
-  const reason = notice.lastWorkingDay
-    ? ` vì bạn nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastWorkingDay)}`
-    : '';
+  // Bảng 3.3d: a resignation is recorded by HR, so HR is told when it is wrong (TASK-1551).
+  const ending = notice.lastWorkingDay
+    ? ` vì bạn nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastWorkingDay)}. Nếu không đúng, hãy báo ngay bộ phận Nhân sự`
+    : '. Nếu bạn không biết lý do, hãy liên hệ quản trị viên';
   return {
     subject: 'Finny: tài khoản đã khóa',
-    text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}${reason}. Nếu bạn không biết lý do, hãy liên hệ quản trị viên`,
+    text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}${ending}`,
   };
 };
 

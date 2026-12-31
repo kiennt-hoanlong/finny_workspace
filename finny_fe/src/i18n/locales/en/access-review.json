@@ -62,6 +62,7 @@
       "MISSING_CITIZEN_ID": "Record has no citizen ID number",
       "CUSTODIAN_INELIGIBLE": "Custodian no longer eligible"
     },
+    "roleWithoutScreen": "Role has no screens yet",
     "dualRoleWithSources": "Dual role allowed: {{sources}}"
   },
   "sessions": {
@@ -118,7 +119,8 @@
     "endOther": {
       "title": "End session",
       "question": "End the session of {{name}} on {{device}}, IP {{ip}}? They will have to log in again",
-      "questionWithoutIp": "End the session of {{name}} on {{device}}? They will have to log in again"
+      "questionWithoutIp": "End the session of {{name}} on {{device}}? They will have to log in again",
+      "confirm": "End"
     },
     "endOwn": {
       "title": "End the session in use",

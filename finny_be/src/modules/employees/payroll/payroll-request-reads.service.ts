@@ -39,6 +39,7 @@ import {
 } from './payroll-request-store';
 import {
   canOpenDocument,
+  findOwnerHistoryStart,
   findRecentLinkChange,
   isMissingFile,
   resolveConfirmers,
@@ -280,6 +281,10 @@ export class PayrollRequestReadsService {
             },
             select: { code: true, company: { select: { name: true, shortName: true } } },
           });
+    const senderEmailChangedAt = await this.findSenderEmailChange(
+      request.submittedById,
+      full.submittedAt,
+    );
     await this.prisma.$transaction((tx) =>
       this.auditLog.record(tx, audit, lookedAt(request, { opened: 'approval' })),
     );
@@ -328,8 +333,26 @@ export class PayrollRequestReadsService {
       linkChangedAt:
         findRecentLinkChange(request.employee.formerUserUnlinkedAt, new Date())?.toISOString() ??
         null,
+      senderEmailChangedAt: senderEmailChangedAt?.toISOString() ?? null,
       isOwnerLocked: isOwnerLocked(request),
     };
+  }
+
+  /**
+   * QT-44.7b e: when someone else last changed the email of the sender's account, in the 90 days
+   * before the request was sent; `null` when nobody did.
+   */
+  private async findSenderEmailChange(senderId: string, submittedAt: Date): Promise<Date | null> {
+    const change = await this.prisma.userEmailHistory.findFirst({
+      where: {
+        userId: senderId,
+        changedById: { not: senderId },
+        usedUntil: { gte: findOwnerHistoryStart(submittedAt), lte: submittedAt },
+      },
+      orderBy: { usedUntil: 'desc' },
+      select: { usedUntil: true },
+    });
+    return change?.usedUntil ?? null;
   }
 
   /**

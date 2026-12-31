@@ -199,6 +199,55 @@ describe('Payroll account requests (e2e)', () => {
     });
   });
 
+  describe("the sender's email changed by someone else (QT-44.7b e, TASK-1532)", () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const sender = () => group.people.qcHead;
+    /** An old address of the sender, given up `daysAgo` days ago by a save of `changedById`. */
+    const changeEmail = (daysAgo: number, changedById = group.people.administrator.id) =>
+      app.prisma.userEmailHistory.create({
+        data: {
+          userId: sender().id,
+          email: `old-${daysAgo}@example.com`,
+          usedUntil: new Date(Date.now() - daysAgo * DAY_MS),
+          changedById,
+        },
+      });
+    const senderEmailChangedAtOf = async (id: string): Promise<unknown> => {
+      const { token } = await confirmer();
+      const dialog = await app.api.get(`/payroll-requests/${id}`, { token });
+      expect(dialog.status).toBe(200);
+      return (dialog.data as { senderEmailChangedAt: unknown }).senderEmailChangedAt;
+    };
+
+    it('gives the moment of the last change of the 90 days before the request', async () => {
+      await changeEmail(80);
+      const last = await changeEmail(2);
+      const id = requestIdOf(await submit());
+
+      expect(await senderEmailChangedAtOf(id)).toBe(last.usedUntil.toISOString());
+    });
+
+    it('says nothing of a change after the request, an older one, or one of their own', async () => {
+      await changeEmail(91);
+      await changeEmail(1, sender().id);
+      const id = requestIdOf(await submit());
+      await changeEmail(0);
+
+      expect(await senderEmailChangedAtOf(id)).toBeNull();
+    });
+
+    it('counts the 90 days back from the request, not from the day it is read', async () => {
+      const change = await changeEmail(100);
+      const id = requestIdOf(await submit());
+      await app.prisma.payrollAccountRequest.update({
+        where: { id },
+        data: { submittedAt: new Date(Date.now() - 20 * DAY_MS) },
+      });
+
+      expect(await senderEmailChangedAtOf(id)).toBe(change.usedUntil.toISOString());
+    });
+  });
+
   it('lets one of two approvals through (E37, D3b)', async () => {
     const id = requestIdOf(await submit());
     const head = await confirmer();

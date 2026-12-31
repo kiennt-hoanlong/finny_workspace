@@ -42,7 +42,8 @@ interface IResignationDialogProps {
 /**
  * "Ghi nhận nghỉ việc" (Figma 739:102431) and "Sửa ngày nghỉ việc" in the same dialog. The questions
  * of N1c, step 2 and step 3 show in the dialog, in the warning box Figma draws for the advance (N2).
- * Its way back, "Sửa lại" or "Không", leads to the date and leaves nothing.
+ * Its way back leads to the date and leaves nothing: "Sửa lại" for the far date of N1c, which is a
+ * choice, "Không" for the two questions (mục 6 dòng 19 d).
  */
 export const ResignationDialog = ({
   employee,
@@ -100,15 +101,16 @@ export const ResignationDialog = ({
     date === save.variables?.input.date ? warned.accept() : askAgain(),
   );
 
-  // Step 2 is a question ("Vẫn ghi nhận", "Không"); the date itself is what N1c doubts.
+  // Step 2 is a question ("Vẫn ghi nhận", "Không"), and so is step 3 ("Vẫn lưu", "Không").
   const isReminded = warned.warning?.code === EEmployeeWarning.ResignationReminders;
+  const isDateDoubted = warned.warning?.code === EEmployeeWarning.ResignationDateFar;
   // The warning is a choice of its own: Esc is its way back too (dòng 19 f).
   const leaveWarning = (): void => {
     warned.reset();
     save.reset();
   };
   const goBack = warned.warning ? leaveWarning : leaving.requestClose;
-  const warnedBackLabel = isReminded ? 'action.no' : 'action.fixAgain';
+  const warnedBackLabel = isDateDoubted ? 'action.fixAgain' : 'action.no';
   const backLabel = warned.warning ? warnedBackLabel : 'action.cancel';
   const refusalText = warned.warning || dateError ? null : refusal(save.error);
 

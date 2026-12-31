@@ -258,7 +258,6 @@ export interface IRoleMatrixSaved {
 export const MENU_ITEM_NAMES: readonly string[] = [
   // Side menu.
   'Tổng quan',
-  'Đề nghị & duyệt',
   'Tiền mặt',
   'Tiền gửi',
   'Mua hàng',

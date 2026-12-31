@@ -5,7 +5,6 @@ import {
   BarChartIcon,
   BookIcon,
   BuildingIcon,
-  FileCheckIcon,
   HomeIcon,
   LandmarkIcon,
   ListIcon,
@@ -63,13 +62,13 @@ export const CATALOGS_MODULE = {
 } satisfies ISidebarModule;
 
 /**
- * Figma "Sidebar" → "Phân hệ", in the order of the design. A module adds its entry here, its
+ * Figma "Sidebar" → "Phân hệ", in the order of the design, less "Đề nghị & duyệt": the requests that
+ * wait open from the account menu and the home page (FIN-01 UC 4.2, TASK-1550). A module adds its entry here, its
  * path to `APP_PATHS`, its label to `module.*` in every locale and the permission modules of
  * its pages to `viewModules`; the menu needs no change.
  */
 export const SIDEBAR_MODULES: ISidebarModule[] = [
   { id: 'overview', labelKey: 'module.overview', path: APP_PATHS.overview, icon: HomeIcon },
-  { id: 'approvals', labelKey: 'module.approvals', path: APP_PATHS.approvals, icon: FileCheckIcon },
   { id: 'cash', labelKey: 'module.cash', path: APP_PATHS.cash, icon: BanknoteIcon },
   { id: 'bank', labelKey: 'module.bank', path: APP_PATHS.bank, icon: LandmarkIcon },
   {
