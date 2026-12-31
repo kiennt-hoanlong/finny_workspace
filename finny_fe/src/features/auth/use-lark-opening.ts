@@ -22,8 +22,8 @@ import type { ILarkOpeningNote } from './lark-opening-context';
 import type { TLarkOpenResponse } from './schemas';
 
 /**
- * Finny opened inside Lark (FIN-04 UC-04). Each load of the page is one opening: Lark says who has
- * it open and the server answers. A session that goes on changes nothing; someone signed in without
+ * Finny opened inside Lark (FIN-04 UC-04). Opening the app or a button of a message is one opening:
+ * Lark says who has it open and the server answers. A reload is none, and its session goes on. A session that goes on changes nothing; someone signed in without
  * a password lands where a login would lead; a session that was of someone else has ended, and the
  * login screen shows (A9). A session that runs out while working is one more opening, which signs
  * the person in again at the home page when they still may, without the login screen (A6).
@@ -37,7 +37,7 @@ export const useLarkOpening = (): { isPending: boolean; note: ILarkOpeningNote }
   const [search] = useSearchParams();
   const hasSessionEnded =
     pathname === LOGIN_PATH && search.get(LOGIN_REASON_PARAM) === LOGIN_REASON_SESSION_ENDED;
-  // One opening for the load of the page, and one more each time a session that ended leads here.
+  // Round 0 is the load of the page; there is one more each time a session that ended leads here.
   const [opening, setOpening] = useState({ round: 0, endedAt: null as string | null });
   if (hasSessionEnded && opening.endedAt !== key) {
     setOpening({ round: opening.round + 1, endedAt: key });

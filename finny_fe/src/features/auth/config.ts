@@ -29,6 +29,10 @@ export const LARK_CODE_TIMEOUT_MS = 10_000;
  * the "Redirect URL" list of the app, and no list holds the address of every record.
  */
 export const LARK_ASK_PATH = '/';
+/** In the storage of the tab: who has it open in Lark was asked about. */
+export const LARK_VISIT_KEY = 'finny.lark-visit';
+/** Between the tabs of Finny inside Lark: a new one opened. */
+export const LARK_TABS_CHANNEL = 'finny.lark-tabs';
 
 /** How long opening a page waits for the answer on its session; without one the page opens. */
 export const SESSION_CHECK_TIMEOUT_MS = 3000;

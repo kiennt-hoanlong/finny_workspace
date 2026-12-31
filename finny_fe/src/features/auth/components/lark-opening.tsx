@@ -1,5 +1,11 @@
+import { useEffect, useState } from 'react';
+
+import { useQueryClient } from '@tanstack/react-query';
+
+import { isFillingIn } from '../filling-in';
 import { isInsideLark } from '../lark-client';
 import { LarkOpeningContext } from '../lark-opening-context';
+import { isLarkOpening, keepOneLarkTab } from '../lark-visit';
 import { useLarkOpening } from '../use-lark-opening';
 
 import type { ReactNode } from 'react';
@@ -10,8 +16,20 @@ interface ILarkOpeningProps {
   children: ReactNode;
 }
 
+/** Lark on a computer keeps one tab of Finny: the one opened last. */
+const useOneLarkTab = (): void => {
+  const queryClient = useQueryClient();
+  // Read once, before the answer of Lark marks the visit.
+  const [isOpening] = useState(isLarkOpening);
+  useEffect(
+    () => keepOneLarkTab(isOpening, () => isFillingIn() || queryClient.isMutating() > 0),
+    [isOpening, queryClient],
+  );
+};
+
 /** Inside Lark: nothing of the app shows until the opening is answered. */
 const LarkOpeningInside = ({ splash, children }: ILarkOpeningProps) => {
+  useOneLarkTab();
   const { isPending, note } = useLarkOpening();
   if (isPending) return splash;
   return <LarkOpeningContext value={note}>{children}</LarkOpeningContext>;

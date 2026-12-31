@@ -7,7 +7,13 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
-import { mindraFixture, server, sessionUserFixture, stubViewportWidth } from '@/test-utils';
+import {
+  mindraFixture,
+  server,
+  sessionUserFixture,
+  stubNavigationType,
+  stubViewportWidth,
+} from '@/test-utils';
 
 import { routes } from '../router';
 
@@ -83,6 +89,12 @@ const renderApp = (route: string) => {
 const findHome = async (): Promise<HTMLElement> =>
   screen.findByRole('heading', { level: 1, name: HOME }, { timeout: 5000 });
 
+/** The tab was opened in Lark before, and its page is loaded again. */
+const stubReload = (): void => {
+  window.sessionStorage.setItem('finny.lark-visit', '1');
+  stubNavigationType('reload');
+};
+
 const passwordNeeded = (hint: ELarkLoginHint, ticket: string | null = null) =>
   HttpResponse.json({ outcome: ELarkOpenOutcome.PasswordNeeded, hint, ticket });
 
@@ -93,6 +105,8 @@ describe('Finny opened inside Lark (FIN-04 UC-04)', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.sessionStorage.clear();
   });
 
   it('asks Lark nothing in a browser: the login page is the one of a browser', async () => {
@@ -217,6 +231,31 @@ describe('Finny opened inside Lark (FIN-04 UC-04)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(await screen.findByText(NOT_LINKED)).toBeInTheDocument();
     expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
+  });
+
+  it('keeps the session through a reload, whatever the email of Lark', async () => {
+    startServer(() => passwordNeeded(ELarkLoginHint.None), { isSignedIn: true });
+    stubReload();
+    const router = renderApp('/lark-link');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Liên kết tài khoản Lark' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/lark-link');
+    expect(openings).toEqual([]);
+    expect(lark.requestLarkCode).not.toHaveBeenCalled();
+  });
+
+  it('asks Lark at a reload once no session is left', async () => {
+    const backend = startServer(() => {
+      backend.signIn();
+      return HttpResponse.json({ outcome: ELarkOpenOutcome.SignedIn, user, notice: null });
+    });
+    stubReload();
+    renderApp('/');
+
+    expect(await findHome()).toBeInTheDocument();
+    expect(openings).toEqual([{ code: 'code-1' }]);
   });
 
   it('behaves as in a browser while Lark is not connected', async () => {

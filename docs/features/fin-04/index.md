@@ -23,6 +23,8 @@ Phân hệ làm bốn việc: gửi thông báo qua Lark, cho xem lại và gử
 | 29/12/2026 | Nút "Gỡ liên kết Lark" ở trang chi tiết người dùng làm trong đợt này                                                                     |
 | 29/12/2026 | Kiểm lại người mở chỉ so email, đúng như đặc tả                                                                                          |
 | 29/12/2026 | Tin báo quản trị viên: tin gửi theo vai trò ghi vai trò, tin gửi đích danh ghi họ tên                                                    |
+| 31/12/2026 | Tải lại trang trong Lark không phải một lần mở, nên không kiểm lại người mở. Quay về từ trang Lark khi liên kết cũng vậy                 |
+| 31/12/2026 | Lark trên máy tính chỉ giữ một thẻ Finny: thẻ mới mở thì các thẻ cũ tự đóng, trừ thẻ đang nhập dở hoặc đang lưu                          |
 
 ## Code nằm ở đâu
 
@@ -39,7 +41,7 @@ Phân hệ làm bốn việc: gửi thông báo qua Lark, cho xem lại và gử
 | Màn Thông báo đã gửi, cảnh báo tạm dừng ở trang chủ, trang mở bản ghi từ tin | `finny_fe/src/features/notice/`, `finny_fe/src/pages/sent-notices-page.tsx`, `lark-open-page.tsx` |
 | Màn Liên kết tài khoản Lark, dòng nhắc ở trang chủ                           | `finny_fe/src/features/lark-link/`, `finny_fe/src/pages/lark-link-page.tsx`                       |
 | Nút "Gỡ liên kết Lark" ở trang người dùng                                    | `finny_fe/src/features/user/use-remove-lark-link.ts`                                              |
-| Mở Finny trong Lark ở trình duyệt của Lark                                   | `finny_fe/src/features/auth/use-lark-opening.ts`, `lark-client.ts`                                |
+| Mở Finny trong Lark ở trình duyệt của Lark                                   | `finny_fe/src/features/auth/use-lark-opening.ts`, `lark-client.ts`, `lark-visit.ts`               |
 
 ## Kiểm thử
 

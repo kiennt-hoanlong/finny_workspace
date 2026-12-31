@@ -14,6 +14,7 @@ import {
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
 import { isFillingIn } from './filling-in';
 import { requestLarkCode } from './lark-client';
+import { isLarkOpening, markLarkVisit } from './lark-visit';
 import { ESessionCheck } from './types';
 
 import type { ISessionAccess } from '@finny/shared';
@@ -194,6 +195,8 @@ export const lostVisitOptions = queryOptions<ILostVisit | null>({
  * then behaves as in a browser. Each opening is asked once, whatever remounts the page: the code
  * of Lark works a single time, and the answer may have opened or ended a session. `onAnswer` acts
  * on the answer before anyone reads it, so the page shows once the session it tells of is in place.
+ *
+ * A load of the page that is no opening, such as a reload, asks nothing while its session lives.
  */
 export const larkOpeningOptions = (
   round: number,
@@ -201,10 +204,13 @@ export const larkOpeningOptions = (
 ) =>
   queryOptions({
     queryKey: authKeys.larkOpening(round),
-    queryFn: async () => {
+    queryFn: async ({ client }) => {
+      const isReturn = round === 0 && !isLarkOpening();
+      if (isReturn && (await client.query({ ...sessionOptions, staleTime: 'static' }))) return null;
       const { appId } = await getLarkApp();
       if (appId === null) return null;
       const answer = await openInsideLark(await requestLarkCode(appId));
+      markLarkVisit();
       await onAnswer(answer);
       return answer;
     },
