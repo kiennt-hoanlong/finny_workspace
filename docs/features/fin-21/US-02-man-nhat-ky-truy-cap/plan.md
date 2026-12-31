@@ -29,7 +29,8 @@ File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 195 cas
 | Session | Việc | Tình trạng |
 | --- | --- | --- |
 | 1 (31/12/2026) | Việc 1 đến 5 và phần e2e của việc 7 cho hai route đã có | Xong phần code và unit test. Lint, prettier, type-check, 3.358 unit test backend, build: xanh. Test e2e đã viết, **chưa chạy** (môi trường của session không có Docker): `finny_be/test/audit-log-read.e2e-spec.ts`, `audit-log-read-access.e2e-spec.ts` |
-| 2 | Việc 6 (`GET /audit-logs/:seq`, bảng so sánh, che số, E5), phần còn lại của việc 3, việc 8 | Chưa làm |
+| 2 (31/12/2026) | Việc 6, phần chính: `GET /audit-logs/:seq` | Xong phần code và unit test: mọi trường trừ mã kiểm tra, bảng so sánh (Thêm, Xóa, Đăng nhập theo A2), che 4 chữ số cuối cho số cá nhân và số tài khoản nguồn tiền (cả dòng cũ lưu mã hóa), ẩn giá trị theo quyền ở phân hệ của dòng (E5; dòng không có phân hệ theo lựa chọn A của issue #135), trạng thái của nút "Mở bản ghi" (A3, A4), dòng ngoài phạm vi trả 404. Bộ kiểm backend xanh (3.381 unit test). Test e2e của route này đã viết, **chưa chạy** |
+| Còn lại của backend | Tên của bản ghi được dẫn tới trong bảng so sánh (E36), che dòng lương của bút toán (E31), nhãn cho bản ghi con và cho vai trò (H08, H57), test tải lớn (E07, việc 8) | Chưa làm |
 | 3 | Việc 9 đến 16 (frontend) | Chưa làm |
 
 Khác so với bảng việc ở trên, sau session 1:

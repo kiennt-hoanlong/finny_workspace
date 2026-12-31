@@ -6,13 +6,15 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditRecordAccess,
   EAuditSource,
+  IAuditLogDetail,
   IAuditLogFilterOptions,
   IAuditLogRow,
 } from '@finny/shared';
 import { Prisma, UserStatus } from '@prisma/client';
 import { z } from 'zod';
-import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { AuditLogService, IAuditEntry } from '../src/modules/audit-log/audit-log.service';
 import { IGroup, ISession, openSession, setUpGroup } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -37,6 +39,26 @@ const pageSchema = z.strictObject({
   data: z.array(rowSchema),
   meta: pageMetaSchema,
 });
+
+const detailSchema = rowSchema.extend({
+  relatedCompanyNames: z.array(z.string()),
+  ip: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  traceId: z.string().nullable(),
+  source: z.enum(EAuditSource),
+  values: z
+    .array(
+      z.strictObject({
+        key: z.string(),
+        before: z.union([z.string(), z.number(), z.boolean()]).nullable(),
+        after: z.union([z.string(), z.number(), z.boolean()]).nullable(),
+        isChanged: z.boolean(),
+      }),
+    )
+    .nullable(),
+  areValuesHidden: z.boolean(),
+  recordAccess: z.enum(EAuditRecordAccess),
+}) satisfies z.ZodType<IAuditLogDetail>;
 
 const optionsSchema = z.strictObject({
   companies: z.array(z.strictObject({ id: z.string(), name: z.string() })),
@@ -487,6 +509,126 @@ describe('FIN-21 UC-02: the list of the audit log', () => {
       expect(ids).not.toContain(group.people.directorMindra.id);
       expect(options.objectTypes).toEqual(expect.arrayContaining(['PARTNER', 'USER']));
       expect(options.objectTypes).not.toContain('JOURNAL_ENTRY');
+    });
+  });
+
+  describe('one line (step 5, A2, E5)', () => {
+    const detailOf = async (session: ISession, seq: number) => {
+      const reply = await app.api.get(`/audit-logs/${seq}`, { token: session.token });
+      expect(reply.status).toBe(200);
+      return detailSchema.parse(reply.data);
+    };
+    /** A line written the way a service writes it, so its values are stored as the log stores them. */
+    const record = async (entry: Partial<IAuditEntry>): Promise<number> => {
+      await app.prisma.$transaction((tx) =>
+        app.get(AuditLogService).record(
+          tx,
+          {
+            source: EAuditSource.User,
+            actorId: group.people.chiefAccountant.id,
+            companyId: group.hoanLong.id,
+            ip: '113.190.25.14',
+            userAgent: 'Chrome on Windows',
+            traceId: randomUUID(),
+            runBy: null,
+          },
+          {
+            action: EAuditAction.Update,
+            module: EAuditModule.Fin21,
+            objectType: EAuditObjectType.Company,
+            objectId: group.hoanLong.id,
+            companyId: group.hoanLong.id,
+            ...entry,
+          },
+        ),
+      );
+      const last = await app.prisma.auditLog.findFirstOrThrow({ orderBy: { seq: 'desc' } });
+      return last.seq;
+    };
+
+    it('answers every field but the hash, the changed field marked (H40, H45)', async () => {
+      const seq = await record({
+        before: { name: 'A', code: 'HL' },
+        after: { name: 'B', code: 'HL' },
+      });
+
+      const detail = await detailOf(ceo, seq);
+
+      expect(detail).toMatchObject({
+        seq,
+        ip: '113.190.25.14',
+        userAgent: 'Chrome on Windows',
+        source: EAuditSource.User,
+        areValuesHidden: false,
+        recordAccess: 'OPEN',
+      });
+      expect(detail.values).toEqual([
+        { key: 'name', before: 'A', after: 'B', isChanged: true },
+        { key: 'code', before: 'HL', after: 'HL', isChanged: false },
+      ]);
+    });
+
+    it('shows the last four digits of a personal number, never the number or its stored form (H52, E29)', async () => {
+      const seq = await record({
+        objectType: EAuditObjectType.Employee,
+        objectId: randomUUID(),
+        before: { citizenId: '001099012345' },
+        after: { citizenId: '001099019999' },
+      });
+
+      const reply = await app.api.get(`/audit-logs/${seq}`, { token: ceo.token });
+      const detail = detailSchema.parse(reply.data);
+      const stored = await app.prisma.auditLog.findUniqueOrThrow({ where: { seq } });
+
+      expect(detail.values).toEqual([
+        { key: 'citizenId', before: '********2345', after: '********9999', isChanged: true },
+      ]);
+      const body = JSON.stringify(reply.body);
+      expect(body).not.toContain('001099012345');
+      expect(body).not.toContain(JSON.stringify((stored.after as { citizenId: string }).citizenId));
+    });
+
+    it('leaves a side empty for a line "Thêm" or "Xóa", and has no table for a login (H46, H47, H48)', async () => {
+      const added = await record({ action: EAuditAction.Create, after: { name: 'B' } });
+      const removed = await record({ action: EAuditAction.Delete, before: { name: 'B' } });
+      const login = await writeLine({ action: EAuditAction.Login, module: null, objectId: null });
+
+      expect((await detailOf(ceo, added)).values).toEqual([
+        { key: 'name', before: null, after: 'B', isChanged: true },
+      ]);
+      const deletion = await detailOf(ceo, removed);
+      expect(deletion.values).toEqual([{ key: 'name', before: 'B', after: null, isChanged: true }]);
+      expect(deletion.recordAccess).toBe('DELETED');
+      expect((await detailOf(ceo, login)).values).toBeNull();
+    });
+
+    it('hides the values of a module the viewer may not View, and shows the rest (R26)', async () => {
+      // The CEO holds no View cell of FIN-01 in the seeded matrix.
+      const seq = await record({
+        module: EAuditModule.Fin01,
+        before: { name: 'A' },
+        after: { name: 'B' },
+      });
+
+      const detail = await detailOf(ceo, seq);
+
+      expect(detail).toMatchObject({
+        values: null,
+        areValuesHidden: true,
+        recordAccess: 'FORBIDDEN',
+      });
+      expect(detail.actorName).toBe(group.people.chiefAccountant.name);
+    });
+
+    it('answers a line of another company like a line that does not exist (R32, R47)', async () => {
+      const ofMindra = await writeLine({ companyId: group.mindra.id });
+      const missing = await app.api.get('/audit-logs/2000000000', { token: ceo.token });
+      const hidden = await app.api.get(`/audit-logs/${ofMindra}`, { token: ceo.token });
+
+      expect(hidden.status).toBe(404);
+      expect(missing.status).toBe(404);
+      expect(hidden.body).toMatchObject({ code: (missing.body as { code: string }).code });
+      expect((await app.api.get('/audit-logs/9999999999', { token: ceo.token })).status).toBe(404);
     });
   });
 });

@@ -1,10 +1,15 @@
 import {
+  EAuditRecordAccess,
+  EAuditSource,
   IAuditLogActorOption,
   IAuditLogCompanyOption,
+  IAuditLogDetail,
   IAuditLogFilterOptions,
   IAuditLogRow,
+  IAuditValueRow,
+  TAuditValue,
 } from '@finny/shared';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptions } from '@nestjs/swagger';
 
 export class AuditLogRowResponseDto implements IAuditLogRow {
   @ApiProperty({ description: 'The number of the line' })
@@ -69,4 +74,54 @@ export class AuditLogFilterOptionsResponseDto implements IAuditLogFilterOptions 
 
   @ApiProperty({ type: [String] })
   objectTypes!: string[];
+}
+
+const VALUE: ApiPropertyOptions = {
+  oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
+  nullable: true,
+  description: 'A personal number shows its last four characters only',
+};
+
+class AuditValueRowResponseDto implements IAuditValueRow {
+  @ApiProperty({ description: 'The technical name of the field' })
+  key!: string;
+
+  @ApiProperty(VALUE)
+  before!: TAuditValue;
+
+  @ApiProperty(VALUE)
+  after!: TAuditValue;
+
+  @ApiProperty()
+  isChanged!: boolean;
+}
+
+export class AuditLogDetailResponseDto extends AuditLogRowResponseDto implements IAuditLogDetail {
+  @ApiProperty({ type: [String] })
+  relatedCompanyNames!: string[];
+
+  @ApiProperty({ type: String, nullable: true })
+  ip!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  userAgent!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  traceId!: string | null;
+
+  @ApiProperty({ enum: EAuditSource })
+  source!: EAuditSource;
+
+  @ApiProperty({
+    type: [AuditValueRowResponseDto],
+    nullable: true,
+    description: 'Empty for a line without values, and when `areValuesHidden`',
+  })
+  values!: AuditValueRowResponseDto[] | null;
+
+  @ApiProperty()
+  areValuesHidden!: boolean;
+
+  @ApiProperty({ enum: EAuditRecordAccess })
+  recordAccess!: EAuditRecordAccess;
 }
