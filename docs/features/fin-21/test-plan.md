@@ -11,7 +11,7 @@ Mười một chức năng của đặc tả (FIN-21-UC-01 đến UC-11) chia th
 
 | Story (đề xuất) | Chức năng của đặc tả | Có màn hình | Có route | Mức rủi ro | Đã có trong code |
 | --- | --- | --- | --- | --- | --- |
-| US-01 Ghi nhật ký: phần còn thiếu so với đặc tả mới | UC-01: thao tác Đăng xuất, giá trị lưu ở dạng che, loại đối tượng Tệp đính kèm và Liên kết tệp, câu E1 | Không | Không (đổi nơi ghi) | Cao (5.0) | Phần ghi đã xong ở FIN-01 US-01 (TASK-1130). Chưa có thao tác Đăng xuất trong `EAuditAction` |
+| US-01 Ghi nhật ký: phần còn thiếu so với đặc tả mới | UC-01: thao tác Đăng xuất, số cá nhân đọc ra ở dạng che, loại đối tượng của dòng không gắn bản ghi, câu E1 (loại đối tượng Tệp đính kèm và Liên kết tệp thuộc US-06 đến US-10) | Không | Không (đổi nơi ghi) | Cao (5.0) | Phần ghi đã xong ở FIN-01 US-01 (TASK-1130). Chưa có thao tác Đăng xuất trong `EAuditAction` |
 | US-02 Màn Nhật ký truy cập | UC-02: danh sách, 10 ô lọc, chi tiết dòng, bảng so sánh, mục menu | Có | Có | Vừa (3.65) | Chưa có route và màn hình. Bảng `audit_logs` đã đủ cột |
 | US-03 Xuất nhật ký | UC-04 | Có (nút và hộp hỏi) | Có | Vừa (2.8) | Chưa có. Có sẵn cách dựng tệp Excel ở máy chủ của sổ FIN-13 |
 | US-04 Lịch sử thay đổi dùng chung | UC-03: dòng thời gian, bảng so sánh, bản ghi con, khung bên phải ở màn Nhật ký, bản ghi đã xóa | Có | Có | Cao (4.25) | Một phần: `RecordHistoryService` và `RecordHistoryPanel` cho 6 loại bản ghi (người dùng, vai trò, pháp nhân, phòng ban, hồ sơ nhân viên, tài khoản kế toán); bút toán và kỳ có lịch sử riêng |
@@ -69,7 +69,7 @@ Route chưa có trong code: tên ở cột Route là dự kiến, `/plan` của 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Mở màn Nhật ký, lọc, mở chi tiết dòng | `GET /audit-logs`, `GET /audit-logs/:seq` | FIN-21 Xem | 200 | 200 | 403, một dòng Bị từ chối | 403, mục menu ẩn, mở thẳng hiện câu UC-02 E1, một dòng Bị từ chối | 200, không có dòng của pháp nhân mình không có Xem (UC-02 A1); số thứ tự của dòng đó hiện câu E4 |
 | Xem giá trị trước, giá trị sau của một dòng | cùng route chi tiết | FIN-21 Xem và Xem ở phân hệ của dòng, tại pháp nhân của dòng | Có giá trị | Dòng của phân hệ không có Xem: ẩn, hiện MSG-CHUNG-56 (UC-02 E5) | 403 | 403 | Dòng Dùng chung xét tại pháp nhân đang làm việc |
-| Xuất nhật ký | `POST /audit-logs/export` | FIN-21 Xem và Xuất dữ liệu | 200, một dòng Xuất | 403, nút ẩn (UC-04 A1) | 403 | 403 | Tệp chỉ gồm dòng người xuất được thấy; hai cột giá trị để trống với dòng không mở được (UC-04 A2) |
+| Xuất nhật ký | Lượt xuất chạy nền; các route ghi ở `plan.md` của US-03 | FIN-21 Xem và Xuất dữ liệu | 200, một dòng Xuất | 403, nút ẩn (UC-04 A1) | 403 | 403 | Tệp chỉ gồm dòng người xuất được thấy; hai cột giá trị để trống với dòng không mở được (UC-04 A2) |
 | Mở màn Kho tệp, lọc, tìm, mở tệp | `GET /file-store`, `GET /file-store/:id/content` | FIN-21 Xem | 200 | 200 | 403, một dòng Bị từ chối | 403, mục menu ẩn, mở thẳng hiện câu UC-08 E1, một dòng Bị từ chối | Chỉ tệp của pháp nhân đang làm việc và tệp dùng chung |
 | Đưa vào lưu trữ | `POST /file-store/archive` | FIN-21 Xem và Sửa | 200 | 403, nút ẩn (UC-08 E1) | 403 | 403 | Tệp của pháp nhân khác trong danh sách gửi thẳng: không đổi gì |
 | Hủy tệp | `POST /file-store/destroy` | FIN-21 Xem và Xóa | 200 | 403, nút ẩn (UC-08 A4) | 403 | 403 | Như trên |
@@ -162,7 +162,7 @@ Tìm bằng cách đọc import, schema và các ghi chú "chờ FIN-21" trong c
 | FIN-01 US-01 Nhật ký truy cập (phần ghi) | Bảng `audit_logs`, `AuditLogService.record`, chuỗi mã kiểm tra, trigger chỉ ghi thêm, mã hóa số cá nhân | Cao | TC-01: H01 đến H09, E01, E03, E04, E05, R02, R03, R06, H10, H11 |
 | FIN-01 US-03 Kiểm quyền và chuyển pháp nhân | Đoạn đọc ô quyền, `x-company-id`, dòng Bị từ chối | Cao | TC-03: luồng chính, một case thiếu ô Xem, một case `x-company-id` lệch (chọn mã ở `/plan` của US-02) |
 | FIN-01 US-08 Vai trò, ma trận quyền | Hàng FIN-21 của ma trận, khóa cứng ô Xem của Tổng giám đốc, chữ giải thích từng ô | Vừa | TC-08: các case của ô khóa cứng FIN-21 và TASK-1513, TASK-1514 |
-| FIN-01 US-06, US-07, US-08, US-09 Lịch sử thay đổi của người dùng, pháp nhân, phòng ban, vai trò, hồ sơ nhân viên | `RecordHistoryService`, `RecordHistoryPanel`, 20 mốc và "Xem thêm" (TASK-1384) | Cao | Các case lịch sử thay đổi của TASK-1358 và TASK-1384 trong TC-06, TC-07, TC-08, TC-09 của FIN-01; TC-lien-story của FIN-01: X1 |
+| FIN-01 US-06, US-07, US-08, US-09 Lịch sử thay đổi của người dùng, pháp nhân, phòng ban, vai trò, hồ sơ nhân viên | `RecordHistoryService`, `RecordHistoryPanel`, 20 mốc và "Xem thêm" | Cao | Các case lịch sử thay đổi của TASK-1358 trong TC-06, TC-07, TC-08, TC-09 của FIN-01; TC-lien-story của FIN-01: X1 |
 | FIN-01 US-16 Thiếu quyền thì về Trang chủ | Cách xử lý mở thẳng đường dẫn khi thiếu quyền; UC-02 E1 và UC-08 E1 ghi câu hiện tại chỗ | Cao | TC-16: H01, H03, E01, E05 |
 | FIN-01 US-13 Kiểm lại phiên khi điều hướng | `SessionGate`, test "every page after login" | Vừa | `src/router.session.test.tsx`; TC-13: luồng chính |
 | FIN-01 US-09 Báo cáo hằng tháng gửi email | `monthly-report-job.service.ts`, `composeReportLines`, `monthly_report_runs` | Cao | TC-09 của FIN-01: các case của báo cáo hằng tháng (chọn mã ở `/plan` của US-14) |
@@ -190,10 +190,17 @@ Chủ dự án duyệt ngày 30/12/2026. Ba câu đã thành issue ở `anhdt-mi
 
 - issue #130: Release 0 phải có phần "Lịch sử thay đổi" ở những loại bản ghi nào. Chặn phạm vi của US-05; US-04 làm trước với các loại đặc tả nêu tên.
 - issue #131: tên tiếng Việt của loại đối tượng và của từng trường trong bảng so sánh lấy theo nguồn nào. Không chặn: trong lúc chờ, lấy đúng nhãn trên màn hình của phân hệ gốc.
+- issue #133: tên hiển thị của các thao tác đã có trong code mà Danh sách thao tác không nêu (US-01, US-02). Không chặn.
+- issue #134: màn Nhật ký, Kho tệp: câu E1 hiện tại chỗ hay sau khi về Trang chủ (US-02, US-09). Không chặn: trong lúc chờ về Trang chủ rồi hiện hộp.
+- issue #135: dòng để trống cột Phân hệ thì ai xem được giá trị trước, sau (US-02, US-03). Không chặn.
+- issue #136: nút "Mở bản ghi" với bản ghi không có trang chi tiết riêng và bản ghi của pháp nhân khác (US-02). Không chặn.
+- issue #137: cột Bản ghi bị tác động của dòng cũ hiện tên lúc ghi hay tên hiện tại (US-02, US-03, US-04). Không chặn: trong lúc chờ giữ tên lúc ghi.
+- issue #138: có cần ô lọc lấy hay không lấy dòng của pháp nhân ngừng hoạt động (US-02, US-03). Không chặn.
 - issue #132: người có quyền "Sửa", "Xóa" trên FIN-21 ở một pháp nhân có lưu trữ, hủy được tệp dùng chung không. Chặn phần tệp dùng chung của US-09, US-10.
 
-Đã chốt, không hỏi BA (chủ dự án, 30/12/2026):
+Đã chốt, không hỏi BA (chủ dự án, 30/12/2026, dòng đầu đổi ngày 31/12/2026):
 
-- Màn Nhật ký và màn Kho tệp sắp xếp được bằng cách bấm tiêu đề cột, theo Quy ước giao diện chung, dòng "Danh sách: tìm, lọc, sắp xếp". Mỗi cột sắp xếp được phải có chỉ mục ở database; `/plan` của US-02 và US-09 liệt kê từng chỉ mục và có case tải lớn.
+- Màn Nhật ký và màn Kho tệp không sắp xếp theo từng cột: danh sách chỉ xếp theo thời gian, dòng mới nhất ở trên (chủ dự án, 31/12/2026, thay lời chốt ngày 30/12/2026 là có sắp xếp theo cột). Mỗi ô lọc vẫn phải có chỉ mục ở database; `/plan` của US-02 và US-09 liệt kê từng chỉ mục và có case tải lớn.
+- Case liên story của mỗi story ghi trong chính file TC của story đó; không sửa file TC của story trước, case cũ cần chạy lại thì dẫn mã case (chủ dự án, 31/12/2026).
 - Tệp chỉ bị đánh dấu "Không đọc được" (UC-06 E3) khi kho lưu trả lời tệp không còn, hoặc nội dung tải về sai mã kiểm tra tệp. Lỗi tạm thời (mất kết nối tới kho lưu, hết thời gian chờ) hiện MSG-CHUNG-35 kèm nút "Tải lại", không đánh dấu, không ghi nhật ký, không báo Kế toán trưởng. Áp cho US-07.
 - Khôi phục sao lưu và điểm nối chuỗi nhật ký (`quy-tac.md`, mục Khóa chống sửa nhật ký, dòng "Khôi phục từ bản sao lưu" và "Khôi phục thử vào môi trường thử") làm cùng US-13.

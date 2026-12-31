@@ -8,7 +8,7 @@ user_story:
     use_case: "finny-tai-lieu-ba/docs/r0-fin-21/04-xuat-nhat-ky.md@9fdb4da, FIN-21-UC-04; 00-tong-quan.md@9fdb4da, Yêu cầu chung dòng 10"
     rules: "quy-tac.md@9fdb4da, mục Quyền xem và xuất nhật ký, dòng Tệp xuất, Số bị che, Dòng lương của bút toán; mục Việc nào được ghi nhật ký, dòng Xuất dữ liệu ra tệp (QT-13, QT-41, QT-11)"
     sequence: "04-xuat-nhat-ky.md@9fdb4da, biểu đồ luồng của BA"
-    figma: "chưa tra node; /plan tra page FIN-21"
+    figma: "file 7PUbmoUj7hNky7AcbRKt8d, page FIN-21 (1665:68141; page ghi đã chuyển sang file Finny R0 ngày 23/12, chưa có mã file mới): 1665:70492, 1667:216983, 1667:211533, 1665:70562, 1665:70637"
   tasky: TASK-1537
   in_scope: "UC-04 bước 1 đến 5, A1, A2, E1, E2, E3."
   out_of_scope: "Xuất danh sách ở màn Kho tệp (US-09)."

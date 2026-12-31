@@ -8,8 +8,8 @@ Release 0 gồm 11 chức năng (FIN-21-UC-01 đến UC-11), chia 15 story (30/1
 
 | Thứ tự | Story | Tasky | Người làm | Phạm vi | Phụ thuộc | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 01 | [US-01-ghi-nhat-ky-phan-con-thieu](US-01-ghi-nhat-ky-phan-con-thieu/US-01-ghi-nhat-ky-phan-con-thieu.md) | TASK-1535 | Phương Anh | UC-01: đối chiếu 19 thao tác và các trường của dòng nhật ký với nơi ghi; thêm Đăng xuất; số cá nhân đọc ra ở dạng che; câu E1 | FIN-01 US-01 | DRAFT |
-| 02 | [US-02-man-nhat-ky-truy-cap](US-02-man-nhat-ky-truy-cap/US-02-man-nhat-ky-truy-cap.md) | TASK-1536 | Phương Anh | UC-02: màn Nhật ký, mười ô lọc, sắp xếp, chi tiết dòng, mục menu | US-01 | DRAFT |
+| 01 | [US-01-ghi-nhat-ky-phan-con-thieu](US-01-ghi-nhat-ky-phan-con-thieu/US-01-ghi-nhat-ky-phan-con-thieu.md) | TASK-1535 | Phương Anh | UC-01: đối chiếu 20 thao tác và các trường của dòng nhật ký với nơi ghi; thêm Đăng xuất; số cá nhân đọc ra ở dạng che; câu E1 | FIN-01 US-01 | DRAFT |
+| 02 | [US-02-man-nhat-ky-truy-cap](US-02-man-nhat-ky-truy-cap/US-02-man-nhat-ky-truy-cap.md) | TASK-1536 | Phương Anh | UC-02: màn Nhật ký, mười ô lọc, chi tiết dòng, mục menu | US-01 | DRAFT |
 | 03 | [US-03-xuat-nhat-ky](US-03-xuat-nhat-ky/US-03-xuat-nhat-ky.md) | TASK-1537 | Phương Anh | UC-04 | US-02 | DRAFT |
 | 04 | [US-04-lich-su-thay-doi-dung-chung](US-04-lich-su-thay-doi-dung-chung/US-04-lich-su-thay-doi-dung-chung.md) | TASK-1538 | Phương Anh | UC-03 phần dùng chung; khung lịch sử ở màn Nhật ký; sáu loại bản ghi đã có | US-02 | DRAFT |
 | 05 | [US-05-lich-su-thay-doi-tung-loai-ban-ghi](US-05-lich-su-thay-doi-tung-loai-ban-ghi/US-05-lich-su-thay-doi-tung-loai-ban-ghi.md) | TASK-1539 | Phương Anh | UC-03 cho đối tác, bút toán, kỳ, tài khoản, nguồn tiền, năm tài chính | US-04; issue #130 | DRAFT |
@@ -48,9 +48,14 @@ Chỗ hai người chạm nhau: nút 'Mở dòng nhật ký' ở chi tiết sự
 | Việc | Phương Anh | Trung Kiên |
 | --- | --- | --- |
 | `/plan` | 11 | 4 |
-| `/work` và `/release`, một session: US-03, US-01, US-07, US-08, US-10, US-11; US-13 | 6 | 1 |
-| `/work` và `/release`, hai session: US-02, US-04, US-05, US-06, US-09; US-12, US-14, US-15 | 10 | 6 |
-| Tổng, chưa tính sửa theo review và bug QC | khoảng 27 | khoảng 11 |
+| `/work` và `/release`, một session: US-01, US-07, US-08, US-10; US-13 | 4 | 1 |
+| `/work` và `/release`, hai session: US-03, US-04, US-05, US-09; US-12, US-14, US-15 | 8 | 6 |
+| US-11: hai session `/work`, một session `/release` (theo `plan.md` của story) | 3 | |
+| US-02: ba session `/work`, một session `/release` (theo `plan.md` của story) | 4 | |
+| US-06: năm session (theo `plan.md` của story) | 5 | |
+| Tổng, chưa tính sửa theo review và bug QC | khoảng 35 | khoảng 11 |
+
+US-05, US-07 đến US-10 chưa có `plan.md`; số của các story này là ước lượng lúc chia story.
 
 ## Việc để lại
 
@@ -65,5 +70,11 @@ Chỗ hai người chạm nhau: nút 'Mở dòng nhật ký' ở chi tiết sự
 - issue #130 ở finny-tai-lieu-ba: Release 0 phải có phần Lịch sử thay đổi ở những loại bản ghi nào.
 - issue #131 ở finny-tai-lieu-ba: tên tiếng Việt của loại đối tượng và của từng trường lấy theo nguồn nào.
 - issue #132 ở finny-tai-lieu-ba: người có quyền ở một pháp nhân có lưu trữ, hủy được tệp dùng chung không.
+- issue #133 ở finny-tai-lieu-ba: tên hiển thị của các thao tác đã có trong code mà Danh sách thao tác không nêu.
+- issue #134 ở finny-tai-lieu-ba: màn Nhật ký, Kho tệp: câu báo thiếu quyền hiện tại chỗ hay sau khi về Trang chủ.
+- issue #135 ở finny-tai-lieu-ba: dòng để trống cột Phân hệ thì ai xem được giá trị trước, giá trị sau.
+- issue #136 ở finny-tai-lieu-ba: nút "Mở bản ghi" với bản ghi không có trang chi tiết riêng và bản ghi của pháp nhân khác.
+- issue #137 ở finny-tai-lieu-ba: cột Bản ghi bị tác động của dòng cũ hiện tên lúc ghi hay tên hiện tại.
+- issue #138 ở finny-tai-lieu-ba: có cần ô lọc lấy hay không lấy dòng của pháp nhân đã ngừng hoạt động.
 
 Đã báo QC ở TASK-1399 ngày 30/12/2026.

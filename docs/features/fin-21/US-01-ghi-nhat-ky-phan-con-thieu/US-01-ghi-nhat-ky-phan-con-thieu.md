@@ -10,7 +10,7 @@ user_story:
     sequence: "01-ghi-nhat-ky.md@9fdb4da, biểu đồ luồng của BA"
     figma: "không có màn hình"
   tasky: TASK-1535
-  in_scope: "Đối chiếu từng dòng của Danh sách thao tác (19 thao tác) và từng trường của bảng Dữ liệu của một dòng nhật ký với nơi ghi hiện có; bổ sung chỗ thiếu: thao tác Đăng xuất (STT 24), loại đối tượng của dòng không gắn bản ghi, trường 3a, nguồn. Số cá nhân trong giá trị trước, sau đọc ra ở dạng che 4 chữ số cuối. Câu E1 ở mọi màn ghi."
+  in_scope: "Đối chiếu từng dòng của Danh sách thao tác (20 thao tác) và từng trường của bảng Dữ liệu của một dòng nhật ký với nơi ghi hiện có; bổ sung chỗ thiếu: thao tác Đăng xuất (STT 24), loại đối tượng của dòng không gắn bản ghi, trường 3a, nguồn. Số cá nhân trong giá trị trước, sau đọc ra ở dạng che 4 chữ số cuối. Câu E1 ở mọi màn ghi."
   out_of_scope: "Kiểm chuỗi hằng đêm, xóa theo hạn lưu, khôi phục sao lưu (US-13). Dòng nhật ký của việc trên tệp (US-06 đến US-10). Thao tác In của báo cáo ngoại lệ (US-15). Màn hình xem (US-02)."
   depends_on: [FIN-01 US-01-nhat-ky-truy-cap]
   acceptance_criteria:
@@ -25,7 +25,7 @@ user_story:
     gaps:
       - "`EAuditAction` chưa có Đăng xuất; có thêm các giá trị đặc tả mới không nhắc (UNPOST, REVERSE, APPROVE, LEDGER_MISMATCH, JOB_FAILED): giữ nguyên, không gỡ, /plan quyết tên hiển thị."
       - "Giá trị cá nhân đang lưu mã hóa (DEC-002) thay vì lưu ở dạng che như dòng Số bị che: giữ cách lưu, che ở lúc đọc; ghi vào Quyết định kỹ thuật để chủ dự án duyệt."
-      - "Khoảng 148 nơi gọi `record` và 26 nơi gọi `recordRejection`: cần một bảng đối chiếu thao tác với nơi gọi, lập ở /plan."
+      - "199 nơi gọi `record` và 27 nơi gọi `recordRejection`: cần một bảng đối chiếu thao tác với nơi gọi, lập ở /plan."
       - "Câu E1 đã có mã `AUDIT_LOG_WRITE_FAILED` và case H10, H11 của FIN-01 TC-01; kiểm các màn FIN-02, FIN-03, FIN-13 có hiện đúng câu."
     last_verified: 2026-12-30
 ```
