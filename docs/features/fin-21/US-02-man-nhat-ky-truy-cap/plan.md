@@ -46,6 +46,20 @@ Khác so với bảng việc ở trên, sau session 1:
 
 US-01 (nhánh `feature/TASK-1535/fin-21-us-01-ghi-nhat-ky`, chưa vào `develop`) có `maskAuditValues` và `maskStoredNumber` ở `audit-log.rules.ts`, và thêm `accountNumber` vào `PERSONAL_DATA_FIELDS`. `audit-values.rules.ts` của US-02 viết trước khi biết, nên phần che trong `showAuditValue` (`readStored`, `showMasked`, khóa `accountNumber` viết riêng) là bản thứ hai. Khi story vào sau rebase: `showAuditValue` gọi `maskStoredNumber` của US-01, bỏ `readStored`, `showMasked` và khóa viết riêng; `composeAuditValueRows` (dựng bảng so sánh) giữ lại vì US-01 không có. Test `audit-values.rules.spec.ts` giữ nguyên để giữ hành vi.
 
+### Dòng cũ phải hiện như dòng mới (từ US-01, 31/12/2026)
+
+Chủ dự án đã duyệt ở US-01: không sửa dòng nhật ký cũ, nơi hiển thị nhận cả hai dạng. Phần của US-02, chưa làm, thuộc phần còn lại của backend và frontend:
+
+| Dòng | Dạng cũ | Dạng mới | Màn Nhật ký hiện |
+| --- | --- | --- | --- |
+| Đăng nhập | Loại đối tượng SESSION | USER | "Tài khoản người dùng"; ô lọc Loại đối tượng chọn mục này ra cả hai. Chỉ áp cho thao tác Đăng nhập |
+| Xuất danh mục | ACCOUNT, MISA_ACCOUNT, PARTNER, không có bản ghi | SCREEN với `after.screen` | "Màn hình" kèm tên màn (Danh mục tài khoản, Bảng tra tài khoản MISA cũ, Danh bạ đối tác) |
+| In rà soát quyền | Thao tác Xuất, `after.screen` là `access-review` | Thao tác In, `after.screen` là `ACCESS_REVIEW` | "Màn hình: Rà soát quyền"; thao tác hiện đúng như đã lưu |
+| Bị từ chối không gắn bản ghi | SCREEN | SCREEN | "Màn hình", tên màn suy từ `after.path` |
+| Xóa theo hạn lưu của nhật ký | SCREEN, `after.table` là `audit_logs` | AUDIT_LOG | "Nhật ký truy cập" |
+
+Khi rebase lên US-01: thêm tên cho `EAuditAction.Logout` và `EAuditObjectType.AuditLog` vào ba bảng tên ở `audit-log-api.ts`; test "a login and a logout" của US-01 cần phần giả cho lần đọc nhãn; dùng `maskAuditValues` của US-01 cho cả giá trị (nó còn nhận dạng `{field, before, after}` của yêu cầu xác nhận).
+
 ### Case chờ story khác
 
 | Case | Chờ |
