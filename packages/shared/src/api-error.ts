@@ -1144,6 +1144,16 @@ export const EApiErrorCode = {
   CashFlowMappingChangedByYou: 'CASH_FLOW_MAPPING_CHANGED_BY_YOU',
   /** MSG-CHUNG-10. `mentions`: as `CashFlowMappingChanged`. */
   CashFlowMappingRemoved: 'CASH_FLOW_MAPPING_REMOVED',
+  /**
+   * FIN-21 UC-02 E2: "Từ ngày" of the audit log is after "Đến ngày", or one of them is missing
+   * while no line number is asked for.
+   */
+  AuditLogRangeInvalid: 'AUDIT_LOG_RANGE_INVALID',
+  /**
+   * FIN-21 UC-02, filters 7 and 8: a filter sent straight to the server is longer than its box
+   * allows (MSG-CHUNG-21). `mentions`: the name of the query parameter, then its limit.
+   */
+  AuditLogFilterTooLong: 'AUDIT_LOG_FILTER_TOO_LONG',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];
