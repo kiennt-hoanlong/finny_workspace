@@ -4,8 +4,6 @@ import { isRangeBackwards, isUnreadableDay } from '@/lib';
 
 import type {
   EAuditAction,
-  EAuditLogSort,
-  EAuditLogSortDirection,
   EAuditModule,
   EAuditObjectType,
   EAuditSource,
@@ -29,8 +27,6 @@ export interface IAuditLogFilter {
   subject: string | null;
   seq: string | null;
   source: EAuditSource | null;
-  sort: EAuditLogSort;
-  direction: EAuditLogSortDirection;
 }
 
 const DAYS_BEFORE_TODAY = 6;
@@ -86,9 +82,8 @@ const textOrNothing = (text: string | null): string | undefined => {
 
 /** What `GET /audit-logs` is asked: a line number alone, or the days with every chosen filter. */
 export const toAuditLogQuery = (filter: IAuditLogFilter, today: string): IAuditLogQuery => {
-  const order = { sort: filter.sort, direction: filter.direction };
   const page = { page: filter.page, limit: AUDIT_LOG_PAGE_SIZE };
-  if (filter.seq) return { ...page, seq: filter.seq, ...order };
+  if (filter.seq) return { ...page, seq: filter.seq };
   const week = getDefaultRange(today);
   return {
     ...page,
@@ -102,6 +97,5 @@ export const toAuditLogQuery = (filter: IAuditLogFilter, today: string): IAuditL
     traceId: textOrNothing(filter.traceId),
     subject: textOrNothing(filter.subject),
     source: filter.source ?? undefined,
-    ...order,
   };
 };

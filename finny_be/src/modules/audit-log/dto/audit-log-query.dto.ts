@@ -5,8 +5,6 @@ import {
   AUDIT_SYSTEM_ACTOR,
   AUDIT_TRACE_ID_MAX_LENGTH,
   EAuditAction,
-  EAuditLogSort,
-  EAuditLogSortDirection,
   EAuditModule,
   EAuditObjectType,
   EAuditSource,
@@ -113,14 +111,4 @@ export class AuditLogQueryDto extends PaginationQueryDto implements IAuditLogQue
   @IsOptional()
   @IsEnum(EAuditSource)
   source?: EAuditSource;
-
-  @ApiPropertyOptional({ enum: EAuditLogSort, default: EAuditLogSort.OccurredAt })
-  @IsOptional()
-  @IsEnum(EAuditLogSort)
-  sort?: EAuditLogSort;
-
-  @ApiPropertyOptional({ enum: EAuditLogSortDirection, default: EAuditLogSortDirection.Desc })
-  @IsOptional()
-  @IsEnum(EAuditLogSortDirection)
-  direction?: EAuditLogSortDirection;
 }

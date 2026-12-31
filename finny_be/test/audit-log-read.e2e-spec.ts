@@ -341,7 +341,6 @@ describe('FIN-21 UC-02: the list of the audit log', () => {
       ['a line number of zero (R22)', 'seq=0', EApiErrorCode.ValidationFailed],
       ['a line number with a letter (R22)', 'seq=12a', EApiErrorCode.ValidationFailed],
       ['a module that is not one (R23)', `${WEEK}&module=FIN-99`, EApiErrorCode.ValidationFailed],
-      ['a column that does not sort (R05)', `${WEEK}&sort=hash`, EApiErrorCode.ValidationFailed],
     ])('refuses %s', async (_what, query, code) => {
       const reply = await app.api.get(`/audit-logs?${query}`, { token: ceo.token });
 
@@ -350,50 +349,22 @@ describe('FIN-21 UC-02: the list of the audit log', () => {
     });
   });
 
-  describe('the order (decided by the owner, 30/12/2026)', () => {
-    it('sorts by time both ways (H10)', async () => {
+  describe('the order (UC-02 step 2; no column sorts, decided by the owner, 31/12/2026)', () => {
+    it('shows the newest line first, the later line first among those of one time', async () => {
       const early = await writeLine({ occurredAt: at('2027-01-06T03:00:00.000Z') });
       const late = await writeLine({ occurredAt: at('2027-01-09T03:00:00.000Z') });
+      const lateAgain = await writeLine({ occurredAt: at('2027-01-09T03:00:00.000Z') });
 
-      expect(await weekOf(ceo, '&sort=occurredAt&direction=asc')).toEqual([early, late]);
-      expect(await weekOf(ceo, '&sort=occurredAt&direction=desc')).toEqual([late, early]);
+      expect(await weekOf(ceo)).toEqual([lateAgain, late, early]);
     });
 
-    it('sorts by the Vietnamese name of the action, the newest first among equals (H13, E01)', async () => {
-      const deleted = await writeLine({ action: EAuditAction.Delete });
-      const posted = await writeLine({ action: EAuditAction.Post });
-      const created = await writeLine({ action: EAuditAction.Create });
-      const createdLater = await writeLine({ action: EAuditAction.Create });
-
-      // Ghi sổ, Thêm, Thêm, Xóa.
-      expect(await weekOf(ceo, '&sort=action&direction=asc')).toEqual([
-        posted,
-        createdLater,
-        created,
-        deleted,
-      ]);
-    });
-
-    it('sorts by company, actor, module, kind of record and label, an empty cell last going up (H11, H12, H14, H15, H16)', async () => {
-      const own = await writeLine({ objectLabel: 'B' });
-      const shared = await writeLine({
-        companyId: null,
-        actorId: null,
-        module: null,
-        objectType: EAuditObjectType.User,
-        objectId: null,
-        objectLabel: null,
+    it('takes no order from the address', async () => {
+      const reply = await app.api.get(`/audit-logs?${WEEK}&sort=action&direction=asc`, {
+        token: ceo.token,
       });
-      const both = new Set([own, shared]);
 
-      for (const sort of ['company', 'actor', 'module', 'objectType', 'subject']) {
-        const up = await weekOf(ceo, `&sort=${sort}&direction=asc`);
-        const down = await weekOf(ceo, `&sort=${sort}&direction=desc`);
-        expect(new Set(up)).toEqual(both);
-        expect(down).toEqual([...up].reverse());
-      }
-      expect(await weekOf(ceo, '&sort=subject&direction=asc')).toEqual([own, shared]);
-      expect(await weekOf(ceo, '&sort=module&direction=asc')).toEqual([own, shared]);
+      expect(reply.status).toBe(400);
+      expect(reply.body).toMatchObject({ code: EApiErrorCode.ValidationFailed });
     });
   });
 
@@ -462,22 +433,12 @@ describe('FIN-21 UC-02: the list of the audit log', () => {
       expect(new Set(await weekOf(director))).toEqual(new Set([ofMindra, shared]));
     });
 
-    it('never finds a line of another company, by any filter, number, header or order (R45, R46, R48, R49)', async () => {
+    it('never finds a line of another company, by any filter, number or header (R45, R46, R48)', async () => {
       const ofMindra = await writeLine({ companyId: group.mindra.id });
 
       expect(await weekOf(ceo, `&companyId=${group.mindra.id}`)).toEqual([]);
       expect(await seqsOf(ceo, `seq=${ofMindra}`)).toEqual([]);
-      for (const sort of [
-        'occurredAt',
-        'company',
-        'actor',
-        'action',
-        'module',
-        'objectType',
-        'subject',
-      ]) {
-        expect((await pageOf(ceo, `${WEEK}&sort=${sort}`)).meta.total).toBe(0);
-      }
+      expect((await pageOf(ceo, WEEK)).meta.total).toBe(0);
       const reply = await app.api.get(`/audit-logs?${WEEK}`, {
         token: ceo.token,
         companyId: group.mindra.id,

@@ -20,24 +20,6 @@ export const AUDIT_SHARED_COMPANY = 'SHARED';
 /** In place of a user id: the lines the system wrote on its own ("Hệ thống"). */
 export const AUDIT_SYSTEM_ACTOR = 'SYSTEM';
 
-/** The seven columns of the list, each of which sorts it (decided by the owner, 30/12/2026). */
-export const EAuditLogSort = {
-  OccurredAt: 'occurredAt',
-  Company: 'company',
-  Actor: 'actor',
-  Action: 'action',
-  Module: 'module',
-  ObjectType: 'objectType',
-  Subject: 'subject',
-} as const;
-
-export type EAuditLogSort = (typeof EAuditLogSort)[keyof typeof EAuditLogSort];
-
-export const EAuditLogSortDirection = { Asc: 'asc', Desc: 'desc' } as const;
-
-export type EAuditLogSortDirection =
-  (typeof EAuditLogSortDirection)[keyof typeof EAuditLogSortDirection];
-
 /** The actions whose badge warns (UC-02 step 2). */
 export const AUDIT_WARNING_ACTIONS: readonly EAuditAction[] = [
   EAuditAction.Delete,
@@ -47,106 +29,6 @@ export const AUDIT_WARNING_ACTIONS: readonly EAuditAction[] = [
   EAuditAction.TempLock,
   EAuditAction.EmergencyLock,
 ];
-
-/**
- * The names the list is sorted by, in Vietnamese, whatever the language of the screen (decided by
- * the owner, 30/12/2026). They are sort keys: what the screen shows comes from its locale files,
- * which a test of the frontend holds equal to these.
- */
-export const AUDIT_ACTION_SORT_NAMES: Record<EAuditAction, string> = {
-  [EAuditAction.Create]: 'Thêm',
-  [EAuditAction.Logout]: 'Đăng xuất',
-  [EAuditAction.Update]: 'Sửa',
-  [EAuditAction.Delete]: 'Xóa',
-  [EAuditAction.Post]: 'Ghi sổ',
-  [EAuditAction.Unpost]: 'Bỏ ghi sổ',
-  [EAuditAction.AmendPosted]: 'Sửa bút toán đã ghi sổ',
-  [EAuditAction.Reverse]: 'Đảo bút toán',
-  [EAuditAction.Cancel]: 'Hủy',
-  [EAuditAction.Approve]: 'Duyệt',
-  [EAuditAction.LockPeriod]: 'Khóa kỳ',
-  [EAuditAction.Reopen]: 'Mở lại',
-  [EAuditAction.LedgerMismatch]: 'Lệch sổ',
-  [EAuditAction.ChangePolicy]: 'Đổi chính sách',
-  [EAuditAction.ConfirmDifference]: 'Xác nhận chênh lệch',
-  [EAuditAction.Login]: 'Đăng nhập',
-  [EAuditAction.Export]: 'Xuất',
-  [EAuditAction.Print]: 'In',
-  [EAuditAction.RetentionPurge]: 'Xóa theo hạn lưu',
-  [EAuditAction.Reveal]: 'Hiện',
-  [EAuditAction.Rejected]: 'Bị từ chối',
-  [EAuditAction.BackupRestore]: 'Khôi phục sao lưu',
-  [EAuditAction.EmergencyLock]: 'Khóa khẩn',
-  [EAuditAction.TempLock]: 'Khóa tạm',
-  [EAuditAction.JobFailed]: 'Việc chạy hỏng',
-};
-
-/** The names of the modules, as the permission matrix shows them (decided by the owner, 31/12/2026). */
-export const AUDIT_MODULE_SORT_NAMES: Record<EAuditModule, string> = {
-  [EAuditModule.Fin01]: 'Quản trị hệ thống',
-  [EAuditModule.Fin01Hr]: 'Nhân viên, phòng ban',
-  [EAuditModule.Fin02]: 'Danh mục kế toán',
-  [EAuditModule.Fin03]: 'Danh bạ đối tác',
-  [EAuditModule.Fin04]: 'Kết nối hệ thống',
-  [EAuditModule.Fin13]: 'Bút toán và sổ cái',
-  [EAuditModule.Fin21]: 'Nhật ký và kiểm toán',
-};
-
-/** Until the BA answers issue #131: the names the screens of each module give their records. */
-export const AUDIT_OBJECT_TYPE_SORT_NAMES: Record<EAuditObjectType, string> = {
-  [EAuditObjectType.User]: 'Tài khoản người dùng',
-  [EAuditObjectType.AuditLog]: 'Nhật ký truy cập',
-  [EAuditObjectType.Session]: 'Phiên đăng nhập',
-  [EAuditObjectType.Company]: 'Pháp nhân',
-  [EAuditObjectType.CompanyDualRoleEvidence]: 'Văn bản cho phép kiêm nhiệm',
-  [EAuditObjectType.Role]: 'Vai trò',
-  [EAuditObjectType.RolePermission]: 'Ô quyền của vai trò',
-  [EAuditObjectType.UserCompanyRole]: 'Vai trò của người dùng',
-  [EAuditObjectType.Department]: 'Phòng ban',
-  [EAuditObjectType.Employee]: 'Hồ sơ nhân viên',
-  [EAuditObjectType.PayrollAccountRequest]: 'Đề nghị đổi tài khoản nhận lương',
-  [EAuditObjectType.Partner]: 'Đối tác',
-  [EAuditObjectType.PartnerAlias]: 'Tên gọi khác',
-  [EAuditObjectType.PartnerCodeChange]: 'Yêu cầu đổi mã',
-  [EAuditObjectType.PartnerGroup]: 'Nhóm đối tác',
-  [EAuditObjectType.PartnerBankAccount]: 'Tài khoản ngân hàng của đối tác',
-  [EAuditObjectType.PartnerImport]: 'Lượt nhập đối tác',
-  [EAuditObjectType.PartnerMergeSuggestion]: 'Gợi ý gộp đối tác',
-  [EAuditObjectType.PartnerCompanySetting]: 'Thiết lập đối tác theo pháp nhân',
-  [EAuditObjectType.Account]: 'Tài khoản kế toán',
-  [EAuditObjectType.JournalEntry]: 'Bút toán',
-  [EAuditObjectType.JournalEntryAttachment]: 'Liên kết tệp',
-  [EAuditObjectType.CashFlowLine]: 'Dòng lưu chuyển tiền',
-  [EAuditObjectType.BalanceDiscrepancy]: 'Dòng chênh lệch số dư',
-  [EAuditObjectType.BalanceReconciliationRun]: 'Lượt đối soát số dư',
-  [EAuditObjectType.DocumentNumberSequence]: 'Dãy số chứng từ',
-  [EAuditObjectType.PayrollImport]: 'Lượt nhập lương',
-  [EAuditObjectType.MisaExport]: 'Lượt xuất sang MISA',
-  [EAuditObjectType.FiscalYear]: 'Năm tài chính',
-  [EAuditObjectType.AccountingPeriod]: 'Kỳ kế toán',
-  [EAuditObjectType.MisaAccount]: 'Tài khoản MISA cũ',
-  [EAuditObjectType.Currency]: 'Loại tiền',
-  [EAuditObjectType.CashSource]: 'Nguồn tiền',
-  [EAuditObjectType.ExpenseItem]: 'Hạng mục chi phí',
-  [EAuditObjectType.Project]: 'Dự án',
-  [EAuditObjectType.ProjectSubItem]: 'Hạng mục dự án',
-  [EAuditObjectType.ApprovalRequest]: 'Yêu cầu xác nhận',
-  [EAuditObjectType.AccountingRegulation]: 'Chế độ kế toán',
-  [EAuditObjectType.AccountingPolicy]: 'Chính sách kế toán',
-  [EAuditObjectType.ControlSetting]: 'Tham số kiểm soát',
-  [EAuditObjectType.VoucherType]: 'Loại chứng từ',
-  [EAuditObjectType.VoucherAttachmentRule]: 'Quy định tệp gốc của loại chứng từ',
-  [EAuditObjectType.NumberingRule]: 'Quy tắc đánh số',
-  [EAuditObjectType.SampleEntry]: 'Định khoản mẫu',
-  [EAuditObjectType.DefaultAccount]: 'Tài khoản ngầm định',
-  [EAuditObjectType.ReportLine]: 'Chỉ tiêu báo cáo',
-  [EAuditObjectType.ReportLineAccount]: 'Tài khoản của chỉ tiêu báo cáo',
-  [EAuditObjectType.CashFlowMapping]: 'Bảng nối lưu chuyển tiền',
-  [EAuditObjectType.Screen]: 'Màn hình',
-  [EAuditObjectType.ScheduledJob]: 'Việc chạy theo lịch',
-  [EAuditObjectType.StoredFile]: 'Tệp đính kèm',
-  [EAuditObjectType.LoginAttempt]: 'Lượt đăng nhập',
-};
 
 /** The filters of the list; a filter left out filters nothing. */
 export interface IAuditLogQuery {
@@ -169,8 +51,6 @@ export interface IAuditLogQuery {
   /** The number of one line: every other filter is then left aside (filter 9). */
   seq?: string;
   source?: EAuditSource;
-  sort?: EAuditLogSort;
-  direction?: EAuditLogSortDirection;
 }
 
 /** One line of the list (UC-02 step 2). Its hash never leaves the backend. */

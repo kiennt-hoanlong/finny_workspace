@@ -1,4 +1,4 @@
-import { EAuditLogSort, EAuditLogSortDirection, EAuditModule } from '@finny/shared';
+import { EAuditModule } from '@finny/shared';
 import { describe, expect, it } from 'vitest';
 
 import { checkDays, getDefaultRange, readSeqText, toAuditLogQuery } from './filter-rules';
@@ -19,8 +19,6 @@ const FILTER: IAuditLogFilter = {
   subject: null,
   seq: null,
   source: null,
-  sort: EAuditLogSort.OccurredAt,
-  direction: EAuditLogSortDirection.Desc,
 };
 
 describe('getDefaultRange (FIN-21 UC-02 step 1)', () => {
@@ -86,8 +84,6 @@ describe('toAuditLogQuery', () => {
       limit: 50,
       from: '2027-01-06',
       to: '2027-01-12',
-      sort: 'occurredAt',
-      direction: 'desc',
     });
   });
 
@@ -103,7 +99,7 @@ describe('toAuditLogQuery', () => {
 
   it('sends the line number alone, with the order, when there is one', () => {
     expect(toAuditLogQuery({ ...FILTER, seq: '10245', module: EAuditModule.Fin13 }, TODAY)).toEqual(
-      { page: 1, limit: 50, seq: '10245', sort: 'occurredAt', direction: 'desc' },
+      { page: 1, limit: 50, seq: '10245' },
     );
   });
 });

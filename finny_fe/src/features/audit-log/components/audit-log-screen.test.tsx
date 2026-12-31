@@ -49,6 +49,7 @@ const detail: IAuditLogDetail = {
   values: [
     { key: 'code', before: 'DT00125', after: 'DT00125', isChanged: false },
     { key: 'paymentTermDays', before: 30, after: 45, isChanged: true },
+    { key: 'fiscalYear', before: 2026, after: 2027.5, isChanged: true },
   ],
   areValuesHidden: false,
   recordAccess: EAuditRecordAccess.Open,
@@ -112,8 +113,6 @@ describe('AuditLogScreen: the list (FIN-21 UC-02 steps 1 and 2)', () => {
       limit: '50',
       from: '2027-01-06',
       to: '2027-01-12',
-      sort: 'occurredAt',
-      direction: 'desc',
     });
     expect(screen.getByLabelText('Từ ngày')).toHaveValue('06/01/2027');
     expect(screen.getByLabelText('Đến ngày')).toHaveValue('12/01/2027');
@@ -169,17 +168,14 @@ describe('AuditLogScreen: the list (FIN-21 UC-02 steps 1 and 2)', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('sorts by a column going up, then down, from the first page (H17)', async () => {
-    const requests = renderScreen([removal, edit], { searchParams: '?page=2' });
-    const header = () => screen.getByRole('columnheader', { name: 'Thao tác' });
+  it('offers no column to sort by: the list comes newest first (decided 31/12/2026)', async () => {
+    const requests = renderScreen();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Thao tác' }));
-    await waitFor(() => expect(header()).toHaveAttribute('aria-sort', 'ascending'));
-    expect(lastOf(requests)).toMatchObject({ sort: 'action', direction: 'asc', page: '1' });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Thao tác' }));
-    await waitFor(() => expect(header()).toHaveAttribute('aria-sort', 'descending'));
-    expect(lastOf(requests)).toMatchObject({ sort: 'action', direction: 'desc' });
+    await screen.findByRole('table');
+    expect(screen.getAllByRole('columnheader')).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: 'Thao tác' })).not.toBeInTheDocument();
+    expect(lastOf(requests)).not.toHaveProperty('sort');
+    expect(lastOf(requests)).not.toHaveProperty('direction');
   });
 
   it('shows the table in English with the names of the action and the module (H71)', async () => {
@@ -258,7 +254,6 @@ describe('AuditLogScreen: the filters (table "Điều kiện lọc nhật ký")'
   it('drops a typed filter once its box is emptied and left (H36)', async () => {
     const requests = renderScreen([edit], { searchParams: '?traceId=7f3a9c21' });
     await screen.findByRole('table');
-    await openMore();
 
     await userEvent.clear(screen.getByLabelText('Mã truy vết'));
     await userEvent.tab();
@@ -360,6 +355,29 @@ describe('AuditLogScreen: the filters (table "Điều kiện lọc nhật ký")'
     expect(screen.queryByText(/Kết quả của lần lọc trước/)).not.toBeInTheDocument();
   });
 
+  it('opens "Bộ lọc khác" by itself when the address sets one of its filters (E38)', async () => {
+    renderScreen([edit], { searchParams: '?seq=10245' });
+    await screen.findByRole('table');
+
+    expect(screen.getByRole('button', { name: /Bộ lọc khác/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByLabelText('Số thứ tự')).toHaveValue('10245');
+  });
+
+  it('drops from the address a line number, a page and a line that are no numbers (R22)', async () => {
+    const requests = renderScreen([edit], { searchParams: '?seq=abc&page=0&line=-3' });
+    await screen.findByRole('table');
+
+    expect(lastOf(requests)).toMatchObject({ page: '1', from: '2027-01-06' });
+    expect(lastOf(requests)).not.toHaveProperty('seq');
+    expect(screen.getByRole('button', { name: /Bộ lọc khác/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
   it('puts every filter back to the seven days with "Xóa lọc" (H33)', async () => {
     const requests = renderScreen([edit], {
       searchParams: '?from=2026-12-01&to=2026-12-31&module=FIN-13&subject=DT&page=3',
@@ -374,8 +392,6 @@ describe('AuditLogScreen: the filters (table "Điều kiện lọc nhật ký")'
         limit: '50',
         from: '2027-01-06',
         to: '2027-01-12',
-        sort: 'occurredAt',
-        direction: 'desc',
       }),
     );
     expect(screen.getByLabelText('Từ ngày')).toHaveValue('06/01/2027');
@@ -415,6 +431,10 @@ describe('AuditLogScreen: one line (step 5, A2 to A4, E5)', () => {
     expect(changed).toHaveAttribute('data-changed', 'true');
     expect(within(changed).getByText('Có thay đổi')).toBeInTheDocument();
     expect(values.getByText('code').closest('tr')).not.toHaveAttribute('data-changed');
+    // A number shows as stored: not grouped, not rounded.
+    const year = values.getByText('fiscalYear').closest('tr') as HTMLElement;
+    expect(within(year).getByText('2026')).toBeInTheDocument();
+    expect(within(year).getByText('2027.5')).toBeInTheDocument();
   });
 
   it('shows the sentence in place of values the viewer may not see, and dims "Mở bản ghi" (E5, A3)', async () => {

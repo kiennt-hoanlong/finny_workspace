@@ -1,5 +1,4 @@
 import {
-  AUDIT_OBJECT_TYPE_SORT_NAMES,
   composePermissionCode,
   EAuditAction,
   EAuditModule,
@@ -23,7 +22,7 @@ import { PermissionsService } from '../access-control/permissions.service';
 import {
   assertAuditLogQuery,
   composeAuditLogConditions,
-  composeAuditLogOrder,
+  AUDIT_LOG_ORDER,
 } from './audit-log-query.rules';
 import { findSubjectLabel, subjectExists } from './audit-subject.lookup';
 import { composeAuditValueRows } from './audit-values.rules';
@@ -104,7 +103,7 @@ export class AuditLogReadService {
       LEFT JOIN "companies" c ON c."id" = a."companyId"
       LEFT JOIN "users" u ON u."id" = a."actorId"
       WHERE ${where}
-      ORDER BY ${composeAuditLogOrder(query.sort, query.direction)}
+      ORDER BY ${AUDIT_LOG_ORDER}
       LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}`;
     const [{ total }] = await this.prisma.$queryRaw<[{ total: bigint }]>`
       SELECT COUNT(*) AS "total" FROM "audit_logs" a WHERE ${where}`;
@@ -137,7 +136,7 @@ export class AuditLogReadService {
       ORDER BY fold_search_text(u."name"), u."id"`;
     const kinds = await this.prisma.$queryRaw<{ objectType: string }[]>`
       SELECT t AS "objectType"
-      FROM unnest(${Object.keys(AUDIT_OBJECT_TYPE_SORT_NAMES)}::text[]) AS t
+      FROM unnest(${Object.values(EAuditObjectType)}::text[]) AS t
       WHERE EXISTS (SELECT 1 FROM "audit_logs" a WHERE a."objectType" = t)`;
     return {
       companies: companies.map((company) => ({

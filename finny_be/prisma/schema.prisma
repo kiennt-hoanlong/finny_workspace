@@ -840,7 +840,6 @@ model AuditLog {
   @@index([action, occurredAt])
   @@index([objectType, occurredAt])
   @@index([source, occurredAt])
-  @@index([objectLabel, seq])
   @@index([relatedCompanyIds], type: Gin)
   @@map("audit_logs")
 }
