@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Readable, Writable } from 'node:stream';
 import { EStoredFilePurpose } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -16,10 +17,15 @@ const KEY_PATTERN =
 /** Files of FIN-01 kept before the FIN-13 purposes, so with none: their own folders. */
 export const BANK_DOCUMENT_FOLDER = 'BANK_DOCUMENT';
 export const COMPANY_EVIDENCE_FOLDER = 'COMPANY_EVIDENCE';
+/** FIN-21 UC-04: the file of an audit log export, kept a day for whoever asked for it. */
+export const AUDIT_EXPORT_FOLDER = 'AUDIT_EXPORT';
 
 /** What a file is for, which names its folder in the store. */
 export type TStorageFolder =
-  EStoredFilePurpose | typeof BANK_DOCUMENT_FOLDER | typeof COMPANY_EVIDENCE_FOLDER;
+  | EStoredFilePurpose
+  | typeof BANK_DOCUMENT_FOLDER
+  | typeof COMPANY_EVIDENCE_FOLDER
+  | typeof AUDIT_EXPORT_FOLDER;
 
 /** `FISCAL_YEAR_DOCUMENT` is kept under `fiscal-year-document/`. */
 const folderName = (folder: TStorageFolder): string => folder.toLowerCase().replaceAll('_', '-');
@@ -53,6 +59,16 @@ export class FileStorageService {
     const key = `${folderPrefix(folder)}${randomUUID()}`;
     await this.store.write(key, bytes);
     return key;
+  }
+
+  /** A file written as it is made: the key to read it with, and where to write it. */
+  openWrite(folder: TStorageFolder): { key: string; stream: Writable } {
+    const key = `${folderPrefix(folder)}${randomUUID()}`;
+    return { key, stream: this.store.openWrite(key) };
+  }
+
+  openRead(key: string): Readable {
+    return this.store.openRead(this.checked(key));
   }
 
   async read(key: string): Promise<Buffer> {

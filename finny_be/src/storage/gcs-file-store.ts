@@ -1,3 +1,4 @@
+import { Readable, Writable } from 'node:stream';
 import { Bucket, Storage } from '@google-cloud/storage';
 import { PassThroughClient } from 'google-auth-library';
 import { IFileStore } from './file-store';
@@ -24,6 +25,19 @@ export class GcsFileStore implements IFileStore {
   async read(key: string): Promise<Buffer> {
     const [bytes] = await this.bucket.file(key).download();
     return bytes;
+  }
+
+  openWrite(key: string): Writable {
+    return this.bucket.file(key).createWriteStream({
+      resumable: false,
+      contentType: 'application/octet-stream',
+      // A key already there is refused, never overwritten.
+      preconditionOpts: { ifGenerationMatch: 0 },
+    });
+  }
+
+  openRead(key: string): Readable {
+    return this.bucket.file(key).createReadStream();
   }
 
   async remove(key: string): Promise<void> {

@@ -74,6 +74,7 @@ model User {
   formerEmployees           Employee[]                @relation("EmployeeFormerUser")
   storedFilesUploaded       StoredFile[]              @relation("StoredFileUploadedBy")
   auditLogs                 AuditLog[]
+  auditExports              AuditExport[]
   adminCommandRuns          AdminCommandRun[]
 
   // FIN-03
@@ -281,6 +282,7 @@ model Company {
   payrollRequestsToApprove PayrollAccountRequest[]
   monthlyReportRuns        MonthlyReportRun[]
   auditLogs                AuditLog[]
+  auditExports             AuditExport[]
 
   // FIN-03
   /// The partners that stand for this company: several until they are merged (QT-06 b).
@@ -841,6 +843,47 @@ model AuditLog {
   @@index([objectLabel, seq])
   @@index([relatedCompanyIds], type: Gin)
   @@map("audit_logs")
+}
+
+enum AuditExportStatus {
+  PENDING
+  RUNNING
+  READY
+  FAILED
+}
+
+/// One "Xuất Excel" of the screen "Nhật ký truy cập" (FIN-21 UC-04). The file is written in the
+/// background, then taken by whoever asked for it; the line "Xuất" of the audit log is written
+/// when it is first taken (`deliveredAt`). The 02:00 job removes an export a day after it was
+/// asked for, with its file.
+model AuditExport {
+  id             String            @id @default(uuid())
+  requestedById  String
+  requestedBy    User              @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+  /// Gone with its account or its company: an export is kept a day, never a record to keep.
+  /// The working company of whoever asked: where the cells are read, and the company of the line.
+  companyId      String
+  company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// The filters of the list, as asked.
+  filter         Json
+  /// No line after this one is taken, so the file holds what the dialog announced.
+  upToSeq        Int
+  status         AuditExportStatus @default(PENDING)
+  rowCount       Int?
+  /// Where the file is in the store, from the moment writing starts.
+  storageKey     String?
+  fileName       String?           @db.VarChar(120)
+  idempotencyKey String?           @db.VarChar(100)
+  createdAt      DateTime          @default(now())
+  /// Moved on while the file is written: an export whose beat stopped has failed.
+  heartbeatAt    DateTime?
+  finishedAt     DateTime?
+  deliveredAt    DateTime?
+
+  // NULLs never collide: binds only the exports that carry a key.
+  @@unique([requestedById, idempotencyKey])
+  @@index([status, createdAt])
+  @@map("audit_exports")
 }
 
 /// The single row that hands out the next `seq` of the audit log and remembers the last hash.
