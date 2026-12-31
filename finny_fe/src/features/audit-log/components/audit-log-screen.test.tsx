@@ -378,7 +378,7 @@ describe('AuditLogScreen: the filters (table "Điều kiện lọc nhật ký")'
     expect(screen.getByLabelText('Số thứ tự')).toHaveValue('10245');
   });
 
-  it('drops from the address a line number, a page and a line that are no numbers (R22)', async () => {
+  it('takes no line number, page or line that is no number from the address (R22)', async () => {
     const requests = renderScreen([edit], { searchParams: '?seq=abc&page=0&line=-3' });
     await screen.findByRole('table');
 

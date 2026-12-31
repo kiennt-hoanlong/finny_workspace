@@ -44,7 +44,10 @@ const FILTER_ACTIONS = Object.values(EAuditAction).filter(
 export const AuditLogFilters = ({ drafts }: { drafts: IAuditLogDrafts }) => {
   const { t } = useTranslation(['auditLog', 'common']);
   const [params, setParams] = useAuditLogParams();
-  const [isMoreOpen, setIsMoreOpen] = useState(() => hasMoreFilters(params));
+  const hasMore = hasMoreFilters(params);
+  const [isMoreOpen, setIsMoreOpen] = useState(hasMore);
+  // A filter of the panel that is set opens it, however the address came to hold it.
+  if (hasMore && !isMoreOpen) setIsMoreOpen(true);
   const { data: options, failure, retry } = useKeptRead(useAuditLogFilterOptionsQuery());
   const { actionName, moduleName, objectTypeName, sourceName } = useAuditLabels();
   const { days, daysCheck } = drafts;

@@ -11,7 +11,7 @@ import type { IAuditLogFilter } from './filter-rules';
 
 /** A whole number above zero; anything else in the address counts as not given. */
 const parseAsCount = createParser({
-  parse: (text) => (/^[1-9]\d{0,8}$/.test(text) ? Number(text) : null),
+  parse: (text) => (/^0*[1-9]\d{0,9}$/.test(text) ? Number(text) : null),
   serialize: String,
 });
 

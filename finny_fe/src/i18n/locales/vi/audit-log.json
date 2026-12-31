@@ -4,12 +4,10 @@
   "hint": "Muốn xem mọi thay đổi của một đối tác hay tài khoản kế toán, có thể mở bản ghi đó, phần Lịch sử thay đổi",
   "list": {
     "title": "Dòng nhật ký",
-    "newestFirst": "Mới nhất ở trên",
     "noMatch": "Không tìm thấy kết quả phù hợp",
     "previous": "Kết quả của lần lọc trước",
     "previousRange": "Kết quả của lần lọc trước, {{from}} – {{to}}",
-    "total": "Tổng số: {{total}}",
-    "sortBy": "Sắp xếp theo {{column}}"
+    "total": "Tổng số: {{total}}"
   },
   "column": {
     "occurredAt": "Thời điểm",
