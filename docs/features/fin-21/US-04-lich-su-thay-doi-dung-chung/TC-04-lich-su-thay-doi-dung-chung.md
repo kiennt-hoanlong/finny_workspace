@@ -31,7 +31,7 @@ Mốc tính theo quyết định D1 của plan.md: một dòng nhật ký làm �
 | Điều hướng | Khung ở màn Nhật ký: tải lại, Back, Forward, mở thẳng; năm màn cũ | 4/4 cách tới của khung; năm màn cũ do hồi quy giữ | E22; hồi quy TC-06 H40, TC-07 H35, TC-08 H52, TC-09 H85 |
 | Bàn phím và tiêu điểm | Mốc mở được (Enter, Space, Tab); khung bên phải (Esc, tiêu điểm khi mở và đóng); ô ngày (Enter, rời ô) | 3/3 | E11, E20, H13; hồi quy TC-06 E90 |
 | Trạng thái đổi khi trang đang mở | Phiên hết, mất quyền, đổi pháp nhân ở tab khác, bản ghi bị người khác sửa × "Xem thêm", đổi dòng, không làm gì | 4/4 hàng | R20, R17, E17, E08 |
-| Tương tác với phần khác | Bảng ảnh hưởng ở plan.md: 6 màn đang dùng, 2 story FIN-21 | 8/8 dòng có case hoặc hồi quy | E37, H12; bộ hồi quy; case liên story đề xuất ở plan.md |
+| Tương tác với phần khác | Bảng ảnh hưởng ở plan.md: 6 màn đang dùng, lịch sử riêng của bút toán và kỳ, tab Lượt đăng nhập, FIN-03, phần ghi nhật ký, 2 story FIN-21 | 11/11 dòng có case liên story hoặc mã case cũ chạy lại | Nhóm Liên story: H17, H18, H19, E37 đến E42, R21; bộ hồi quy |
 | Thành phần của màn hình | Khung lịch sử ở màn Nhật ký (năm lớp); vùng bảng so sánh trong mốc ở năm màn cũ | Lớp 0 đến 4 của khung; lớp 0, 3, 4 của vùng mới | H16, E19, H12, H13, H07, E10 |
 | Trạng thái của giao diện | Khung: đang tải, có dữ liệu, trống (E1, E2), lỗi tải, "Xem thêm" lỗi, đang tải thêm | 6/6 | E23, H12, R01, R19; hồi quy TC-06 E34 |
 | Dữ liệu đang nhập dở | Không có: hai ô ngày là ô lọc, không phải biểu mẫu; không có lệnh ghi nên không dùng `useFormLeave`, `LeaveGuard` | — | — |
@@ -53,7 +53,7 @@ Mốc tính theo quyết định D1 của plan.md: một dòng nhật ký làm �
 | Ngoài phạm vi | Màn Nhật ký, chi tiết dòng, nút "Mở bản ghi" (A3, A4), câu "Bản ghi đã bị xóa nên không mở được…", mục menu, câu E1 của UC-02 | — | US-02 |
 | Ngoài phạm vi | "Hệ thống (đồng bộ Lark)": việc chạy nền của kết nối | — | FIN-04 chưa có trong code (TASK-1404); US-16 |
 | Ngoài phạm vi | Trình duyệt Edge, Safari | — | Chủ dự án chỉ cam kết Chrome |
-| Câu hỏi mở | Q1 đến Q4 ở plan.md, mục Câu hỏi cho BA (đã gửi session điều phối, chưa có số issue). Issue #131: tên tiếng Việt của trường, trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc | — | Chờ trả lời; không chặn `/work` |
+| Câu hỏi mở | Q1 đến Q4 ở plan.md, mục Câu hỏi cho BA (đã gửi session điều phối, chưa có số issue). Issue #131: tên tiếng Việt của trường, trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc. Issue #137: phần Lịch sử thay đổi có giữ tên bản ghi lúc ghi như cột Bản ghi bị tác động của màn Nhật ký không; trong lúc chờ hiện tên hiện tại theo dòng 62 của bảng đối chiếu | — | Chờ trả lời; không chặn `/work` |
 
 ## Đối chiếu từng câu của đặc tả
 
@@ -215,7 +215,7 @@ Câu của QT "Quản trị viên đồng thời giữ vai trò Quản lý hoặ
 | H16 | UI, lớp 0 | Mở khung ở 1440 với bản ghi có 3 mốc. Kiểm: app thật | Khung nằm bên phải, phủ một phần màn Nhật ký; có đủ tiêu đề, hai ô ngày, dòng đếm, bảng mốc năm cột, nút "Đóng"; bố cục bảng mốc giống thẻ lịch sử của khung Figma 823:12096 | PENDING | |
 | E18 | A3 | Bản ghi đã xóa; trong khung nhập khoảng ngày không chứa ngày xóa nhưng có mốc khác. Kiểm: test frontend | Câu A3 vẫn hiện; danh sách chỉ gồm mốc trong khoảng ngày | PENDING | |
 | E19 | UI, lớp 2 | Mở khung lần đầu; đóng rồi mở lại sau khi đã lọc ngày và mở một mốc. Kiểm: test frontend | Mỗi lần mở: hai ô ngày trống, 20 mốc mới nhất, không mốc nào đang mở, không còn câu báo của lần trước; dữ liệu được đọc lại | PENDING | |
-| E20 | UI, Esc | Khung đang mở, tiêu điểm ở ô Từ ngày; nhấn Esc; nhấn Esc lần nữa. Kiểm: test frontend, app thật | Esc thứ nhất chỉ đóng khung lịch sử, chi tiết dòng nhật ký vẫn mở; Esc thứ hai theo cách đóng chi tiết của US-02 | PENDING | |
+| E20 | UI, Esc | Khung đang mở, tiêu điểm ở ô Từ ngày; nhấn Esc; nhấn Esc lần nữa. Kiểm: test frontend, app thật | Esc thứ nhất chỉ đóng khung lịch sử; vùng chi tiết dòng và bảng so sánh dưới danh sách (khung Figma 1667:211141 của US-02) vẫn hiện; Esc thứ hai không đóng thêm gì | PENDING | |
 | E21 | UI | Khung đang mở cho phòng ban A, đã lọc ngày; mở chi tiết dòng của người dùng B và bấm "Xem lịch sử bản ghi". Kiểm: test frontend | Khung đổi sang lịch sử của B: tiêu đề của B, hai ô ngày trống, mốc của B; không mốc nào của A còn lại | PENDING | |
 | E22 | UI, điều hướng | Khung đang mở: tải lại trang; mở lại khung rồi bấm Back, Forward; dán địa chỉ của màn Nhật ký vào tab mới. Kiểm: app thật, test frontend | Tải lại và tab mới: màn Nhật ký hiện, khung đóng (D7); Back rời màn Nhật ký như khi chưa mở khung, Forward quay lại với khung đóng; không màn nào hiện mốc cũ từ bộ nhớ | PENDING | |
 | E23 | UI, mạng chậm | Máy chủ trả lời chậm 3 giây: mở khung của bản ghi A, ngay sau đó mở khung của bản ghi B. Kiểm: test frontend | Trong lúc chờ khung hiện dấu chờ; khi có trả lời chỉ hiện mốc của B dưới tiêu đề của B, mốc của A không hiện dưới tiêu đề của B | PENDING | |
@@ -232,19 +232,35 @@ Câu của QT "Quản trị viên đồng thời giữ vai trò Quản lý hoặ
 | E34 | Responsive | Hộp lịch sử của phòng ban, bề rộng 1440, có mốc đang mở. Kiểm: app thật | Khớp khung Figma 824:15244 ở phần đã vẽ; hộp cuộn được tới nút "Đóng" | PENDING | |
 | E35 | Responsive | Như E34 ở bề rộng 768. Kiểm: app thật | Không vỡ: hộp nằm gọn trong cửa sổ, bảng cuộn ngang trong hộp | PENDING | |
 | E36 | Responsive | Như E34 ở bề rộng 375. Kiểm: app thật | Không vỡ: như E35; cuộn được tới nút "Đóng" | PENDING | |
-| E37 | Tương tác với phần khác | Kế toán mở Hệ thống tài khoản, chọn một tài khoản đã sửa hai lần. Kiểm: test frontend (`accounts-versions.test.tsx`, `account-view.test.ts`) | Danh sách lịch sử trong khung chi tiết tài khoản vẫn hiện từng lần sửa với thời điểm, người thao tác và nội dung như trước story; không lỗi đọc dữ liệu do đổi hình dạng trả lời | PENDING | |
+| E37 | Liên story, FIN-02 US-01 | Kế toán mở Hệ thống tài khoản, chọn một tài khoản đã sửa hai lần. Kiểm: test frontend (`accounts-versions.test.tsx`, `account-view.test.ts`) | Danh sách lịch sử trong khung chi tiết tài khoản vẫn hiện từng lần sửa với thời điểm, người thao tác và nội dung như trước story; không lỗi đọc dữ liệu do đổi hình dạng trả lời | PENDING | |
 | R19 | UI, lỗi tải, MSG-CHUNG-35 | Mở khung khi route mới trả 500; khi mất kết nối; khi trình duyệt ngoại tuyến; rồi đọc được 20 mốc và "Xem thêm" bị lỗi; bấm "Tải lại" mỗi lần. Kiểm: test frontend | Lỗi lúc mở: trong khung hiện câu lỗi (mất kết nối: MSG-CHUNG-35) kèm nút "Tải lại", danh sách nhật ký phía sau vẫn nguyên; "Xem thêm" lỗi: 20 mốc đã có còn nguyên, câu lỗi và "Tải lại" nằm dưới; "Tải lại" làm lại đúng lần đọc vừa lỗi | PENDING | |
 | R20 | Phiên hết | Khung đang mở; phiên bị kết thúc ở máy chủ; bấm "Xem thêm". Kiểm: test frontend | Về màn đăng nhập kèm câu báo của cơ chế chung; không mốc nào được tải thêm | PENDING | |
 
+### Liên story: ảnh hưởng lên story và phân hệ khác
+
+Case của nhóm này kiểm phần story sửa có làm hỏng nơi khác không. Case cũ cần chạy lại chỉ dẫn mã ở mục Hồi quy; file TC của story trước không bị sửa.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H17 | Liên story, FIN-01 US-06, US-07, US-08, US-09 | Trên app thật, lần lượt ở năm màn (thẻ lịch sử người dùng, pháp nhân, hồ sơ nhân viên; hộp lịch sử phòng ban, vai trò): mở phần lịch sử của bản ghi có hơn 20 mốc, bấm "Xem thêm", mở một bảng so sánh, rồi quay về thẻ thông tin hoặc bấm "Đóng". Kiểm: app thật, `history-pages.test.tsx` | Cả năm màn hiện mốc gom theo lần thao tác, "Xem thêm" và bảng so sánh chạy; phần còn lại của màn không đổi: thẻ thông tin, nút Sửa, dòng đang chọn trên cây phòng ban và vai trò đang xem giữ nguyên sau khi đóng | PENDING | |
+| H18 | Liên story, FIN-21 US-02; FIN-01 US-07 | Kế toán trưởng có Xem FIN-01-HR: ở màn Nhật ký mở dòng sửa một phòng ban, bấm "Xem lịch sử bản ghi", "Đóng", rồi "Mở bản ghi" và mở hộp Lịch sử thay đổi ở cây phòng ban. Kiểm: app thật, e2e so hai route | Hai nơi cùng số mốc, cùng thứ tự, cùng giá trị; sau "Đóng", danh sách, bộ lọc, vùng chi tiết dòng của màn Nhật ký như trước khi mở khung | PENDING | |
+| H19 | Liên story, FIN-21 US-01, US-02; FIN-01 US-09 | Một dòng đổi số CCCD của hồ sơ nhân viên: xem ở vùng chi tiết dòng của màn Nhật ký, ở khung lịch sử, ở thẻ lịch sử của hồ sơ. Kiểm: e2e, app thật | Ba nơi cùng một dạng che 4 chữ số cuối; không nơi nào có nút "Hiện"; nút "Hiện" ở hồ sơ nhân viên vẫn chạy và vẫn ghi một dòng Hiện | PENDING | |
+| E38 | Liên story, FIN-13; FIN-02 US-05 | Mở một bút toán đã sửa sau ghi sổ và xem lịch sử sửa bút toán; mở lịch sử khóa và mở lại của một kỳ. Kiểm: `journal-entry-reads`, `journal-amend`, `period-locks` e2e, `journal-entry-detail.test.tsx`, app thật | Hai lịch sử riêng này hiện như trước story: route `:id/history` của bút toán và của kỳ không đổi trả lời | PENDING | |
+| E39 | Liên story, FIN-01 US-08 | Ở tab Lượt đăng nhập của Rà soát quyền: lọc khoảng ngày đúng, rồi khoảng ngày ngược. Kiểm: test frontend của `access-review`, app thật | Bộ lọc ngày của tab chạy như TC-08 E106: kiểu khoảng ngày dùng chung ở `src/lib` không bị story làm đổi | PENDING | |
+| E40 | Liên story, FIN-03 US-01, US-07 | Mở trang chi tiết một đối tác, bấm "Hiện" một số; rồi Kế toán trưởng mở khung lịch sử của đối tác đó từ màn Nhật ký. Kiểm: `partner-audit.e2e-spec.ts`, app thật | Trang đối tác và nút "Hiện" như trước; khung hiện các mốc của chính đối tác, số của đối tác Cá nhân ở dạng che, không lỗi; mốc của bản ghi con của đối tác chưa có cho tới US-05 | PENDING | |
+| E41 | Liên story, FIN-01 US-01 | Chạy phép kiểm chuỗi mã kiểm tra của nhật ký; mở lịch sử ở sáu màn và ở khung; chạy lại phép kiểm. Kiểm: `audit-log.e2e-spec.ts` | Chuỗi vẫn khớp; số dòng và mã kiểm tra dòng cuối không đổi: phần đọc lịch sử không ghi và không sửa dòng nhật ký | PENDING | |
+| E42 | Liên story, FIN-01 US-13 | Chạy test "every page after login"; phiên bị kết thúc rồi điều hướng tới màn Nhật ký và tới năm màn có lịch sử. Kiểm: `router.session.test.tsx` | Mọi trang có phần lịch sử vẫn nằm dưới `SessionGate`; phiên hết thì về màn đăng nhập kèm câu báo, không trang nào hiện mốc cũ | PENDING | |
+| R21 | Liên story, FIN-01 US-03, US-16 | Với từng route trong sáu route chi tiết: người không có ô Xem của phân hệ đó gọi route; mở thẳng đường dẫn của trang. Kiểm: e2e sáu route | Mỗi route vẫn từ chối đúng mã như trước story, không trả mốc nào và ghi đúng một dòng Bị từ chối; cách xử lý mở thẳng đường dẫn của US-16 không đổi | PENDING | |
+
 ## Hồi quy
 
-Story sửa thành phần dùng chung, nên các case lịch sử đang PASS ở FIN-01 phải chạy lại ở `/release`. Không case nào mang mã TASK-1384: các case 20 mốc và "Xem thêm" ghi mã TASK-1358 và issue #129.
+Story sửa thành phần dùng chung, nên các case lịch sử đang PASS ở FIN-01 phải chạy lại ở `/release`. Theo lời dặn của chủ dự án ngày 31/12/2026, case mới ghi ở file này, file TC của các story trước không bị sửa. Không case nào mang mã TASK-1384: các case 20 mốc và "Xem thêm" ghi mã TASK-1358 và issue #129.
 
-| File TC | Case chạy lại | Case phải sửa kết quả mong đợi (lý do ở plan.md, mục Bug QC và hành vi đang có) |
+| File TC (không sửa) | Case chạy lại, kết quả ghi ở báo cáo của story này | Case cũ không chạy lại vì đặc tả mới đổi kết quả mong đợi; thay bằng case của file này |
 | --- | --- | --- |
-| `fin-01/US-06-quan-ly-nguoi-dung/TC-06-quan-ly-nguoi-dung.md` | H33, H35, H36, H37, H38, H39, H40, H42, H46, H63, E23 đến E30, E32, E34 đến E37, E40, E51, E89, E90, R23 đến R26, R29, R31, R32, R33, R53 | H34 (ba dòng thành một mốc ba dòng tóm tắt); E33 (câu E1); E39 (đếm theo lần thao tác); E38 nếu số mốc đổi theo D1 |
-| `fin-01/US-07-phap-nhan-va-phong-ban/TC-07-phap-nhan-va-phong-ban.md` | H20, H28, H29, H33, H34, H35, H122, E25, E26, E27, E31, R32, R40, R41, R45 | E28 (câu E1) |
+| `fin-01/US-06-quan-ly-nguoi-dung/TC-06-quan-ly-nguoi-dung.md` | H33, H35, H36, H37, H38, H39, H40, H42, H46, H63, E23 đến E30, E32, E34 đến E37, E40, E51, E89, E90, R23 đến R26, R29, R31, R32, R33, R53 | H34: thay bằng H04; E33: thay bằng R01; E39: thay bằng H06, E06 |
+| `fin-01/US-07-phap-nhan-va-phong-ban/TC-07-phap-nhan-va-phong-ban.md` | H20, H28, H29, H33, H34, H35, H122, E25, E26, E27, E31, R32, R40, R41, R45 | E28: thay bằng R01 |
 | `fin-01/US-08-vai-tro-ma-tran-quyen-va-ra-soat/TC-08-vai-tro-ma-tran-quyen-va-ra-soat.md` | H49 đến H52, E79, E80, E82, E83, E84, E88, E90, E91, E95, E101, R42, R43, R44, R46, R48 | Không có |
-| `fin-01/US-09-ho-so-nhan-vien-va-nghi-viec/TC-09-ho-so-nhan-vien-va-nghi-viec.md` | H33, H81, H84, H85, H103, E74, E75, E76, E88, R78, R79, R84 | E77 (câu E1) |
+| `fin-01/US-09-ho-so-nhan-vien-va-nghi-viec/TC-09-ho-so-nhan-vien-va-nghi-viec.md` | H33, H81, H84, H85, H103, E74, E75, E76, E88, R78, R79, R84 | E77: thay bằng R01 |
 | `fin-01/TC-lien-story.md` | X1, X8 | Không có |
-| Test tự động | `user-history.e2e-spec.ts`, phần lịch sử của `companies`, `departments`, `employees`, `roles`, `accounts`, `prior-leavers` e2e; `record-history-panel.test.tsx`, `history-pages.test.tsx`, `fin02-reads.test.tsx`, `refused-screens.test.tsx`, `router.session.test.tsx` | Các khẳng định "mỗi trường một dòng" và câu E1 cũ |
+| Test tự động | `user-history.e2e-spec.ts`, phần lịch sử của `companies`, `departments`, `employees`, `roles`, `accounts`, `prior-leavers` e2e; `record-history-panel.test.tsx`, `history-pages.test.tsx`, `fin02-reads.test.tsx`, `refused-screens.test.tsx`, `router.session.test.tsx` | Khẳng định "mỗi trường một dòng" và câu E1 cũ trong code test được sửa ở `/work` |

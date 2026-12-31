@@ -12,7 +12,7 @@
 | 6 | Frontend dùng chung: schema zod, bảng mốc gom theo lần thao tác, mở bảng so sánh tại chỗ, câu MSG-CHUNG-56, câu E1, bàn phím, cây truy cập | E04, E07, E10, E11, E12, E13, R01 | `finny_fe/src/lib/schemas.ts`, `finny_fe/src/features/record-history/` |
 | 7 | Sáu nơi dùng: năm hàm `history-format.ts`, `account-view.ts`; chữ tiếng Việt và tiếng Anh | E27, E37 | `finny_fe/src/features/{user,role,company,department,employee}/history-format.ts`, `features/account/account-view.ts`, `finny_fe/src/i18n/locales/{vi,en}/*.json` |
 | 8 | Khung lịch sử ở màn Nhật ký: nút "Xem lịch sử bản ghi", khung bên phải, `api.ts`, `queries.ts`, hook; câu A3 | H12, H13, H16, E17, E18, E19, E20, E21, E22, E23, E24, R02, R03, R17, R18, R19, R20 | feature nhật ký của US-02 (`finny_fe/src/features/audit-log/`, tên theo plan của US-02) |
-| 9 | Hồi quy: sửa kết quả mong đợi của các case FIN-01 bị đổi, chạy lại danh sách ở mục Hồi quy của file TC | Hồi quy | `docs/features/fin-01/US-06…US-09/TC-*.md`, test đang có |
+| 9 | Liên story và hồi quy: chạy nhóm Liên story và danh sách ở mục Hồi quy của file TC; sửa test tự động đang có theo hợp đồng mới; không sửa file TC của story trước | H17, H18, H19, E38, E39, E40, E41, E42, R21 | test đang có của FIN-01, FIN-02, FIN-03, FIN-13 |
 | 10 | `/release`: ba bề rộng, hai ngôn ngữ, Chrome | E28, E29, E30, E31, E32, E33, E34, E35, E36 | thư mục `artifacts/` của story |
 
 Thứ tự phụ thuộc: việc 5 và 8 cần route đọc nhật ký, chi tiết dòng và bảng nhãn trường của US-02; việc 3 cần cách đọc số che của US-01. Hai story đó chưa vào `develop` thì cherry-pick theo `git-workflow.md`.
@@ -59,13 +59,13 @@ sequenceDiagram
 
 Chỗ ghi **cần duyệt** là chỗ chủ dự án phải chốt trước `/work`.
 
-- **D1, cần duyệt.** Một mốc là một dòng nhật ký (một lần thao tác trên một bản ghi), không còn là một trường đã đổi. Giữ bảng năm cột của Figma 823:12096 (Thời điểm, Người thao tác, Việc, Trước, Sau); lần thao tác đổi nhiều trường thì các trường xếp thành nhiều dòng trong cùng một mốc. Lý do: UC-03 bước 2 ghi "tóm tắt các trường đã đổi" cho mỗi mốc và bước 3 mở bảng so sánh của một mốc; A1 đếm 20 mốc. Hệ quả: số mốc của năm màn FIN-01 giảm, đổi kết quả mong đợi của TC-06 H34, E39. Phương án khác: giữ mỗi trường một dòng, bấm dòng nào cũng mở bảng so sánh của lần thao tác đó (không đổi hành vi đã qua QC, nhưng "20 mốc" lệch nghĩa với đặc tả). Đang hỏi BA ở Q1.
+- **D1, cần duyệt.** Một mốc là một dòng nhật ký (một lần thao tác trên một bản ghi), không còn là một trường đã đổi. Giữ bảng năm cột của Figma 823:12096 (Thời điểm, Người thao tác, Việc, Trước, Sau); lần thao tác đổi nhiều trường thì các trường xếp thành nhiều dòng trong cùng một mốc. Lý do: UC-03 bước 2 ghi "tóm tắt các trường đã đổi" cho mỗi mốc và bước 3 mở bảng so sánh của một mốc; A1 đếm 20 mốc. Hệ quả: số mốc của năm màn FIN-01 giảm; TC-06 H34, E39 không chạy lại, thay bằng H04, H06, E06 của file TC này. Phương án khác: giữ mỗi trường một dòng, bấm dòng nào cũng mở bảng so sánh của lần thao tác đó (không đổi hành vi đã qua QC, nhưng "20 mốc" lệch nghĩa với đặc tả). Đang hỏi BA ở Q1.
 - **D2.** Bảng so sánh mở tại chỗ, ngay dưới mốc, không mở hộp thoại: phần lịch sử của phòng ban và vai trò đã nằm trong hộp thoại, khung ở màn Nhật ký cũng là hộp, nên không lồng hộp. Dữ liệu bảng so sánh đi cùng trả lời của danh sách mốc, không thêm route.
 - **D3.** Mốc không có giá trị (Đổi mật khẩu, Cấp mật khẩu tạm, Gỡ khóa tạm) và mốc bị ẩn giá trị theo E3 không mở được bảng so sánh.
 - **D4, cần thống nhất với session US-06.** Dòng Liên kết tệp được nhận ra bằng loại đối tượng Liên kết tệp và `objectId` dạng `<loại bản ghi>:<mã bản ghi>:<mã tệp>`, đọc theo tiền tố như dòng ô quyền của vai trò đang làm (`role:cell`). US-04 chỉ đọc; nơi ghi là US-06, US-08. Dòng `JOURNAL_ENTRY_ATTACHMENT` đang có của bút toán do US-05, US-06 xử lý.
 - **D5.** Thay danh sách loại trừ hiện nay (`NOT_CHANGES`: Bị từ chối, Khóa tạm) bằng danh sách thao tác được hiện của bước 1 (STT 1 đến 6, 8 đến 11, 17, 18, 23). Ba thao tác code đang có mà đặc tả mới không liệt kê (`UNPOST`, `REVERSE`, `APPROVE`) giữ trong danh sách được hiện, vì chúng làm đổi dữ liệu và chức năng đã code thì không gỡ; `LEDGER_MISMATCH`, `JOB_FAILED` không hiện.
 - **D6.** Dòng cũ không có `module`: suy phân hệ từ loại đối tượng bằng một bảng ở `@finny/shared` (US-02 cũng cần bảng này cho cột Phân hệ; hai story dùng chung một bảng).
-- **D7.** Khung ở màn Nhật ký giữ bằng state của trang, không đưa vào địa chỉ: tải lại trang thì khung đóng. Khung dựng bằng `Dialog` của mindra-ui canh phải (mindra-ui chưa có thành phần khung trượt), nên có sẵn giữ tiêu điểm, Esc và nút "Đóng".
+- **D7.** Ở màn Nhật ký, chi tiết dòng và bảng so sánh là hai vùng dưới danh sách trên cùng trang (US-02, khung Figma 1667:211141); khung lịch sử mở bên phải. Khung giữ bằng state của trang, không đưa vào địa chỉ: tải lại trang thì khung đóng. Khung dựng bằng `Dialog` của mindra-ui canh phải (mindra-ui chưa có thành phần khung trượt), nên có sẵn giữ tiêu điểm, Esc và nút "Đóng".
 - **D8, cần duyệt.** Route mới `GET /audit-logs/record-history` đòi Xem FIN-21 tại pháp nhân đang làm việc, và chỉ trả mốc của các pháp nhân người xem có Xem FIN-21 cùng mốc Dùng chung (test-plan.md, mục 3.2). Bản ghi ngoài phạm vi và bản ghi không có: cùng trả 200 không mốc nào. Với người dùng, các lần gán, gỡ vai trò ở lối này lọc theo Xem FIN-21, giá trị theo E3 (đang hỏi BA ở Q2).
 - **D9.** Quyền xem giá trị xét ở máy chủ cho từng mốc; mốc bị ẩn thì trả lời không chứa giá trị. Trên trang chi tiết của sáu loại hiện có, dữ liệu thật không tạo ra mốc bị ẩn (mọi dòng cùng phân hệ với route), nên nhánh này kiểm bằng dòng dựng thẳng (R08); dữ liệu thật có ở US-05 (đối tác).
 - **D10.** Bản ghi đã xóa: máy chủ tra bảng của loại bản ghi; không còn thì trả cờ để hiện câu A3. Trong sáu loại, xóa được là phòng ban, hồ sơ nhân viên, tài khoản kế toán.
@@ -109,7 +109,7 @@ Tìm bằng `git grep` các tên `RecordHistoryService`, `RecordHistoryPanel`, `
 
 ## Case liên story đề xuất
 
-Session này không tạo `TC-lien-story.md` của FIN-21; đề xuất để session điều phối gộp.
+Theo lời dặn của chủ dự án ngày 31/12/2026, case liên story chạy được ngay ở story này đã ghi vào file TC, nhóm Liên story (X-a là H18, X-b là H19). Ba dòng X-c, X-d, X-e cần story khác xong trước nên để lại làm đề xuất cho file TC của story đó; session này không tạo `TC-lien-story.md`.
 
 | Mã đề xuất | Story | Điều kiện và thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ Theo `00-tong-quan.md@9fdb4da`, bảng Yêu cầu chung.
 - Q2: mở lịch sử người dùng từ màn Nhật ký thì các lần gán, gỡ vai trò lọc theo Xem FIN-01 (bước 1) hay theo Xem FIN-21 kèm E3 (D8).
 - Q3: nút "Xem lịch sử bản ghi" ở dòng không có bản ghi bị tác động, và ở dòng của bản ghi con.
 - Q4: vai trò nạp sẵn không có mốc Thêm (bước 4).
-- Đang chờ sẵn: issue #130 (loại bản ghi có Lịch sử thay đổi), issue #131 (tên tiếng Việt của trường).
+- Đang chờ sẵn: issue #130 (loại bản ghi có Lịch sử thay đổi), issue #131 (tên tiếng Việt của trường), issue #137 (Lịch sử thay đổi có giữ tên bản ghi lúc ghi qua cột `objectLabel` như màn Nhật ký không; trong lúc chờ hiện tên hiện tại).
 
 ## Chỗ story cần sửa (báo session điều phối, không tự sửa)
 
