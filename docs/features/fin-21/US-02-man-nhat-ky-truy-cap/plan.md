@@ -24,6 +24,22 @@ File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 195 cas
 | 16 | Chữ tiếng Việt và tiếng Anh: tên thao tác, loại đối tượng, nguồn, tên trường; `pnpm i18n:check` | H71, H72 | `finny_fe/src/i18n/locales/{vi,en}/audit-log.json` (mới) |
 | 17 | `/release` trên Chrome: giao diện, bàn phím, điều hướng, ba bề rộng, hai ngôn ngữ | H73, H74, H76 đến H89, E42, E44, E45, E48, R58 | — |
 
+## Tiến độ /work
+
+| Session | Việc | Tình trạng |
+| --- | --- | --- |
+| 1 (31/12/2026) | Việc 1 đến 5 và phần e2e của việc 7 cho hai route đã có | Xong phần code và unit test. Lint, prettier, type-check, 3.358 unit test backend, build: xanh. Test e2e đã viết, **chưa chạy** (môi trường của session không có Docker): `finny_be/test/audit-log-read.e2e-spec.ts`, `audit-log-read-access.e2e-spec.ts` |
+| 2 | Việc 6 (`GET /audit-logs/:seq`, bảng so sánh, che số, E5), phần còn lại của việc 3, việc 8 | Chưa làm |
+| 3 | Việc 9 đến 16 (frontend) | Chưa làm |
+
+Khác so với bảng việc ở trên, sau session 1:
+
+- Các tệp đọc nhật ký nằm trong thư mục `modules/audit-log` (`audit-log-read.controller.ts`, `audit-log-read.service.ts`, `audit-log-query.rules.ts`) và là một module Nest riêng, `AuditLogReadModule`, vì `AccessControlModule` đã import `AuditLogModule`.
+- Nhãn bản ghi (việc 3): đã có cách lấy mã và tên cho 22 loại đối tượng có mã hoặc tên của riêng mình (`audit-subject.rules.ts`, `audit-subject.lookup.ts`). Các loại là bản ghi con (ô quyền, vai trò của người dùng, tài khoản ngân hàng của đối tác, kỳ kế toán, yêu cầu xác nhận…) chưa có nhãn: làm ở session 2 cùng danh mục trường. Vai trò ghép "tên hiển thị hiện tại (tên gốc)" lúc đọc: cũng ở session 2.
+- Sắp theo cột có nhãn (D4): câu truy vấn sắp bằng vị trí của mã trong danh sách đã xếp theo tên tiếng Việt (`AUDIT_*_SORT_NAMES` ở `@finny/shared`), trên tập dòng đã lọc; chưa đọc theo từng nhóm bằng chỉ mục như D4 mô tả. Case tải lớn E07 sẽ cho biết có cần đổi không.
+- Tên tiếng Việt của thao tác, phân hệ và loại đối tượng dùng để sắp xếp nằm ở `packages/shared/src/audit-log-api.ts`; tên loại đối tượng là bản tạm trong lúc chờ issue #131. Session 3 thêm test frontend giữ các tên này khớp tệp locale.
+- Hai mã lỗi mới: `AUDIT_LOG_RANGE_INVALID` (E2, E3 khi gửi thẳng), `AUDIT_LOG_FILTER_TOO_LONG` (MSG-CHUNG-21, kèm tên ô và giới hạn).
+
 ## Luồng (BA không vẽ biểu đồ cho UC-02)
 
 ```mermaid

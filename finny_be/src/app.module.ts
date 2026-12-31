@@ -16,6 +16,7 @@ import { AccountingRegulationsModule } from './modules/accounting-regulations/ac
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { AdminCommandModule } from './modules/admin-command/admin-command.module';
 import { ApprovalsModule } from './modules/approvals/approvals.module';
+import { AuditLogReadModule } from './modules/audit-log/audit-log-read.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
@@ -125,6 +126,7 @@ import { RedisModule } from './redis/redis.module';
     BanksModule,
     ProfileModule,
     AuditLogModule,
+    AuditLogReadModule,
     SetupModule,
     AdminCommandModule,
   ],
