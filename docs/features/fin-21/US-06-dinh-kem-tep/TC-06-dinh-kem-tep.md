@@ -6,6 +6,7 @@ Last synced: 2026-12-30
 
 Tài khoản theo mục 5 của [test-plan.md](../test-plan.md): Kế toán trưởng (đủ quyền, Hoàn Long và Mindra), Kế toán (chỉ Xem), Quản lý, Quản trị viên, Giám đốc Mindra.
 Dữ liệu: một bút toán Nháp, một Đã ghi sổ ở kỳ chưa khóa, một ở kỳ đã khóa, một Đã hủy, một Đã đảo; đối tác Đang dùng, Ngừng dùng, Đã gộp; loại chứng từ lưu 5 năm, 10 năm và Vĩnh viễn; năm tài chính 2027 kết thúc 31/12/2027.
+Đã đối chiếu lại với bản `764e741` (FIN-21 v2.51, 31/12/2026; ba tệp trong phạm vi giống hệt ở `main` `7957848`): chỗ đổi ghi ở mục "Đối chiếu lại với bản 764e741" cuối file.
 Chưa có khung Figma cho hộp "Thêm tệp" và hộp báo trùng: ở 1440 so với đặc tả và thẻ "Tệp đính kèm" đang có của trang bút toán (Figma 736:291821).
 
 ## Coverage
@@ -44,6 +45,7 @@ Chưa có khung Figma cho hộp "Thêm tệp" và hộp báo trùng: ở 1440 so
 | Trình duyệt | 30. Trình duyệt và thiết bị | Chrome: mọi case trình duyệt chạy trên Chrome | H09, H12 |
 | Mạng | 31. Mạng chậm, mất mạng: lệnh "Tải lên", lệnh "Lưu" thông tin tệp, lần tải phần tệp của đối tác | Mất mạng lúc gửi, trả lời muộn, tải chậm | R23, R24, R50, E16, E59 |
 | Bảng ảnh hưởng | Liên story (chủ dự án dặn 31/12/2026): ảnh hưởng lên FIN-01, FIN-02, FIN-03, FIN-13 và US-02, US-04, US-05, US-07 đến US-10, US-14 của FIN-21 | 14 case mới ở mục "Liên story"; case cũ chạy lại chỉ dẫn mã, không chép | H42–H49, E90–E95 |
+| Đối chiếu từng câu | Chỗ đổi giữa `9fdb4da` và `764e741` trong phạm vi, và trả lời của BA ở issue #130, #132, #136, #137 | 6 case mới; H45 thành BYPASS | H50, H51, E96–E99 |
 | Kinh nghiệm | Nội dung trùng nhiều tệp đã có: hộp nêu tệp nào | 1 case | E31 |
 | Ngoài phạm vi | Danh sách tệp đủ cột, số tệp ở tiêu đề, mở, tải về, nhãn "Đang gắn với N bản ghi", chữ xám đầu danh sách khi kỳ đã khóa hoặc bút toán Đã hủy, nút "Gắn bản sao", nhãn "Không đọc được" (UC-06) | — | US-07 |
 | Ngoài phạm vi | Gỡ tệp, mục "Tệp đã gỡ", dòng nhật ký Xóa và Sửa của việc gỡ (UC-07) | — | US-08 |
@@ -126,7 +128,7 @@ Nguồn viết tắt: UC = `finny-tai-lieu-ba/docs/r0-fin-21/05-dinh-kem-tep.md@
 | 36 | UC, A1 | Người dùng không có quyền "Sửa, hủy bút toán đã ghi sổ" thì nút không hiện với bút toán đã ghi sổ. | R04 |
 | 37 | UC, A1 | Kỳ đã khóa thì đầu danh sách tệp hiện dòng chữ xám theo Xem và tải tệp đính kèm, bước 1 | Ngoài phạm vi, US-07 |
 | 38 | UC, A2 | Với từng tệp trùng, hệ thống hiện hộp thoại báo trùng. Ví dụ: "Tệp có nội dung giống tệp HD-0001234.pdf đã tải lên ngày 06/01/2027". | H14, E21 |
-| 39 | UC, A2 | Hộp thoại có dòng "Đang gắn với:" kèm số chứng từ hoặc tên đối tác của các bản ghi đang gắn tệp đó mà người dùng có quyền "Xem". Ví dụ: "Đang gắn với: BT-2027-00012". | H14, E27, E29 |
+| 39 | UC, A2 | Hộp thoại có dòng "Đang gắn với:" kèm số chứng từ hoặc tên đối tác của các bản ghi đang gắn tệp đó mà người dùng có quyền "Xem". Ví dụ: "Đang gắn với: BT-2027-00012". (Bản `764e741` đổi ví dụ thành "Đang gắn với: PKT-2027-00012".) | H14, E27, E29 |
 | 40 | UC, A2 | Người dùng không có quyền "Xem" bản ghi nào trong số đó thì không hiện dòng này. | E28 |
 | 41 | UC, A2 | Người dùng chọn một trong ba nút | H15, H16, H17 |
 | 42 | UC, A2 | Phím Esc như "Bỏ qua tệp này" | E20 |
@@ -299,7 +301,7 @@ Nguồn viết tắt: UC = `finny-tai-lieu-ba/docs/r0-fin-21/05-dinh-kem-tep.md@
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
-| H14 | A2 | Bút toán của Hoàn Long: tải tệp có nội dung giống HD-0001234.pdf đang gắn bút toán BT-2027-00012 của Hoàn Long | Hộp báo trùng: câu mẫu của A2 với tên tệp đã có và ngày tải dạng dd/mm/yyyy; dòng "Đang gắn với:" kèm số bút toán; ba nút "Dùng tệp đã có", "Vẫn tải lên", "Bỏ qua tệp này"; không có nút "Không" | PENDING | |
+| H14 | A2 | Bút toán của Hoàn Long: tải tệp có nội dung giống HD-0001234.pdf đang gắn bút toán BT-2027-00012 của Hoàn Long | Hộp báo trùng: câu mẫu của A2 với tên tệp đã có và ngày tải dạng dd/mm/yyyy; dòng "Đang gắn với:" kèm số chứng từ của bút toán (bản `764e741` nêu ví dụ PKT-2027-00012); ba nút "Dùng tệp đã có", "Vẫn tải lên", "Bỏ qua tệp này"; không có nút "Không" | PENDING | |
 | H15 | A2 | Ở hộp H14 chọn "Dùng tệp đã có" | Không có dòng `stored_files` mới, không lưu nội dung mới; liên kết mới tới tệp đã có, mang loại hồ sơ và ghi chú vừa nhập; nhật ký có một dòng Thêm trên Liên kết tệp, không có dòng Thêm trên Tệp đính kèm; câu của bước 8 với N bằng 1 | PENDING | |
 | H16 | A2 | Ở hộp H14 chọn "Vẫn tải lên" | Tệp mới có id và vị trí lưu riêng, được gắn; nhật ký có hai dòng Thêm | PENDING | |
 | H17 | A2 | Lượt hai tệp, tệp đầu trùng tệp đã có; ở hộp báo trùng chọn "Bỏ qua tệp này" | Tệp đầu không được lưu, không gắn, không có dòng nhật ký; tệp thứ hai được gắn | PENDING | |
@@ -311,7 +313,7 @@ Nguồn viết tắt: UC = `finny-tai-lieu-ba/docs/r0-fin-21/05-dinh-kem-tep.md@
 | E24 | QT-16 | Bút toán của Hoàn Long: tải tệp trùng một tệp Dùng chung | Có hộp báo trùng | PENDING | |
 | E25 | QT-16 | Đối tác: người giữ vai trò ở Hoàn Long và Mindra, làm việc tại Hoàn Long, tải tệp trùng tệp của Mindra | Có hộp báo trùng | PENDING | |
 | E26 | QT-16 | Đối tác: người chỉ giữ vai trò ở Hoàn Long tải tệp trùng tệp chỉ có ở Mindra | Không có hộp báo trùng; tệp lưu thành tệp mới | PENDING | |
-| E27 | A2 | Tệp đã có đang gắn hai bút toán, người dùng chỉ có quyền Xem một bút toán | Dòng "Đang gắn với:" chỉ nêu bút toán người dùng được xem | PENDING | |
+| E27 | A2 | Tệp đã có đang gắn hai bút toán, người dùng chỉ có quyền Xem một bút toán | Dòng "Đang gắn với:" chỉ nêu số chứng từ của bút toán người dùng được xem | PENDING | |
 | E28 | A2 | Tệp đã có không còn gắn bản ghi nào người dùng được xem | Hộp báo trùng không có dòng "Đang gắn với:" | PENDING | |
 | E29 | A2 | Tệp đã có đang gắn đối tác DT00125 | Dòng "Đang gắn với:" hiện tên đối tác | PENDING | |
 | E30 | E6 | Lượt có ba tệp giống hệt nhau | Chỉ tệp đứng đầu được tải và gắn; mỗi tệp sau có một câu E6 | PENDING | |
@@ -493,7 +495,7 @@ Case mới của story này, kiểm ảnh hưởng lên story và phân hệ kh�
 | H42 | Liên story | FIN-21 US-07: gắn hai tệp vào bút toán bằng hộp "Thêm tệp", rồi xem danh sách tệp của bút toán | Hai tệp có trong danh sách với loại hồ sơ, ghi chú, dung lượng, người tải, ngày tải, hạn lưu trữ đúng như lúc gắn; tiêu đề phần đếm đúng số tệp | PENDING | |
 | H43 | Liên story | FIN-21 US-07, US-08: dùng "Dùng tệp đã có" để một tệp gắn hai bút toán; rồi gỡ tệp khỏi một bút toán | Dòng tệp hiện nhãn số bản ghi là 2; sau khi gỡ, bút toán kia vẫn còn tệp, mở được; hạn lưu trữ của tệp không ngắn lại | PENDING | |
 | H44 | Liên story | FIN-21 US-09: gắn một tệp vào bút toán của Hoàn Long và một tệp vào đối tác, rồi mở Kho tệp tại Hoàn Long và tại Mindra | Tệp của bút toán chỉ hiện tại Hoàn Long, pháp nhân Hoàn Long, hạn theo H23; tệp của đối tác hiện ở cả hai nơi là Dùng chung, hạn "Vĩnh viễn" | PENDING | |
-| H45 | Liên story | FIN-21 US-02, US-04, US-05: gắn tệp vào bút toán đã ghi sổ kèm lý do, sửa thông tin tệp; mở màn Nhật ký và Lịch sử thay đổi của bút toán | Màn Nhật ký có các dòng với loại đối tượng "Tệp đính kèm", "Liên kết tệp"; Lịch sử thay đổi có mốc "Gắn tệp" kèm lý do và mốc "Sửa tệp" | PENDING | |
+| H45 | Liên story | FIN-21 US-02, US-04, US-05: gắn tệp vào bút toán đã ghi sổ kèm lý do, sửa thông tin tệp; mở màn Nhật ký và Lịch sử thay đổi của bút toán | Màn Nhật ký có các dòng với loại đối tượng "Tệp đính kèm", "Liên kết tệp"; Lịch sử thay đổi có mốc "Gắn tệp" kèm lý do và mốc "Sửa tệp" | BYPASS | |
 | H46 | Liên story | FIN-21 US-14: gắn tệp vào chứng từ đã ghi sổ trong tháng, rồi lập báo cáo ngoại lệ của tháng đó | Mục Sổ của báo cáo có dòng của việc gắn tệp này | PENDING | |
 | H47 | Liên story | FIN-02 US-05: bút toán đã ghi sổ có tệp; khóa kỳ, mở trang bút toán; mở lại kỳ, gắn thêm tệp kèm lý do | Khóa và mở lại kỳ chạy như trước; kỳ khóa thì trang không có nút "Thêm tệp", "Sửa"; mở lại kỳ thì nút có lại và gắn được | PENDING | |
 | H48 | Liên story | FIN-03 US-04: DT00131 và DT00125 đều có tệp; xác nhận gộp DT00131 vào DT00125 | Gộp chạy như trước, không lỗi vì liên kết tệp; trang DT00131 còn xem được tệp của mình, không có nút "Thêm tệp", "Sửa"; trang DT00125 gắn thêm được | PENDING | |
@@ -512,9 +514,12 @@ Case còn PENDING vì chờ story khác (chủ dự án dặn 31/12/2026: story 
 | H42 | FIN-21 US-07 | Danh sách tệp đủ cột, số tệp ở tiêu đề phần |
 | H43 | FIN-21 US-07, US-08 | Nhãn số bản ghi (US-07); gỡ tệp (US-08) |
 | H44 | FIN-21 US-09 | Màn Kho tệp |
-| H45 | FIN-21 US-01, US-02, US-04, US-05 | Tên loại đối tượng (US-01), màn Nhật ký (US-02), Lịch sử thay đổi có mốc tệp (US-04, US-05) |
 | H46 | FIN-21 US-14 | Báo cáo ngoại lệ, mục Sổ |
 | E90 | FIN-21 US-10 | Danh sách tệp hủy được |
+| H50 | FIN-21 US-01, US-02, US-04 | Màn Nhật ký, nút "Xem lịch sử bản ghi" |
+| H51 | FIN-21 US-05 | Thẻ "Lịch sử thay đổi" ở trang chi tiết đối tác |
+| E98 | FIN-21 US-08, US-10 | Gỡ tệp khỏi đối tác (US-08); hủy tệp (US-10) |
+| E99 | FIN-21 US-02 | Nút "Mở bản ghi" ở màn Nhật ký |
 | H24 (vế hiện chữ "Vĩnh viễn") | FIN-21 US-07 | Cột Hạn lưu trữ ở danh sách tệp; vế dữ liệu kiểm được ngay ở story này |
 
 Case cũ phải chạy lại ở `/release` của story này (chỉ dẫn mã, không chép, không sửa file gốc):
@@ -527,3 +532,20 @@ Case cũ phải chạy lại ở `/release` của story này (chỉ dẫn mã, k
 | `docs/features/fin-03/US-01-danh-ba-doi-tac/TC-01-danh-ba-doi-tac.md` | H12 | Trang chi tiết đối tác có thẻ mới |
 | `docs/features/fin-03/US-07-phan-quyen-nhat-ky-va-che-so/` (file TC của story) | H04, H05, H06, H07, H08, H09, E06, R05 | Nhật ký và che số của đối tác |
 | FIN-13 (chưa có file TC) | Bộ test e2e `journal-amend`, `journal-entries`, `journal-audit`, `journal-overlap` và test frontend của tệp bút toán | Bảng liên kết, hành động `ATTACH` |
+
+### Đối chiếu lại với bản 764e741
+
+Chỗ đổi trong phạm vi giữa `9fdb4da` và `764e741`: UC-05 chỉ đổi ví dụ của A2 (số chứng từ thay cho số bút toán); `quy-tac.md` thêm đoạn nơi hiện câu báo ở đầu tệp, thêm câu "tệp dùng chung không hủy được" ở mục Hủy tệp, đổi dòng "Bản ghi bị tác động"; `00-tong-quan.md` đổi thuật ngữ Lịch sử thay đổi (bút toán xem ở "Lịch sử sửa"). Các mục Tệp trùng nội dung, Gắn, sửa, gỡ tệp, Hạn lưu trữ của tệp, Quyền gắn, gỡ tệp không đổi. Bảy câu hỏi Q1 đến Q7 chưa được bản mới trả lời.
+
+| ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | ----- | --------------------- | ---------------- | ------- | --- |
+| H50 | Liên story | FIN-21 US-01, US-02, US-04 (issue #130): gắn tệp vào bút toán đã ghi sổ kèm lý do, sửa thông tin tệp; mở trang chi tiết bút toán, rồi mở màn Nhật ký, bấm một dòng của bút toán, bấm "Xem lịch sử bản ghi" | Trang chi tiết bút toán chỉ có phần "Lịch sử sửa" như trước, không có mốc tệp; ở màn Nhật ký thấy các dòng "Tệp đính kèm", "Liên kết tệp" và mốc "Gắn tệp" kèm lý do, "Sửa tệp" | PENDING | |
+| H51 | Liên story | FIN-21 US-05 (issue #130): gắn một tệp vào đối tác DT00125, sửa thông tin tệp; mở thẻ "Lịch sử thay đổi" của trang chi tiết đối tác | Có mốc "Gắn tệp" và mốc "Sửa tệp" của đúng tệp đó, nêu tên tệp | PENDING | |
+| E96 | UI | Gây lần lượt câu E1, E3, E10, E9, E7, MSG-CHUNG-04; gây câu E2, E4; gắn tệp xong và lưu thông tin tệp xong | Câu của cả việc (E1, E3, E10, E9, E7, MSG-CHUNG-04) hiện trong hộp thông báo có nút "Đóng"; câu của ô (E2, E4) hiện dưới ô; câu thành công hiện ở góc màn hình | PENDING | |
+| E97 | QT-22 c | Tệp đang gắn đối tác (Vĩnh viễn, Dùng chung); dùng lại cho một bút toán năm 2027 lưu 10 năm bằng "Dùng tệp đã có" (issue #132) | Hạn vẫn để trống, lưu trữ vĩnh viễn; tệp vẫn Dùng chung | PENDING | |
+| E98 | Liên story | FIN-21 US-08, US-10 (issue #132): tệp gắn đối tác và một bút toán; gỡ tệp khỏi đối tác; rồi ở Kho tệp chọn hủy tệp đó | Sau khi gỡ, hạn vẫn "Vĩnh viễn" và tệp vẫn Dùng chung; hủy bị từ chối bằng câu E5 của UC-08 | PENDING | |
+| E99 | Liên story | FIN-21 US-02 (issue #136, #137): ở màn Nhật ký bấm dòng Thêm trên Liên kết tệp của một bút toán, rồi của một đối tác, bấm "Mở bản ghi"; sau đó đổi tên đối tác và xem lại dòng cũ | "Mở bản ghi" mở trang bút toán, trang đối tác được gắn tệp; dòng cũ giữ số chứng từ, tên đối tác và tên tệp lúc ghi | PENDING | |
+
+## Ghi chú kết quả
+
+- H45: BYPASS. BA trả lời issue #130 (31/12/2026): bút toán không có phần "Lịch sử thay đổi" mới, chỉ dùng "Lịch sử sửa" đã có; đủ mốc của bút toán xem ở màn Nhật ký. Thay bằng H50 (bút toán) và H51 (đối tác).
