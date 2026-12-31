@@ -28,7 +28,7 @@ Story này là rà soát: case mới chỉ viết cho chỗ lệch và chỗ thi
 | Điều hướng | Màn Xác nhận: mở từ menu, mở thẳng có `?request=`, tải lại, Back sau khi quyết định; "Mở bản ghi đích" | 2/2 ô mới | H04, H12; hồi quy TC-03 E26, E116, E118 |
 | Bàn phím và tiêu điểm | Hộp hỏi Từ chối: Enter, Esc, tiêu điểm; hộp hỏi rút ở màn tham số | 3/3 | E05, E06, H09 |
 | Trạng thái đổi khi trang đang mở | Phiên kết thúc; vai trò TGĐ bị gỡ; TGĐ của pháp nhân hoạt động lại; người khác quyết trước; chuyển pháp nhân ở tab khác | 5/5 | E15, E16, E10, R11, E17 |
-| Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md`: 9 dòng | 9/9 | cột Case của bảng ảnh hưởng |
+| Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md`: 9 dòng; nhóm case liên story ở cuối file: FIN-01, FIN-02, FIN-03, FIN-13 và sáu story khác của FIN-21 | 9/9 dòng, 5/5 phân hệ | H22–H26, E24–E28, R19; cột Case của bảng ảnh hưởng |
 | Thành phần của màn hình | Màn Xác nhận (bộ lọc, danh sách, chi tiết, vùng quyết định), hộp hỏi Từ chối, hộp gửi: năm lớp | lớp 0–4 | H13, H03, H07, E05, E06; hồi quy TC-03 H101, H109 |
 | Trạng thái của giao diện | Danh sách: trống, lọc không ra; lệnh Từ chối: đang gửi, mất mạng, trả lời muộn; lỗi tải (hồi quy `fin02-reads.test.tsx`) | 5/5 | E01, E06, E14; hồi quy TC-03 R133 |
 | Dữ liệu đang nhập dở | Ô Ý kiến × (Không, Esc ở hộp hỏi; máy chủ từ chối): Ý kiến còn nguyên. Hộp gửi đóng không hỏi lại (hồi quy) | 3/3 | E05, R18; hồi quy TC-03 R66; TC-04 E57 |
@@ -195,13 +195,24 @@ Cột Đối chiếu: khớp, lệch (kèm chữ hoặc hành vi đang có và t
 
 ## Hồi quy
 
-Case đã có, chạy lại ở `/release` của story này (mức rủi ro Cao: mọi case dưới đây). Case in đậm đang chốt hành vi mà đặc tả 9fdb4da ghi khác: `/work` sửa test, đánh BYPASS ở file gốc kèm ghi chú dẫn case thay thế của file này.
+Case đã có, chạy lại ở `/release` của story này (mức rủi ro Cao: mọi case dưới đây). Case in đậm đang chốt hành vi mà đặc tả 9fdb4da ghi khác: không chạy lại, case thay thế nằm ở bảng "Case cũ được thay" bên dưới. File TC của các story trước không bị sửa (chủ dự án dặn ngày 31/12/2026); `/work` chỉ sửa test tự động tương ứng.
 
 - TC-03 (FIN-02 US-03): H11, H22, H24, H25, H30, H32, H40, H41, H45, H50, H101, H102, H103, H104, H105, H107, H109, E26, E40, E40b, E41, E42, E43, E44, E51, E52, E53, E54, E55, E56, E96, E97, E99, E116, E118, R36, R44, R44b, R45, R50, R51, R51b, R51c, R53, R54, R55, R56, R57, R60, R63, R65, R66, R94, R95, R96, R98, R108, R111, R112, R113, R133, R151. Đổi theo đặc tả mới: **H31, H33, H36, H106, E45, E98, E112, R52, R110, E105, R122**.
 - TC-04 (FIN-02 US-04): H21, H22, H23, H25, H27, H40, H62, H66, H88, H90, E40, E57, E66, R46, R64, R101. Đổi theo đặc tả mới: **R81, R83**.
 - TC-05 (FIN-02 US-05): H10, H19, H20, H22, H23, H27, H30, H39, H40, H41, H50, E05, E22, E30, E31, R20, R22, R23, R24, R25, R30, R45.
 - Test e2e: `cash-sources.e2e-spec.ts`, `cash-source-balance.e2e-spec.ts`, `cash-source-versions.e2e-spec.ts`, `control-settings.e2e-spec.ts`, `control-settings-versions.e2e-spec.ts`, `period-locks.e2e-spec.ts`, `fiscal-years.e2e-spec.ts`, `resigned-approvals.e2e-spec.ts` (R47, TASK-1353).
 - Test frontend: `pages/ceo-approvals-page.test.tsx`, `pages/cash-sources-page.test.tsx`, `pages/accounting-policies-controls.test.tsx`, `pages/period-reopen.test.tsx`, `pages/fiscal-year-edit.test.tsx`, `fin02-reads.test.tsx`, `fin02-openers.test.tsx`, `fin02-late-saves.test.tsx`, `router.session.test.tsx`.
+
+Case cũ được thay (kết quả của đợt `/release` này lấy theo case mới):
+
+| Case cũ | Hành vi cũ | Case thay ở file này |
+| --- | --- | --- |
+| TC-03 H31, H33, H36, H106, E112 | Người đề nghị rút được đề nghị về nguồn tiền | R08, R09 |
+| TC-03 E45, E98 | Lệnh rút đề nghị nguồn tiền chạy cùng lúc lệnh xác nhận | R09 (lệnh rút luôn bị từ chối), hồi quy TC-03 E41 |
+| TC-03 R52; TC-04 R81 | Rút sau khi Tổng giám đốc đã quyết hiện câu riêng | R11 |
+| TC-04 R83 | Rút lần hai hiện MSG-CHUNG-04 | E08 |
+| TC-03 R110, E105 | Người đề nghị bị khóa tạm thì không xác nhận được | H06, R05 |
+| TC-03 R122 | Nút Rút ở màn Nguồn tiền khi pháp nhân ngừng hoạt động | R19 |
 
 ## Case mới
 
@@ -306,3 +317,22 @@ Case đã có, chạy lại ở `/release` của story này (mức rủi ro Cao:
 | H19 | Responsive | Hộp gửi (đổi người giữ quỹ, hai tệp đang chọn) ở 1440 | Khớp khung Figma 739:23614, thêm giá trị cũ và mới ở phần tự điền; nút "Bỏ" thẳng hàng tên tệp | PENDING | |
 | H20 | Responsive | Hộp gửi như H19 ở 768 | Không vỡ: hộp nằm gọn, cuộn được tới nút Gửi | PENDING | |
 | H21 | Responsive | Hộp gửi như H19 ở 375, tên tệp dài 120 ký tự | Không vỡ: tên tệp cắt bớt, nút "Bỏ" và nút Gửi bấm được | PENDING | |
+
+### Liên story
+
+Kiểm ảnh hưởng của story này lên story và phân hệ khác. Case cần màn của story FIN-21 chưa làm thì chạy ở `/release` của story đó; cột Nhánh ghi story bị chạm.
+
+| ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | ----- | --------------------- | ---------------- | ------- | --- |
+| H22 | Liên story, FIN-21 US-02 | Sau R12 (KT gửi thẳng lệnh xác nhận bị từ chối); người có quyền Xem FIN-21 mở màn Nhật ký, lọc thao tác Bị từ chối | Có đúng một dòng của lần gửi đó: người làm KT, pháp nhân của yêu cầu, loại đối tượng yêu cầu xác nhận; mở được chi tiết dòng | PENDING | |
+| H23 | Liên story, FIN-21 US-14, US-15 | Trong một tháng: một yêu cầu được xác nhận, một bị từ chối, một hết hiệu lực, một lần gửi thẳng bị từ chối (R12); lập và mở báo cáo ngoại lệ của tháng | Bốn việc có trong báo cáo của pháp nhân của yêu cầu, mỗi việc một dòng; lần rút thứ hai (E08) không sinh dòng | PENDING | |
+| H24 | Liên story, FIN-21 US-04, US-05 | Sau H05; mở Lịch sử thay đổi của tham số, kỳ và năm vừa được xác nhận | Mỗi bản ghi có một mốc của lần xác nhận, ghi phân hệ gốc FIN-02, cùng mã truy vết với dòng Sửa trên yêu cầu | PENDING | |
+| H25 | Liên story, FIN-02 US-04 | KTT gửi đổi Hạn khóa kỳ, rút qua hộp hỏi, gửi lại với lý do mới; TGĐ xác nhận; KTT tải lại màn tham số | Mỗi bước màn tham số theo đúng trạng thái: nhãn Chờ xác nhận, hết nhãn sau khi rút, giá trị mới và hết nhãn sau khi xác nhận; chạy lại TC-04 H22, H23, H66 không đổi kết quả | PENDING | |
+| H26 | Liên story, FIN-02 US-02, US-05 | KTT gửi mở lại kỳ 12/2025 và sửa ngày phát hành năm 2025; rút đề nghị mở lại qua hộp hỏi mới; gửi lại rồi khóa kỳ 01/2026 | Rút xong kỳ và năm sửa lại được; khóa kỳ liền sau làm đề nghị mở lại Hết hiệu lực như trước; chạy lại TC-05 H10, H22, H30, H39 không đổi kết quả ngoài câu hỏi của hộp rút | PENDING | |
+| R19 | Liên story, FIN-02 US-03 | KTT có đề nghị đổi người giữ quỹ TM-HL và ngừng dùng VCB-HL đang chờ; mở màn Nguồn tiền; rồi HL ngừng hoạt động, mở lại | Hai dòng có nhãn chờ, không có nút Rút đề nghị ở cả hai lúc; VCB-HL (chỉ chờ ngừng dùng) vẫn sửa được khi HL hoạt động; chạy lại TC-03 R44, R44b | PENDING | |
+| E24 | Liên story, FIN-01 đăng nhập | Sau H06 (yêu cầu của KTT đang bị khóa tạm được xác nhận); KTT đăng nhập từ đúng địa chỉ đang bị khóa tạm | Vẫn bị chặn đăng nhập theo câu khóa tạm của FIN-01 tới hết hạn; việc xác nhận không gỡ khóa tạm, không ghi thêm dòng nhật ký trên tài khoản KTT | PENDING | |
+| E25 | Liên story, FIN-01 vai trò | Yêu cầu của HL đang chờ TGĐ HL; quản trị viên gỡ vai trò Tổng giám đốc của người này (HL không còn TGĐ); GĐ MD mở màn Xác nhận; rồi quản trị viên mở màn rà soát quyền của HL | Yêu cầu chuyển sang danh sách của GĐ MD, có nút quyết định; việc gỡ vai trò và màn rà soát quyền của FIN-01 chạy như trước (chạy lại TC-03 H90, H95) | PENDING | |
+| E26 | Liên story, FIN-13 | TGĐ xác nhận ngừng dùng VCB-HL và xác nhận mở lại kỳ 12/2025; người lập bút toán mở Lập bút toán | Ô Nguồn tiền không còn VCB-HL; ghi sổ được bút toán ngày trong kỳ 12/2025; chạy lại TC-03 H118 và bộ e2e bút toán theo kỳ của FIN-13 | PENDING | |
+| E27 | Liên story, FIN-03 | Giờ giả. Yêu cầu đổi mã đối tác của MD chờ duyệt, Số ngày nhắc lại của MD là 2; chạy việc nhắc sau khi đổi luật nhắc của yêu cầu xác nhận (việc 6 của plan) | Yêu cầu đổi mã đối tác vẫn được nhắc theo luật riêng của FIN-03 như trước; chạy lại TC-04 H41 và `partner-code-changes.e2e-spec.ts` | PENDING | |
+| E28 | Liên story, FIN-21 US-12, US-15; FIN-01, FIN-02 hộp xác nhận | HL không còn TGĐ đang hoạt động: mở màn Xác nhận, Sự cố sửa dữ liệu, Báo cáo ngoại lệ bằng GĐ MD. Lần khác: mở hộp xóa phòng ban (FIN-01) và hộp ngừng dùng loại tiền (FIN-02) | Cùng một người (GĐ MD) là Tổng giám đốc thay của HL ở cả ba màn. Hai hộp xác nhận dùng chung `ConfirmQuestionDialog` giữ nguyên chữ và màu nút | PENDING | |
+
