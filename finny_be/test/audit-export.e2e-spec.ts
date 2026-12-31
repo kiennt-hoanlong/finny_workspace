@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { AuditExportLimits } from '../src/modules/audit-log/audit-export-limits';
 import { AuditExportRunnerService } from '../src/modules/audit-log/audit-export-runner.service';
 import { AUDIT_EXPORT_COLUMNS } from '../src/modules/audit-log/audit-export-sheet.rules';
+import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { IGroup, ISession, openSession, setUpGroup } from './support/actors';
 import { ITestApp, startApp } from './support/app';
@@ -494,6 +495,75 @@ describe('FIN-21 UC-04: the export of the audit log', () => {
       expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.AuditExportNotReady]);
       expect(await exportLines()).toHaveLength(0);
       await app.prisma.auditExport.deleteMany();
+    });
+  });
+
+  describe('the 02:00 job removes an export a day after it was asked for (E39 to E41)', () => {
+    const HOUR = 60 * 60 * 1000;
+    const storedKeyOf = async (id: string): Promise<string> =>
+      (
+        await app.prisma.auditExport.findUniqueOrThrow({
+          where: { id },
+          select: { storageKey: true },
+        })
+      ).storageKey ?? '';
+    const age = (id: string, ms: number) =>
+      app.prisma.auditExport.update({
+        where: { id },
+        data: { createdAt: new Date(Date.now() - ms) },
+      });
+    const isStored = async (key: string): Promise<boolean> =>
+      app
+        .get(FileStorageService)
+        .read(key)
+        .then(
+          () => true,
+          () => false,
+        );
+
+    it('removes the export and its file past a day, keeps the one just under, and logs nothing', async () => {
+      await writeLines(2);
+      const old = await exportOf(chief);
+      const recent = await exportOf(chief);
+      const [oldKey, recentKey] = [await storedKeyOf(old.id), await storedKeyOf(recent.id)];
+      await age(old.id, 24 * HOUR + 60_000);
+      await age(recent.id, 24 * HOUR - 60_000);
+      const lines = await app.prisma.auditLog.count();
+
+      await app.get(RetentionJobService).run(new Date());
+      await app.get(RetentionJobService).run(new Date());
+
+      expect(await app.prisma.auditExport.findMany({ select: { id: true } })).toEqual([
+        { id: recent.id },
+      ]);
+      expect([await isStored(oldKey), await isStored(recentKey)]).toEqual([false, true]);
+      expect(await app.prisma.auditLog.count()).toBe(lines);
+    });
+
+    it('keeps the row of a file it could not remove, for the next run', async () => {
+      await writeLines(2);
+      const first = await exportOf(chief);
+      const second = await exportOf(chief);
+      await age(first.id, 25 * HOUR);
+      await age(second.id, 25 * HOUR);
+      const secondKey = await storedKeyOf(second.id);
+      const storage = app.get(FileStorageService);
+      const remove = storage.remove.bind(storage);
+      jest
+        .spyOn(storage, 'remove')
+        .mockImplementation((key) =>
+          key === secondKey ? Promise.reject(new Error('store down')) : remove(key),
+        );
+
+      await expect(app.get(RetentionJobService).run(new Date())).rejects.toThrow();
+      expect(await app.prisma.auditExport.findMany({ select: { id: true } })).toEqual([
+        { id: second.id },
+      ]);
+
+      jest.restoreAllMocks();
+      await app.get(RetentionJobService).run(new Date());
+      expect(await exportRows()).toBe(0);
+      expect(await isStored(secondKey)).toBe(false);
     });
   });
 

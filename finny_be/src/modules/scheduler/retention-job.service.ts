@@ -22,6 +22,8 @@ import { computeRetentionCutoffs } from './retention.rules';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** An uploaded bank document no request took within a day is left over from an abandoned form. */
 const UNATTACHED_FILE_MS = DAY_MS;
+/** FIN-21 UC-04: how long the file of an audit log export waits for whoever asked for it. */
+const AUDIT_EXPORT_MS = DAY_MS;
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -53,6 +55,7 @@ export class RetentionJobService {
       () => this.purgePayrollRequests(cutoffs.tenYearsBefore, audit),
       () => this.erasePersonalData(cutoffs.tenYearsBefore, audit),
       () => this.purgeUnattachedFiles(new Date(now.getTime() - UNATTACHED_FILE_MS)),
+      () => this.purgeAuditExports(new Date(now.getTime() - AUDIT_EXPORT_MS)),
       // Last: the lines the parts above wrote are new, so they stay.
       () => this.purgeAuditLog(day(cutoffs.tenYearsBefore), audit),
     ];
@@ -232,6 +235,32 @@ export class RetentionJobService {
       if (count > 0) {
         await this.storage.remove(file.storageKey);
       }
+    }
+  }
+
+  /**
+   * The exports of the audit log asked for more than a day ago, taken or not. The file goes first:
+   * a row whose file could not be removed stays for the next run, so no file is left without the
+   * row that names it. Nothing of the business is removed, so no line is written.
+   */
+  private async purgeAuditExports(before: Date): Promise<void> {
+    const exports = await this.prisma.auditExport.findMany({
+      where: { createdAt: { lt: before } },
+      select: { id: true, storageKey: true },
+    });
+    const failures: unknown[] = [];
+    for (const { id, storageKey } of exports) {
+      try {
+        if (storageKey) {
+          await this.storage.remove(storageKey);
+        }
+        await this.prisma.auditExport.deleteMany({ where: { id } });
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(failures, `${failures.length} export file(s) could not be removed`);
     }
   }
 
