@@ -319,6 +319,56 @@ describe('POST /api/auth/logout', () => {
   });
 });
 
+describe('POST /api/auth/logout when the logout could not be logged (FIN-21 UC 4.1, E1)', () => {
+  const refusal = () =>
+    HttpResponse.json(
+      { success: false, code: EApiErrorCode.AuditLogWriteFailed, message: 'not saved' },
+      { status: 500 },
+    );
+
+  it('keeps the cookies: the session is still open, and the browser is told why', async () => {
+    server.use(http.post(`${API}/auth/logout`, refusal));
+
+    const response = await post('/api/auth/logout', {
+      cookie: 'access_token=a-1; refresh_token=r-1',
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ code: EApiErrorCode.AuditLogWriteFailed });
+    expect(getCookiePairs(response)).toEqual([]);
+  });
+
+  it('hands over the pair a refresh rotated on the way, which the browser must hold from now on', async () => {
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { accessToken: 'a-new', refreshToken: 'r-new' },
+        }),
+      ),
+      http.post(`${API}/auth/logout`, refusal),
+    );
+
+    const response = await post('/api/auth/logout', { cookie: 'refresh_token=r-1' });
+
+    expect(response.status).toBe(500);
+    expect(getCookiePairs(response)).toEqual(['access_token=a-new', 'refresh_token=r-new']);
+  });
+
+  it('still clears the cookies for any other failure of the backend', async () => {
+    server.use(
+      http.post(`${API}/auth/logout`, () =>
+        HttpResponse.json({ success: false, code: 'INTERNAL_ERROR' }, { status: 500 }),
+      ),
+    );
+
+    const response = await post('/api/auth/logout', { cookie: 'access_token=a-1' });
+
+    expect(response.status).toBe(204);
+    expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
+  });
+});
+
 describe('POST /api/auth/change-password', () => {
   const passwords = { currentPassword: 'old-password1', newPassword: 'new-password1' };
   const session = 'access_token=a-1; refresh_token=r-1';

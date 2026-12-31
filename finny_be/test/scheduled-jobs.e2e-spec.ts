@@ -258,6 +258,13 @@ describe('Scheduled jobs (e2e)', () => {
     const [purge] = lines;
     const { lastDeletedHash } = purge?.after as { lastDeletedHash: string };
     expect(purge?.action).toBe(EAuditAction.RetentionPurge);
+    // The kind of data removed (FIN-21, table 4.1 row 6), by the system on its schedule.
+    expect(purge).toMatchObject({
+      objectType: EAuditObjectType.AuditLog,
+      actorId: null,
+      source: EAuditSource.Schedule,
+      before: null,
+    });
     const chain: IAuditLine[] = lines.map((line) => ({
       ...line,
       action: line.action as EAuditAction,
@@ -391,11 +398,13 @@ describe('Scheduled jobs (e2e)', () => {
       personalTaxCode: null,
       socialInsuranceNo: null,
     });
+    // One line, naming no module (FIN-21, table 4.1 row 5, v2.51).
     expect(
-      await app.prisma.auditLog.count({
+      await app.prisma.auditLog.findMany({
         where: { action: EAuditAction.RetentionPurge, objectId: pastId },
+        select: { module: true },
       }),
-    ).toBe(1);
+    ).toEqual([{ module: null }]);
     const recent = await app.prisma.employee.findUniqueOrThrow({ where: { id: recentId } });
     expect(recent.citizenId).not.toBeNull();
     expect(recent.personalDataErasedAt).toBeNull();
@@ -442,6 +451,21 @@ describe('Scheduled jobs (e2e)', () => {
     expect(reports.flatMap(({ recipientUserIds }) => recipientUserIds)).toEqual(
       expect.arrayContaining([group.people.ceoHoanLong.id, group.people.directorMindra.id]),
     );
+  });
+
+  it('FIN-21 US-01 keeps logins and logouts out of the report (rows 12 and 24 of the logged actions)', async () => {
+    const ceo = await openSession(app, SETUP_SAMPLE.people.ceoHoanLong.email);
+    expect((await app.api.post('/auth/logout', { token: ceo.token })).status).toBe(204);
+    expect(await app.prisma.auditLog.count({ where: { action: EAuditAction.Logout } })).toBe(1);
+    await app.get(MonthlyReportJobService).run(nextMonth());
+
+    const reports = await app.prisma.notificationOutbox.findMany({
+      where: { kind: 'MONTHLY_REPORT' },
+      select: { payload: true },
+    });
+    const lines = reports.flatMap(({ payload }) => (payload as { lines: string[] }).lines);
+    expect(reports.length).toBeGreaterThan(0);
+    expect(lines.filter((line) => /logout|login|đăng xuất|đăng nhập/i.test(line))).toEqual([]);
   });
 
   it('names the change and the record in the report, a name exactly as typed (H48, H30, E33)', async () => {

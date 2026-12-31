@@ -16,6 +16,7 @@ import {
   computeAuditHash,
   IAuditLine,
   IAuditLineContent,
+  isSessionAction,
   prepareAuditValues,
   shapeAuditValues,
 } from './audit-log.rules';
@@ -253,7 +254,8 @@ export class AuditLogService {
     await tx.$executeRaw`SELECT set_config('finny.audit_retention_purge', 'off', true)`;
     await this.record(tx, context, {
       action: EAuditAction.RetentionPurge,
-      objectType: EAuditObjectType.Screen,
+      // The kind of data removed (FIN-21, table 4.1 row 6): lines of the log itself.
+      objectType: EAuditObjectType.AuditLog,
       companyId: null,
       after: {
         table: 'audit_logs',
@@ -325,8 +327,9 @@ export class AuditLogService {
     occurredAt: Date,
   ): IAuditLineContent {
     const encrypt = (plain: string): string => this.cipher.encrypt(plain);
-    // A login is shared data, about no record of any module (FIN-21 QT-04, QT-05, QT-07).
-    const isLogin = entry.action === EAuditAction.Login;
+    // A login and a logout are shared data, about no record of any module (FIN-21 QT-04, QT-05,
+    // QT-07 and row 24 of the list of actions).
+    const isLogin = isSessionAction(entry.action);
     return {
       seq,
       occurredAt,

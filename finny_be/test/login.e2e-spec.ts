@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
+  EAuditObjectType,
   EAuditSource,
   ECompanyStatus,
   ELoginMethod,
@@ -17,6 +18,11 @@ import {
   UserStatus,
 } from '@prisma/client';
 import {
+  findBrokenAuditLine,
+  IAuditLine,
+  IJsonObject,
+} from '../src/modules/audit-log/audit-log.rules';
+import {
   createCompany,
   createEmployee,
   createUser,
@@ -29,6 +35,7 @@ import {
 } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
+import { breakAuditLog, repairAuditLog } from './support/audit-log';
 import { resetDatabase } from './support/database';
 import {
   loginLockErrorSchema,
@@ -125,7 +132,17 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
         },
       ]);
       expect(await auditLines(EAuditAction.Login)).toMatchObject([
-        { actorId: user.id, companyId: null, objectId: null, before: null, after: null, ip: IP1 },
+        {
+          actorId: user.id,
+          // "Tài khoản người dùng" (FIN-21, table 4.1 row 6), no longer the session.
+          objectType: EAuditObjectType.User,
+          companyId: null,
+          module: null,
+          objectId: null,
+          before: null,
+          after: null,
+          ip: IP1,
+        },
       ]);
     });
 
@@ -168,6 +185,259 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       expect(first?.endedAt).not.toBeNull();
       expect(second).toMatchObject({ endReason: null, endedAt: null });
     });
+
+    describe('the line "Đăng xuất" (FIN-21, row 24 of the logged actions)', () => {
+      const AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0';
+      const signedIn = async (user: User) => tokenPairSchema.parse((await login(user.email)).data);
+      const logout = (token: string, options: { headers?: Record<string, string> } = {}) =>
+        app.api.post('/auth/logout', { token, ip: IP2, ...options });
+      const logouts = () => auditLines(EAuditAction.Logout);
+      const lastSeq = async (): Promise<number> =>
+        (await app.prisma.auditLog.findFirst({ orderBy: { seq: 'desc' }, select: { seq: true } }))
+          ?.seq ?? 0;
+
+      afterEach(() => repairAuditLog(app));
+
+      it('H01 writes one shared line about no record, by the user who pressed it', async () => {
+        const user = await userAtWork();
+        const { accessToken } = await signedIn(user);
+        const before = await lastSeq();
+
+        const reply = await logout(accessToken, { headers: { 'user-agent': AGENT } });
+
+        expect(reply.status).toBe(204);
+        const lines = await logouts();
+        expect(lines).toMatchObject([
+          {
+            seq: before + 1,
+            actorId: user.id,
+            objectType: EAuditObjectType.User,
+            companyId: null,
+            relatedCompanyIds: [],
+            module: null,
+            objectId: null,
+            before: null,
+            after: null,
+            ip: IP2,
+            userAgent: AGENT,
+            runBy: null,
+            source: EAuditSource.User,
+          },
+        ]);
+        expect(lines[0]?.traceId).toMatch(/^[0-9a-f-]{36}$/);
+        expect(lines[0]?.hash).toMatch(/^[0-9a-f]{64}$/);
+      });
+
+      it('E06 writes one line for two logouts of the same session sent together', async () => {
+        const { accessToken } = await signedIn(await userAtWork());
+
+        const replies = await Promise.all([logout(accessToken), logout(accessToken)]);
+
+        // The slower one finds the session already ended, or is no longer let in.
+        expect(replies.map(({ status }) => status).sort()).toContain(204);
+        expect(replies.every(({ status }) => status === 204 || status === 401)).toBe(true);
+        expect(await logouts()).toHaveLength(1);
+      });
+
+      it('E07 writes no such line when the session ends another way', async () => {
+        const user = await userAtWork();
+        const first = await signedIn(user);
+        const second = await signedIn(user);
+
+        // Ended from the profile on another device, and run out.
+        await app.prisma.session.updateMany({
+          where: { userId: user.id, endedAt: null },
+          data: { expiresAt: ago(MINUTE) },
+        });
+
+        expect((await me(first.accessToken)).status).toBe(401);
+        expect((await logout(second.accessToken)).status).toBe(401);
+        expect(await logouts()).toHaveLength(0);
+      });
+
+      it('E08 logs out a user who works in no company', async () => {
+        const user = await createUser(app);
+        const { accessToken } = await signedIn(user);
+
+        expect((await logout(accessToken)).status).toBe(204);
+        expect(await logouts()).toMatchObject([{ actorId: user.id, companyId: null }]);
+      });
+
+      it('E02 logs out a user whose working company has just been stopped', async () => {
+        const user = await userAtWork();
+        const { accessToken } = await signedIn(user);
+        await app.prisma.company.update({
+          where: { id: user.defaultCompanyId ?? '' },
+          data: { status: ECompanyStatus.Inactive },
+        });
+
+        expect((await logout(accessToken)).status).toBe(204);
+        expect(await logouts()).toMatchObject([{ actorId: user.id, companyId: null }]);
+      });
+
+      it('E03 logs out whatever working company the request names', async () => {
+        const user = await userAtWork();
+        const { accessToken } = await signedIn(user);
+        const other = await createCompany(app);
+
+        const reply = await app.api.post('/auth/logout', {
+          token: accessToken,
+          companyId: other.id,
+        });
+
+        expect(reply.status).toBe(204);
+        expect(await logouts()).toMatchObject([{ actorId: user.id, companyId: null }]);
+      });
+
+      it('E05 names no company for someone who holds roles at two', async () => {
+        const user = await userAtWork();
+        const second = await createCompany(app);
+        await grantRole(app, user.id, second.id, CompanyRole.MANAGER);
+        const { accessToken } = await signedIn(user);
+
+        expect((await logout(accessToken)).status).toBe(204);
+        expect(await logouts()).toMatchObject([
+          { actorId: user.id, companyId: null, relatedCompanyIds: [] },
+        ]);
+      });
+
+      it('R04 writes no such line for a user who was locked meanwhile', async () => {
+        const user = await userAtWork();
+        const { accessToken } = await signedIn(user);
+        await app.prisma.user.update({
+          where: { id: user.id },
+          data: { status: UserStatus.LOCKED },
+        });
+        await app.prisma.session.updateMany({
+          where: { userId: user.id },
+          data: { endedAt: new Date(), expiresAt: new Date() },
+        });
+
+        expect((await logout(accessToken)).status).toBe(401);
+        expect(await logouts()).toHaveLength(0);
+      });
+
+      it('E13 keeps a long browser name whole and an absent one empty', async () => {
+        const long = await signedIn(await userAtWork());
+        const none = await signedIn(await userAtWork());
+        const agent = `Chrome/${'1'.repeat(1_993)}`;
+
+        await logout(long.accessToken, { headers: { 'user-agent': agent } });
+        await logout(none.accessToken, { headers: { 'user-agent': '' } });
+
+        const lines = await logouts();
+        expect(lines[0]?.userAgent).toBe(agent);
+        expect(lines[1]?.userAgent ?? '').toBe('');
+      });
+
+      it('E09 numbers twenty logouts sent together without a gap', async () => {
+        const tokens: string[] = [];
+        for (let index = 0; index < 20; index += 1) {
+          tokens.push((await signedIn(await userAtWork())).accessToken);
+        }
+        const before = await lastSeq();
+
+        const replies = await Promise.all(tokens.map((token) => logout(token)));
+
+        expect(replies.map(({ status }) => status)).toEqual(Array.from({ length: 20 }, () => 204));
+        const lines = await logouts();
+        expect(lines.map(({ seq }) => seq)).toEqual(
+          Array.from({ length: 20 }, (_, index) => before + 1 + index),
+        );
+        expect(new Set(lines.map(({ actorId }) => actorId)).size).toBe(20);
+        // The whole chain still holds: no line was numbered or hashed out of turn.
+        const all = await app.prisma.auditLog.findMany({ orderBy: { seq: 'asc' } });
+        const chain: IAuditLine[] = all.map((line) => ({
+          ...line,
+          action: line.action as EAuditAction,
+          objectType: line.objectType as EAuditObjectType,
+          before: line.before as IJsonObject | null,
+          after: line.after as IJsonObject | null,
+        }));
+        expect(findBrokenAuditLine(chain, '')).toBeNull();
+      });
+
+      it('E04 logs out a user whose roles changed while the session stayed open', async () => {
+        const user = await userAtWork();
+        const { accessToken } = await signedIn(user);
+        const second = await createCompany(app);
+        await grantRole(app, user.id, second.id, CompanyRole.MANAGER);
+
+        expect((await logout(accessToken)).status).toBe(204);
+        expect(await logouts()).toMatchObject([{ actorId: user.id, companyId: null }]);
+      });
+
+      it('R01 leaves the session open when the line cannot be written', async () => {
+        const { accessToken } = await signedIn(await userAtWork());
+        await breakAuditLog(app);
+
+        const reply = await logout(accessToken);
+
+        expect(reply.status).toBe(500);
+        expect(reply.code).toBe(EApiErrorCode.AuditLogWriteFailed);
+        await repairAuditLog(app);
+        expect((await me(accessToken)).status).toBe(200);
+        expect(await logouts()).toHaveLength(0);
+      });
+
+      it('R03 answers 401 and writes nothing without a session, or with one already ended', async () => {
+        const { accessToken } = await signedIn(await userAtWork());
+        await logout(accessToken);
+        const rejections = () => auditLines(EAuditAction.Rejected);
+
+        expect((await app.api.post('/auth/logout')).status).toBe(401);
+        expect((await logout(accessToken)).status).toBe(401);
+
+        expect(await logouts()).toHaveLength(1);
+        expect(await rejections()).toHaveLength(0);
+      });
+
+      it('R05 ends only the own session, whatever session or user the body names', async () => {
+        const user = await userAtWork();
+        const other = await userAtWork();
+        const mine = await signedIn(user);
+        const theirs = await signedIn(other);
+        const [theirSession] = await sessionsOf(other.id);
+
+        const reply = await app.api.post('/auth/logout', {
+          token: mine.accessToken,
+          body: { sessionId: theirSession?.id, userId: other.id },
+        });
+
+        expect(reply.status).toBe(204);
+        expect((await me(theirs.accessToken)).status).toBe(200);
+        expect(await logouts()).toMatchObject([{ actorId: user.id }]);
+      });
+    });
+  });
+
+  describe('the lines of the log (FIN-21 UC 4.1, "Luôn đúng")', () => {
+    it.each([
+      ['ADMIN', CompanyRole.COMPANY_ADMIN],
+      ['USER', CompanyRole.CHIEF_ACCOUNTANT],
+      ['USER', CompanyRole.CEO],
+    ] as const)(
+      'R19 R20 has no route that changes or removes a line, for %s holding %s',
+      async (role, companyRole) => {
+        const user = await userAtWork({ role });
+        await grantRole(app, user.id, user.defaultCompanyId ?? '', companyRole);
+        const { accessToken: token } = tokenPairSchema.parse((await login(user.email)).data);
+        const [line] = await auditLines(EAuditAction.Login);
+        const path = `/audit-logs/${line?.seq ?? 0}`;
+
+        const replies = await Promise.all([
+          app.api.put(path, { token, body: { action: EAuditAction.Delete } }),
+          app.api.patch(path, { token, body: { actorId: null } }),
+          app.api.delete(path, { token }),
+          app.api.delete('/audit-logs', { token }),
+        ]);
+
+        expect(replies.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+        expect(await auditLines(EAuditAction.Login)).toMatchObject([
+          { seq: line?.seq, hash: line?.hash, actorId: user.id },
+        ]);
+      },
+    );
   });
 
   describe('the company a login opens in', () => {
@@ -502,6 +772,8 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
         source: EAuditSource.User,
         objectId: user.id,
         ip: IP1,
+        // FIN-21, table 4.1 row 5 (v2.51): a temporary lock names no module.
+        module: null,
       });
       expect(line?.after).toEqual({
         email: user.email,

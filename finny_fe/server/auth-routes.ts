@@ -4,6 +4,7 @@ import { getCookie, setCookie } from 'hono/cookie';
 import { serialize } from 'hono/utils/cookie';
 
 import { changePasswordSchema, loginSchema } from '@/features/auth/schemas';
+import { hasErrorCode } from '@/lib/api-error';
 import { AUTH_ENDPOINTS } from '@/lib/endpoints';
 import { readResponse } from '@/lib/http';
 
@@ -85,29 +86,67 @@ authRoutes.post('/login', async (context) => {
   return context.json({ user, notice });
 });
 
+/** What the backend said about ending the session. */
+const ELogoutOutcome = {
+  /** The session is over, or the backend failed in a way that leaves nothing to keep. */
+  Ended: 'ENDED',
+  /** The token is not let in: the session may still be open under a newer one. */
+  Refused: 'REFUSED',
+  /** The line "Đăng xuất" could not be written, so the session was not ended (FIN-21 UC 4.1, E1). */
+  NotLogged: 'NOT_LOGGED',
+} as const;
+
+type TLogoutOutcome = (typeof ELogoutOutcome)[keyof typeof ELogoutOutcome];
+
+const readLogoutOutcome = async (upstream: Response): Promise<TLogoutOutcome> => {
+  if (upstream.status === 401) return ELogoutOutcome.Refused;
+  if (upstream.ok) return ELogoutOutcome.Ended;
+  const error: unknown = await readResponse(upstream).catch((refusal: unknown) => refusal);
+  return hasErrorCode(error, EApiErrorCode.AuditLogWriteFailed)
+    ? ELogoutOutcome.NotLogged
+    : ELogoutOutcome.Ended;
+};
+
 /**
- * Ends the session at the backend (best effort), then always clears the cookies. The access cookie
- * is short-lived, so it is often gone or expired while the session is still open: the refresh
- * token then buys one more access token, only to end the session with it.
+ * Ends the session at the backend (best effort), then clears the cookies. The access cookie is
+ * short-lived, so it is often gone or expired while the session is still open: the refresh token
+ * then buys one more access token, only to end the session with it.
+ *
+ * One answer keeps the cookies: the backend could not write the line "Đăng xuất", so it did not
+ * end the session (FIN-21 UC 4.1, E1). The browser is told, and holds the pair a refresh rotated.
  */
 authRoutes.post('/logout', async (context) => {
   const origin = readRequestOrigin(context);
-  const endSession = async (accessToken: string | undefined): Promise<boolean> => {
-    if (!accessToken) return false;
+  const endSession = async (accessToken: string | undefined): Promise<TLogoutOutcome> => {
+    if (!accessToken) return ELogoutOutcome.Refused;
     const upstream = await requestBackend(AUTH_ENDPOINTS.logout, {
       method: 'POST',
       accessToken,
       ...origin,
     });
-    return upstream.status !== 401;
+    return readLogoutOutcome(upstream);
   };
 
   const refreshToken = getCookie(context, REFRESH_TOKEN_COOKIE);
-  if (!(await endSession(getCookie(context, ACCESS_TOKEN_COOKIE))) && refreshToken) {
+  let outcome = await endSession(getCookie(context, ACCESS_TOKEN_COOKIE));
+  let rotated: ITokenPair | null = null;
+  if (outcome === ELogoutOutcome.Refused && refreshToken) {
     const refresh = await refreshTokens(refreshToken, origin);
-    if (refresh.outcome === ERefreshOutcome.Rotated) await endSession(refresh.tokens.accessToken);
+    if (refresh.outcome === ERefreshOutcome.Rotated) {
+      rotated = refresh.tokens;
+      outcome = await endSession(rotated.accessToken);
+    }
   }
 
+  if (outcome === ELogoutOutcome.NotLogged) {
+    if (rotated) setCookies(context, composeAuthCookies(rotated));
+    return respondWithError(
+      context,
+      500,
+      'The logout could not be logged; the session is still open',
+      EApiErrorCode.AuditLogWriteFailed,
+    );
+  }
   setCookies(context, composeClearedAuthCookies());
   return context.body(null, 204);
 });

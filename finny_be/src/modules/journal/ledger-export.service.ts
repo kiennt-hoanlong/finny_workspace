@@ -1,7 +1,7 @@
 import {
   EAuditAction,
   EAuditModule,
-  EAuditObjectType,
+  EAuditScreen,
   ELedgerPartnerScope,
   ELedgerPartyKind,
   ILedgerParty,
@@ -15,6 +15,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { composeScreenEntry } from '../audit-log/screen-entry';
 import { AccountLedgerService, ILedgerBook, TAccountLedgerAsk } from './account-ledger.service';
 import { IExcelFile } from './excel-response';
 import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
@@ -30,7 +31,7 @@ import {
 
 /** What an export leaves in the audit log: the table, the query as asked and the rows it held. */
 interface IExportRecord {
-  screen: string;
+  screen: EAuditScreen;
   filter: Record<string, unknown>;
   rowCount: number;
 }
@@ -79,7 +80,7 @@ export class LedgerExportService {
       filters: labels,
       toSheet: (head) => composeLedgerSheet(ledger, isNarrowed, head),
       record: {
-        screen: 'ACCOUNT_LEDGER',
+        screen: EAuditScreen.AccountLedger,
         filter: { accountId, ...ask },
         rowCount: ledger.lines.length,
       },
@@ -96,7 +97,11 @@ export class LedgerExportService {
       fileName: ledgerFileNames.trialBalance(table),
       filters: labelsOfTable(query),
       toSheet: (head) => composeTrialBalanceSheet(table, query.currencyCode, head),
-      record: { screen: 'TRIAL_BALANCE', filter: { ...query }, rowCount: table.rows.length },
+      record: {
+        screen: EAuditScreen.TrialBalance,
+        filter: { ...query },
+        rowCount: table.rows.length,
+      },
     });
   }
 
@@ -110,7 +115,11 @@ export class LedgerExportService {
       fileName: ledgerFileNames.partyBalances(table),
       filters: labelsOfTable(query),
       toSheet: (head) => composePartyBalancesSheet(table, query.currencyCode, head),
-      record: { screen: 'PARTY_BALANCES', filter: { ...query }, rowCount: table.rows.length },
+      record: {
+        screen: EAuditScreen.PartyBalances,
+        filter: { ...query },
+        rowCount: table.rows.length,
+      },
     });
   }
 
@@ -141,13 +150,15 @@ export class LedgerExportService {
     const bytes = await writeXlsxFile([sheet]).toBuffer();
     // Last: no file leaves without its line, and no line is written for a file that failed.
     await this.prisma.$transaction((tx) =>
-      this.auditLog.record(tx, audit, {
-        action: EAuditAction.Export,
-        module: EAuditModule.Fin13,
-        objectType: EAuditObjectType.Screen,
-        companyId,
-        after: { ...file.record },
-      }),
+      this.auditLog.record(
+        tx,
+        audit,
+        composeScreenEntry(EAuditAction.Export, file.record.screen, {
+          module: EAuditModule.Fin13,
+          companyId,
+          after: { filter: file.record.filter, rowCount: file.record.rowCount },
+        }),
+      ),
     );
     return { fileName: file.fileName, bytes };
   }

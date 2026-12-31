@@ -21,6 +21,13 @@ describe('PiiCipherService', () => {
     expect(cipher.decrypt(cipher.encrypt(''))).toBe('');
   });
 
+  it('tells a stored value from one typed in, without the key', () => {
+    expect(cipher.isEncrypted(cipher.encrypt(CITIZEN_ID))).toBe(true);
+    expect(cipher.isEncrypted(CITIZEN_ID)).toBe(false);
+    expect(cipher.isEncrypted('0011-0098:7654')).toBe(false);
+    expect(cipher.isEncrypted('')).toBe(false);
+  });
+
   it('stores nothing of the value in a readable form', () => {
     const stored = cipher.encrypt(CITIZEN_ID);
 

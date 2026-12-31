@@ -1067,6 +1067,19 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
       expect(
         await app.prisma.auditLog.count({ where: { action: EAuditAction.LedgerMismatch } }),
       ).toBe(2);
+      // FIN-21, row 27 of the logged actions (v2.51): nothing before; the hash the period was
+      // locked under stays in the after value, next to the one the books give now.
+      const mismatches = await app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.LedgerMismatch },
+        select: { before: true, after: true },
+      });
+      for (const { before, after } of mismatches) {
+        expect(before).toBeNull();
+        const hashes = z
+          .looseObject({ ledgerHash: z.string(), lockedLedgerHash: z.string() })
+          .parse(after);
+        expect(hashes.ledgerHash).not.toBe(hashes.lockedLedgerHash);
+      }
       // "Chưa có FIN-21": no incident is opened by the click.
       const afterClicks = integritySchema.parse(
         (await reconciliationApi(app, books.accountant).readIntegrity()).data,
@@ -1090,6 +1103,20 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
       // FIN-01 QT-03b: a wrong one counts like a wrong login, under the pair of email and IP.
       expect(counted._sum.attempts).toBe(1);
       expect(right.status).toBe(200);
+      // FIN-21 UC 4.1, A4: its own action, on the period, with what it was and what it became.
+      const reopened = await app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.Reopen },
+        select: { objectType: true, before: true, after: true },
+      });
+      expect(reopened).toHaveLength(1);
+      expect(reopened[0]?.objectType).toBe(EAuditObjectType.AccountingPeriod);
+      expect(reopened[0]?.before).not.toBeNull();
+      expect(reopened[0]?.after).not.toBeNull();
+      expect(
+        await app.prisma.auditLog.count({
+          where: { action: EAuditAction.Update, objectType: EAuditObjectType.AccountingPeriod },
+        }),
+      ).toBe(0);
     });
 
     it('4a: a request to the CEO asks no password', async () => {

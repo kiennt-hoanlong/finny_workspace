@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
+  EAuditObjectType,
   EAuditSource,
   ELoginMethod,
   ELoginNotice,
@@ -83,6 +84,7 @@ describe('AuthService', () => {
   const sessions = {
     start: jest.fn(),
     end: jest.fn(),
+    endOneOf: jest.fn(),
     findForRefresh: jest.fn(),
     rotate: jest.fn(),
     switchCompany: jest.fn(),
@@ -429,7 +431,7 @@ describe('AuthService', () => {
         expect(auditLog.record).toHaveBeenCalledWith(
           tx,
           { ...audit, actorId: account.id },
-          expect.objectContaining({ action: EAuditAction.Login }),
+          { action: EAuditAction.Login, objectType: EAuditObjectType.User, companyId: null },
         );
         // The refresh token itself is never stored.
         expect(JSON.stringify(sessions.start.mock.calls)).not.toContain('"refresh"');
@@ -734,20 +736,51 @@ describe('AuthService', () => {
     });
   });
 
-  it("logs out by ending the caller's own session, naming the caller", async () => {
-    await service.logout({
+  describe('logout (FIN-21, row 24 of the logged actions)', () => {
+    const caller = {
       id: account.id,
       email: EMAIL,
-      role: 'USER',
+      role: 'USER' as const,
       sessionId: 'session-1',
       mustChangePassword: false,
-      activeCompanyId: null,
+      activeCompanyId: 'company-1',
       hasResigned: false,
+    };
+
+    it("ends the caller's own session and logs it in the same transaction, naming the caller", async () => {
+      sessions.endOneOf.mockResolvedValue(true);
+
+      await service.logout(caller, audit);
+
+      expect(sessions.endOneOf).toHaveBeenCalledWith(
+        account.id,
+        'session-1',
+        { reason: SessionEndReason.LOGOUT, endedById: account.id },
+        tx,
+      );
+      expect(auditLog.record).toHaveBeenCalledWith(
+        tx,
+        { ...audit, actorId: account.id },
+        { action: EAuditAction.Logout, objectType: EAuditObjectType.User, companyId: null },
+      );
     });
 
-    expect(sessions.end).toHaveBeenCalledWith('session-1', {
-      reason: SessionEndReason.LOGOUT,
-      endedById: account.id,
+    it('logs nothing when the session had already ended: a second click, another tab', async () => {
+      sessions.endOneOf.mockResolvedValue(false);
+
+      await service.logout(caller, audit);
+
+      expect(auditLog.record).not.toHaveBeenCalled();
+    });
+
+    it('leaves the session open when the line cannot be written', async () => {
+      sessions.endOneOf.mockResolvedValue(true);
+      const failure = new Error('AUDIT_LOG_WRITE_FAILED');
+      auditLog.record.mockRejectedValue(failure);
+
+      await expect(service.logout(caller, audit)).rejects.toBe(failure);
+      // The end of the session went through `tx`, which this error rolls back.
+      expect(sessions.end).not.toHaveBeenCalled();
     });
   });
 

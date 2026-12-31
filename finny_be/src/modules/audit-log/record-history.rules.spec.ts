@@ -363,6 +363,24 @@ describe('record history rules', () => {
       expect(JSON.stringify(rows)).not.toContain('0011009876543');
     });
 
+    it('shows nothing for a number that no longer decrypts, instead of failing the whole history', () => {
+      const broken = (): string => {
+        throw new Error('This is not an encrypted value');
+      };
+      const rows = explodeHistoryLine(
+        employeeLine({
+          before: { bankAccountNo: 'enc:0011009876543' },
+          after: { bankAccountNo: 'enc:1903456789012' },
+        }),
+        EMPLOYEE_HISTORY_FIELDS,
+        broken,
+      );
+
+      expect(rows.map(({ field, before, after }) => [field, before, after])).toEqual([
+        [ERecordHistoryField.PayrollAccountNo, null, null],
+      ]);
+    });
+
     it('names the account, the department and the manager by reference', () => {
       const rows = explodeHistoryLine(
         employeeLine({

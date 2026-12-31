@@ -1,3 +1,6 @@
+import { useState } from 'react';
+
+import { EApiErrorCode } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -55,6 +58,147 @@ describe('UserMenu', () => {
     // Nothing unsaved: no question (E19).
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
+
+  describe('when the logout could not be logged (FIN-21 UC 4.1, E1)', () => {
+    const E1 = 'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại';
+    const refuse = (): void => {
+      server.use(
+        http.post('*/api/auth/logout', () =>
+          HttpResponse.json({ code: EApiErrorCode.AuditLogWriteFailed }, { status: 500 }),
+        ),
+      );
+    };
+    const pressLogout = async (): Promise<void> => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản Trần An' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }));
+    };
+
+    it('keeps the user where they are, signed in, and says why', async () => {
+      signInAs('Trần An');
+      refuse();
+      const { router, queryClient } = renderWithProviders(<UserMenu />, {
+        locale: 'vi',
+        route: '/catalogs',
+      });
+
+      await pressLogout();
+
+      expect(await screen.findByRole('dialog', { name: E1 })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/catalogs');
+      // Back must not say that the session ended (TASK-1341): it did not.
+      expect(queryClient.getQueryData(['auth', 'session-end'])).toBeUndefined();
+      expect(queryClient.getQueryData(['auth', 'session'])).toMatchObject({ name: 'Trần An' });
+    });
+
+    it('closes the sentence and logs out at the next press', async () => {
+      signInAs('Trần An');
+      refuse();
+      const { router } = renderWithProviders(<UserMenu />, { locale: 'vi', route: '/catalogs' });
+      await pressLogout();
+      await userEvent.click(
+        within(await screen.findByRole('dialog', { name: E1 })).getByRole('button', {
+          name: 'Đóng',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      server.use(http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })));
+
+      await pressLogout();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    });
+
+    it('does not say it again once read, to a menu mounted afresh (L-026)', async () => {
+      const Remounted = () => {
+        const [round, setRound] = useState(0);
+        return (
+          <>
+            <button onClick={() => setRound(round + 1)} type="button">
+              remount
+            </button>
+            <UserMenu key={round} />
+          </>
+        );
+      };
+      signInAs('Trần An');
+      refuse();
+      renderWithProviders(<Remounted />, { locale: 'vi', route: '/catalogs' });
+      await pressLogout();
+      await userEvent.click(
+        within(await screen.findByRole('dialog', { name: E1 })).getByRole('button', {
+          name: 'Đóng',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      await userEvent.click(screen.getByRole('button', { name: 'remount' }));
+
+      expect(await screen.findByRole('button', { name: 'Tài khoản Trần An' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('does not say it to a menu mounted later when nobody closed it: the session ended another way', async () => {
+      const Mounted = () => {
+        const [isShown, setIsShown] = useState(true);
+        return (
+          <>
+            <button onClick={() => setIsShown(!isShown)} type="button">
+              toggle
+            </button>
+            {isShown ? <UserMenu /> : null}
+          </>
+        );
+      };
+      signInAs('Trần An');
+      refuse();
+      renderWithProviders(<Mounted />, { locale: 'vi', route: '/catalogs' });
+      await pressLogout();
+      await screen.findByRole('dialog', { name: E1 });
+
+      await userEvent.click(screen.getByRole('button', { name: 'toggle', hidden: true }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await userEvent.click(screen.getByRole('button', { name: 'toggle' }));
+
+      expect(await screen.findByRole('button', { name: 'Tài khoản Trần An' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('does not say it after a later logout went through', async () => {
+      signInAs('Trần An');
+      refuse();
+      const { queryClient } = renderWithProviders(<UserMenu />, {
+        locale: 'vi',
+        route: '/catalogs',
+      });
+      await pressLogout();
+      await screen.findByRole('dialog', { name: E1 });
+      await userEvent.keyboard('{Escape}');
+      server.use(http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })));
+      await pressLogout();
+      await waitFor(() => expect(queryClient.getQueryData(['auth', 'session-end'])).toBeDefined());
+
+      // Whoever logs in next in this tab finds no failed logout left to tell of.
+      const failed = queryClient
+        .getMutationCache()
+        .findAll({ mutationKey: ['auth', 'logout'], status: 'error' });
+      expect(failed).toEqual([]);
+    });
+
+    it('says it in English', async () => {
+      signInAs('Trần An');
+      refuse();
+      renderWithProviders(<UserMenu />, { locale: 'en', route: '/catalogs' });
+
+      await userEvent.click(await screen.findByRole('button', { name: /Trần An/ }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'The audit log could not be written, so the action was not carried out. Please try again',
+        }),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('with unsaved input in a form (v2.39, logout step 3)', () => {

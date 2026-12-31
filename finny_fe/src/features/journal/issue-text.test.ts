@@ -181,6 +181,14 @@ describe('formatJournalIssue', () => {
     expect(formatJournalErrorCode(t, EApiErrorCode.Forbidden, '')).toBeNull();
   });
 
+  it('says that the audit line was not written, on every write of an entry (FIN-21 UC 4.1, E1)', () => {
+    const t = createI18n('vi').getFixedT('vi', 'journal');
+
+    expect(formatJournalErrorCode(t, EApiErrorCode.AuditLogWriteFailed, 'Hoàn Long')).toBe(
+      'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+    );
+  });
+
   it('FIN-02 4.15 3d refuses an internal project on a line of Chi phí cho dự án', () => {
     expect(
       tell(

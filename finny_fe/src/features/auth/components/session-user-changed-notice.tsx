@@ -6,6 +6,7 @@ import { Button, Callout } from '@mindra-ui';
 
 import { useLogoutMutation } from '../hooks';
 import { leaveEndedSession } from '../session-cache';
+import { LogoutFailureDialog } from './logout-failure-dialog';
 import styles from './session-user-changed-notice.module.css';
 
 /**
@@ -35,6 +36,7 @@ export const SessionUserChangedNotice = () => {
       <Button disabled={isPending} onClick={() => mutate()} variant="outline">
         {t('auth.logout')}
       </Button>
+      <LogoutFailureDialog />
     </div>
   );
 };

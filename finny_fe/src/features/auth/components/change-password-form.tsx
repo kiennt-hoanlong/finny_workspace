@@ -6,6 +6,7 @@ import { Button, Callout, FieldGroup } from '@mindra-ui';
 import { useChangePasswordForm } from '../use-change-password-form';
 import { useLogoutQuestion } from '../use-logout-question';
 import { ChangePasswordFields } from './change-password-fields';
+import { LogoutFailureDialog } from './logout-failure-dialog';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 
 /**
@@ -38,6 +39,7 @@ export const ChangePasswordForm = () => {
         </FieldGroup>
       </form>
       <UnsavedChangesDialog {...logout.dialog} />
+      <LogoutFailureDialog />
     </>
   );
 };

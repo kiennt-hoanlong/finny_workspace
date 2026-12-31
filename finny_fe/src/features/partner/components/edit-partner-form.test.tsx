@@ -410,6 +410,28 @@ describe('EditPartnerForm', () => {
     expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
   });
 
+  it('says that the audit line was not written, and keeps the form as it was typed (FIN-21 E1)', async () => {
+    server.use(
+      http.patch('*/partners/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.AuditLogWriteFailed }, { status: 500 }),
+      ),
+    );
+    renderWithProviders(<EditPartnerForm partner={partnerFixture} />, { locale: 'vi' });
+    const name = screen.getByDisplayValue(partnerFixture.name);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Công ty TNHH Vật tư Minh An');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await screen.findByText(
+        'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Công ty TNHH Vật tư Minh An')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
+  });
+
   it('leads back to the partner on "Cancel"', () => {
     renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(

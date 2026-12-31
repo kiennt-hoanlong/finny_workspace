@@ -28,6 +28,8 @@ const OBJECTS: Readonly<Record<string, string>> = {
   [EAuditObjectType.Employee]: 'hồ sơ nhân viên',
   [EAuditObjectType.PayrollAccountRequest]: 'đề nghị đổi tài khoản nhận lương',
   [EAuditObjectType.ScheduledJob]: 'việc chạy nền',
+  [EAuditObjectType.AuditLog]: 'nhật ký truy cập',
+  [EAuditObjectType.Screen]: 'màn hình',
 };
 
 const ACTIONS: Readonly<Record<string, string>> = {
@@ -38,6 +40,8 @@ const ACTIONS: Readonly<Record<string, string>> = {
   [EAuditAction.TempLock]: 'khóa tạm',
   [EAuditAction.RetentionPurge]: 'xóa theo hạn lưu',
   [EAuditAction.JobFailed]: 'hỏng',
+  [EAuditAction.Export]: 'xuất',
+  [EAuditAction.Print]: 'in',
 };
 
 const KINDS: Readonly<Record<string, string>> = {

@@ -57,6 +57,48 @@ describe('AuditLogService.record (FIN-21 UC 4.1 step 6a)', () => {
   });
 });
 
+describe('AuditLogService.record: a login and a logout (FIN-21, rows 12 and 24)', () => {
+  const service = new AuditLogService(
+    {} as PrismaService,
+    { encrypt: (value: string) => value } as unknown as PiiCipherService,
+  );
+  const recordedBy = async (entry: IAuditEntry): Promise<Record<string, unknown>> => {
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      auditLogHead: { update: () => Promise.resolve({ lastSeq: 8, lastHash: 'h7' }) },
+      auditLog: { createMany },
+    } as unknown as Prisma.TransactionClient;
+    await service.record(tx, { ...CONTEXT, source: EAuditSource.User, actorId: 'user-1' }, entry);
+    const [{ data }] = createMany.mock.calls[0] as [{ data: Record<string, unknown>[] }];
+    return data[0] ?? {};
+  };
+
+  it.each([EAuditAction.Login, EAuditAction.Logout])(
+    '%s is shared, about no record and no module, whatever the caller passed',
+    async (action) => {
+      const line = await recordedBy({
+        ...ENTRY,
+        action,
+        companyId: 'company-1',
+        relatedCompanyIds: ['company-1'],
+      });
+
+      expect(line).toMatchObject({
+        action,
+        objectType: EAuditObjectType.User,
+        actorId: 'user-1',
+        companyId: null,
+        relatedCompanyIds: [],
+        module: null,
+        objectId: null,
+        seq: 8,
+      });
+      expect(line.before).toBe(Prisma.DbNull);
+      expect(line.after).toBe(Prisma.DbNull);
+    },
+  );
+});
+
 describe('AuditLogService.findLastChange', () => {
   const service = new AuditLogService({} as PrismaService, {} as PiiCipherService);
   const query = {

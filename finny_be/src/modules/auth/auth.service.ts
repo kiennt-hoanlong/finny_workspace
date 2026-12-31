@@ -271,11 +271,27 @@ export class AuthService {
       : invalidRefreshToken();
   }
 
-  /** Ends the session the caller's access token belongs to; other devices stay signed in. */
-  logout(user: IAuthUser): Promise<void> {
-    return this.sessions.end(user.sessionId, {
-      reason: SessionEndReason.LOGOUT,
-      endedById: user.id,
+  /**
+   * Ends the session the caller's access token belongs to; other devices stay signed in. The end
+   * and its line "Đăng xuất" are saved together or not at all (FIN-21 UC 4.1, E1). A session that
+   * had already ended, by a second click or from another tab, is not ended twice and logs nothing.
+   */
+  async logout(user: IAuthUser, audit: IAuditContext): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const hasEnded = await this.sessions.endOneOf(
+        user.id,
+        user.sessionId,
+        { reason: SessionEndReason.LOGOUT, endedById: user.id },
+        tx,
+      );
+      if (!hasEnded) {
+        return;
+      }
+      await this.auditLog.record(
+        tx,
+        { ...audit, actorId: user.id },
+        { action: EAuditAction.Logout, objectType: EAuditObjectType.User, companyId: null },
+      );
     });
   }
 
@@ -427,7 +443,7 @@ export class AuthService {
       await this.auditLog.record(
         tx,
         { ...audit, actorId: found.id },
-        { action: EAuditAction.Login, objectType: EAuditObjectType.Session, companyId: null },
+        { action: EAuditAction.Login, objectType: EAuditObjectType.User, companyId: null },
       );
       return chosen;
     });

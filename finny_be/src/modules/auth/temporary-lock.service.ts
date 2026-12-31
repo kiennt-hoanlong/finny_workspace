@@ -1,4 +1,4 @@
-import { EApiErrorCode, EAuditAction, EAuditModule, EAuditObjectType } from '@finny/shared';
+import { EApiErrorCode, EAuditAction, EAuditObjectType } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
@@ -70,7 +70,8 @@ export class TemporaryLockService {
       {
         action: EAuditAction.TempLock,
         objectType: EAuditObjectType.User,
-        module: EAuditModule.Fin01,
+        // FIN-21, table 4.1 row 5: a temporary lock names no module.
+        module: null,
         objectId: userId,
         companyId: null,
         relatedCompanyIds:
