@@ -259,7 +259,7 @@
     "system": "Hệ thống",
     "count": "{{count}} mốc, mới nhất ở trên",
     "empty": "Chưa có thay đổi nào",
-    "emptyInRange": "Không có thay đổi nào trong khoảng ngày đã chọn",
+    "emptyInRange": "Không tìm thấy kết quả phù hợp",
     "invalidDay": "{{field}} không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy",
     "daysOrder": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại",
     "column": {
@@ -269,7 +269,56 @@
       "before": "Trước",
       "after": "Sau"
     },
-    "more": "Xem thêm"
+    "more": "Xem thêm",
+    "valueHidden": "Bạn không có quyền xem số liệu của phân hệ này. Hãy nhờ người có quyền Xem ở phân hệ đó xem giúp",
+    "deleted": "Bản ghi đã bị xóa nên không còn trang chi tiết. Lịch sử chỉ mở được từ nhật ký truy cập",
+    "close": "Đóng",
+    "open": "Xem lịch sử bản ghi",
+    "dialogTitle": "Lịch sử thay đổi",
+    "dialogTitleOf": "Lịch sử thay đổi: {{record}}",
+    "comparison": {
+      "field": "Trường",
+      "before": "Giá trị trước",
+      "after": "Giá trị sau",
+      "changed": "Đã đổi",
+      "show": "Xem bảng so sánh giá trị trước và giá trị sau",
+      "hide": "Ẩn bảng so sánh"
+    },
+    "change": {
+      "DELETED": "Xóa",
+      "FILE_ATTACHED": "Gắn tệp",
+      "FILE_EDITED": "Sửa tệp",
+      "FILE_DETACHED": "Gỡ tệp",
+      "CREATED": "Thêm",
+      "UPDATED": "Sửa"
+    },
+    "action": {
+      "CREATE": "Thêm",
+      "UPDATE": "Sửa",
+      "DELETE": "Xóa",
+      "POST": "Ghi sổ",
+      "UNPOST": "Bỏ ghi sổ",
+      "AMEND_POSTED": "Sửa bút toán đã ghi sổ",
+      "REVERSE": "Đảo bút toán",
+      "CANCEL": "Hủy",
+      "APPROVE": "Duyệt",
+      "LOCK_PERIOD": "Khóa kỳ",
+      "REOPEN": "Mở lại",
+      "LEDGER_MISMATCH": "Lệch sổ",
+      "CHANGE_POLICY": "Đổi chính sách",
+      "CONFIRM_DIFFERENCE": "Xác nhận chênh lệch",
+      "LOGIN": "Đăng nhập",
+      "LOGOUT": "Đăng xuất",
+      "EXPORT": "Xuất",
+      "PRINT": "In",
+      "RETENTION_PURGE": "Xóa theo hạn lưu",
+      "REVEAL": "Hiện",
+      "REJECTED": "Bị từ chối",
+      "BACKUP_RESTORE": "Khôi phục sao lưu",
+      "EMERGENCY_LOCK": "Khóa khẩn",
+      "TEMP_LOCK": "Khóa tạm",
+      "JOB_FAILED": "Việc chạy hỏng"
+    }
   },
   "catalog": {
     "group": {

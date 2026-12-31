@@ -8,7 +8,13 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 
-import { makeAccount, renderFin02App, server, stubModalDialogs } from '@/test-utils';
+import {
+  composeHistoryEntry,
+  makeAccount,
+  renderFin02App,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
 
 import { routes } from '../router';
 
@@ -31,19 +37,12 @@ const saved = { ...read, name: 'Tên của người khác', updatedAt: SAVED_AT 
 
 const HISTORY = {
   items: [
-    {
-      id: '7-0',
+    composeHistoryEntry({
+      id: '7',
       occurredAt: READ_AT,
       actorName: 'Phạm Thị Hai',
-      companyName: null,
-      permissionCode: null,
-      parentName: null,
-      followedCode: null,
       change: ERecordHistoryChange.Created,
-      field: null,
-      before: null,
-      after: null,
-    },
+    }),
   ],
   meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
 };

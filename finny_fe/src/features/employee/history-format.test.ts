@@ -2,7 +2,7 @@ import { ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 import { describe, expect, it } from 'vitest';
 
 import { createI18n } from '@/i18n';
-import { composeHistoryEntry } from '@/test-utils';
+import { composeHistoryChange } from '@/test-utils';
 
 import { formatEmployeeHistoryEntry } from './history-format';
 
@@ -14,7 +14,7 @@ describe('formatEmployeeHistoryEntry', () => {
     [ERecordHistoryField.ResignationDate, 'Ngày nghỉ việc'],
     [ERecordHistoryField.RehireDate, 'Ngày làm việc lại'],
   ])('writes the day of %s as dd/mm/yyyy, an empty one as nothing', (field, change) => {
-    const entry = composeHistoryEntry({
+    const entry = composeHistoryChange({
       change: ERecordHistoryChange.Updated,
       field,
       after: '2026-12-31',
@@ -27,7 +27,7 @@ describe('formatEmployeeHistoryEntry', () => {
   });
 
   it('names a change of the code (H103)', () => {
-    const entry = composeHistoryEntry({
+    const entry = composeHistoryChange({
       change: ERecordHistoryChange.Updated,
       field: ERecordHistoryField.Code,
       before: 'NV012',
@@ -41,7 +41,7 @@ describe('formatEmployeeHistoryEntry', () => {
   });
 
   it('leaves a masked number and a text as they come', () => {
-    const entry = composeHistoryEntry({
+    const entry = composeHistoryChange({
       change: ERecordHistoryChange.Updated,
       field: ERecordHistoryField.CitizenId,
       before: '•••• 2345',

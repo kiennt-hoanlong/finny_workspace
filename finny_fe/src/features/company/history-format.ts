@@ -2,7 +2,7 @@ import { ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 
 import { formatOwnershipRatio } from './format';
 
-import type { IRecordHistoryEntry, TRecordHistoryValue } from '@finny/shared';
+import type { IRecordHistoryChange, TRecordHistoryValue } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { IHistoryEntryText } from '@/features/record-history';
@@ -12,7 +12,7 @@ import type { IHistoryEntryText } from '@/features/record-history';
  * words, and an empty value of a change as "(chưa có)". A new company has nothing before.
  */
 export const formatCompanyHistoryEntry = (
-  { change, field, before, after }: IRecordHistoryEntry,
+  { change, field, before, after }: IRecordHistoryChange,
   t: TFunction<'company'>,
 ): IHistoryEntryText => {
   const isUpdate = change === ERecordHistoryChange.Updated;

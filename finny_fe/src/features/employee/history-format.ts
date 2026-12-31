@@ -2,7 +2,7 @@ import { ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 
 import { formatIsoAsVnDate } from '@mindra-ui';
 
-import type { IRecordHistoryEntry, TRecordHistoryValue } from '@finny/shared';
+import type { IRecordHistoryChange, TRecordHistoryValue } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { IHistoryEntryText } from '@/features/record-history';
@@ -18,7 +18,7 @@ const DAY_FIELDS: readonly (ERecordHistoryField | null)[] = [
  * masks the personal numbers, and sends a day as `YYYY-MM-DD`.
  */
 export const formatEmployeeHistoryEntry = (
-  { change, field, before, after }: IRecordHistoryEntry,
+  { change, field, before, after }: IRecordHistoryChange,
   t: TFunction<'employee'>,
 ): IHistoryEntryText => {
   const isUpdate = change === ERecordHistoryChange.Updated;

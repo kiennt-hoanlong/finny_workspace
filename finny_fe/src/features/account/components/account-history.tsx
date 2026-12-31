@@ -36,8 +36,12 @@ export const AccountHistory = ({ id }: { id: string }) => {
           <span className={styles.muted}>
             {formatVnDateTime(new Date(entry.occurredAt))} · {entry.actorName}
           </span>
-          <br />
-          {describeHistoryEntry(entry, t)}
+          {entry.changes.map((change, index) => (
+            // One save tells its changes in the order of the form: the order is their identity.
+            <span key={`${change.change}-${String(index)}`} className={styles.historyChange}>
+              {describeHistoryEntry(change, t)}
+            </span>
+          ))}
         </li>
       ))}
     </ul>

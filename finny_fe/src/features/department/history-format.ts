@@ -1,6 +1,6 @@
 import { ERecordHistoryChange } from '@finny/shared';
 
-import type { IRecordHistoryEntry, TRecordHistoryValue } from '@finny/shared';
+import type { IRecordHistoryChange, TRecordHistoryValue } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { IHistoryEntryText } from '@/features/record-history';
@@ -12,7 +12,7 @@ const show = (value: TRecordHistoryValue): string => (typeof value === 'string' 
  * with the one it was created under.
  */
 export const formatDepartmentHistoryEntry = (
-  { change, field, before, after, parentName }: IRecordHistoryEntry,
+  { change, field, before, after, parentName }: IRecordHistoryChange,
   t: TFunction<'department'>,
 ): IHistoryEntryText => {
   const isUpdate = change === ERecordHistoryChange.Updated;

@@ -168,12 +168,12 @@ describe('the change history of a company, a department and an employee (issue B
       await userEvent.click(more() as HTMLElement);
       await waitForRows(45);
 
-      expect(names()).toEqual(composeChanges(45).map(({ after }) => after));
+      expect(names()).toEqual(composeChanges(45).map(({ changes }) => changes[0]?.after));
       expect(more()).not.toBeInTheDocument();
       expect(asked).toEqual([
         '?page=1&limit=20',
-        '?page=2&limit=20&upTo=45-0',
-        '?page=3&limit=20&upTo=45-0',
+        '?page=2&limit=20&upTo=45',
+        '?page=3&limit=20&upTo=45',
       ]);
     });
 
@@ -199,9 +199,7 @@ describe('the change history of a company, a department and an employee (issue B
       expect(panel().queryByRole('table')).not.toBeInTheDocument();
 
       await userEvent.type(panel().getByRole('textbox', { name: 'Đến ngày' }), '05/01/2027{Enter}');
-      expect(
-        await screen.findByText('Không có thay đổi nào trong khoảng ngày đã chọn'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
     });
 
     it('says why in its place when the history cannot be read, and reads it again on "Tải lại"', async () => {

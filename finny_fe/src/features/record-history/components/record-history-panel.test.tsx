@@ -141,7 +141,7 @@ describe('RecordHistoryPanel', () => {
         );
         expect(await screen.findByText('12 mốc, mới nhất ở trên')).toBeInTheDocument();
         await type(first, `${firstDay}{Enter}`);
-        await screen.findByText('Không có thay đổi nào trong khoảng ngày đã chọn');
+        await screen.findByText('Không tìm thấy kết quả phù hợp');
         expect(reads.at(-1)).toEqual(oneSided);
 
         await type(second, `${secondDay}{Enter}`);
@@ -203,9 +203,7 @@ describe('RecordHistoryPanel', () => {
 
     await type('Từ ngày', '05/01/2027{Enter}');
 
-    expect(
-      await screen.findByText('Không có thay đổi nào trong khoảng ngày đã chọn'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
     expect(box('Từ ngày')).toHaveValue('05/01/2027');
   });
 
@@ -283,7 +281,7 @@ describe('RecordHistoryPanel', () => {
       await waitFor(() =>
         expect(pages).toEqual([
           { page: 1, limit: 20 },
-          { page: 2, limit: 20, upTo: '21-0' },
+          { page: 2, limit: 20, upTo: '21' },
         ]),
       );
     });

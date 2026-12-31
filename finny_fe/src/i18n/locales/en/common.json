@@ -259,7 +259,7 @@
     "system": "System",
     "count": "{{count}} entries, newest first",
     "empty": "No changes yet",
-    "emptyInRange": "No changes in the chosen dates",
+    "emptyInRange": "No matching results",
     "invalidDay": "{{field}} is not a valid date. Enter it as dd/mm/yyyy",
     "daysOrder": "The start date must be before or equal to the end date. Choose again",
     "column": {
@@ -269,7 +269,56 @@
       "before": "Before",
       "after": "After"
     },
-    "more": "Show more"
+    "more": "Show more",
+    "valueHidden": "You may not see the figures of this module. Ask someone who holds its View right to look for you",
+    "deleted": "The record was deleted, so it has no detail page any more. Its history opens from the access log only",
+    "close": "Close",
+    "open": "View record history",
+    "dialogTitle": "Change history",
+    "dialogTitleOf": "Change history: {{record}}",
+    "comparison": {
+      "field": "Field",
+      "before": "Before",
+      "after": "After",
+      "changed": "Changed",
+      "show": "Show the comparison of the values before and after",
+      "hide": "Hide the comparison"
+    },
+    "change": {
+      "DELETED": "Delete",
+      "FILE_ATTACHED": "File attached",
+      "FILE_EDITED": "File edited",
+      "FILE_DETACHED": "File detached",
+      "CREATED": "Add",
+      "UPDATED": "Edit"
+    },
+    "action": {
+      "CREATE": "Add",
+      "UPDATE": "Edit",
+      "DELETE": "Delete",
+      "POST": "Post",
+      "UNPOST": "Unpost",
+      "AMEND_POSTED": "Amend posted entry",
+      "REVERSE": "Reverse entry",
+      "CANCEL": "Cancel",
+      "APPROVE": "Approve",
+      "LOCK_PERIOD": "Lock period",
+      "REOPEN": "Reopen",
+      "LEDGER_MISMATCH": "Ledger mismatch",
+      "CHANGE_POLICY": "Change policy",
+      "CONFIRM_DIFFERENCE": "Confirm difference",
+      "LOGIN": "Log in",
+      "LOGOUT": "Log out",
+      "EXPORT": "Export",
+      "PRINT": "Print",
+      "RETENTION_PURGE": "Retention purge",
+      "REVEAL": "Reveal",
+      "REJECTED": "Refused",
+      "BACKUP_RESTORE": "Backup restore",
+      "EMERGENCY_LOCK": "Emergency lock",
+      "TEMP_LOCK": "Temporary lock",
+      "JOB_FAILED": "Job failed"
+    }
   },
   "catalog": {
     "group": {

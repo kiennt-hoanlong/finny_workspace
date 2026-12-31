@@ -1,22 +1,27 @@
 import {
   composePermissionCode,
+  EAuditAction,
   EAuditModule,
   EPermissionAction,
   ERecordHistoryChange,
   ERecordHistoryField,
 } from '@finny/shared';
 
-import type { IRecordHistoryEntry } from '@finny/shared';
+import type { IRecordHistoryChange, IRecordHistoryEntry } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
-/** One row of a change history; what `overrides` leaves out is empty. */
-export const composeHistoryEntry = (
-  overrides: Partial<IRecordHistoryEntry> & Pick<IRecordHistoryEntry, 'change'>,
-): IRecordHistoryEntry => ({
-  id: '1-0',
-  occurredAt: '2027-01-12T02:00:00.000Z',
-  actorName: 'Quản trị viên',
+type TMilestoneFacts = Partial<
+  Pick<
+    IRecordHistoryEntry,
+    'id' | 'occurredAt' | 'actorName' | 'action' | 'comparison' | 'isValueHidden'
+  >
+>;
+
+/** One change of a milestone; what `overrides` leaves out is empty. */
+export const composeHistoryChange = (
+  overrides: Partial<IRecordHistoryChange> & Pick<IRecordHistoryChange, 'change'>,
+): IRecordHistoryChange => ({
   field: null,
   before: null,
   after: null,
@@ -25,6 +30,27 @@ export const composeHistoryEntry = (
   companyName: null,
   permissionCode: null,
   ...overrides,
+});
+
+/** A milestone of one change, told flat; what `overrides` leaves out is empty. */
+export const composeHistoryEntry = ({
+  id = '1',
+  occurredAt = '2027-01-12T02:00:00.000Z',
+  actorName = 'Quản trị viên',
+  action = EAuditAction.Update,
+  comparison = null,
+  isValueHidden = false,
+  ...change
+}: TMilestoneFacts &
+  Partial<IRecordHistoryChange> &
+  Pick<IRecordHistoryChange, 'change'>): IRecordHistoryEntry => ({
+  id,
+  occurredAt,
+  actorName,
+  action,
+  changes: isValueHidden ? [] : [composeHistoryChange(change)],
+  comparison,
+  isValueHidden,
 });
 
 /** How many rows a history shows at first and adds with "Xem thêm" (FIN-21 UC-03, A1). */
@@ -36,7 +62,7 @@ export const composeHistoryPage = (
   page = 1,
 ): IPaginatedResponse<IRecordHistoryEntry> => ({
   items: items
-    .map((item, index) => ({ ...item, id: `${items.length - index}-0` }))
+    .map((item, index) => ({ ...item, id: String(items.length - index) }))
     .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
   meta: {
     page,

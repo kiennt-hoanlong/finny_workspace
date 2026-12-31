@@ -1,4 +1,4 @@
-import type { IRecordHistoryEntry, TRecordHistoryValue } from '@finny/shared';
+import type { IRecordHistoryChange, TRecordHistoryValue } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { IHistoryEntryText } from '@/features/record-history';
@@ -9,7 +9,7 @@ import type { IRoleNames } from '@/lib';
  * company it is held at; an empty value stays empty.
  */
 export const formatUserHistoryEntry = (
-  { change, field, before, after, companyName }: IRecordHistoryEntry,
+  { change, field, before, after, companyName }: IRecordHistoryChange,
   t: TFunction<'user'>,
   inText: IRoleNames['inText'],
 ): IHistoryEntryText => {

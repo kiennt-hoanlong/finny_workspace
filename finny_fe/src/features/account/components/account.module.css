@@ -183,3 +183,8 @@
   padding-left: 20px;
   overflow-y: auto;
 }
+
+/* Each change of one save on a line of its own, under the moment and the person. */
+.historyChange {
+  display: block;
+}

@@ -5,7 +5,7 @@ import {
   ERecordHistoryChange,
 } from '@finny/shared';
 
-import type { IRecordHistoryEntry, TRecordHistoryValue } from '@finny/shared';
+import type { IRecordHistoryChange, TRecordHistoryValue } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { IHistoryEntryText } from '@/features/record-history';
@@ -25,7 +25,7 @@ const formatCell = (code: string, t: TFunction<'role'>): string => {
  * cell of its matrix, off or on. An empty value stays empty.
  */
 export const formatRoleHistoryEntry = (
-  { change, field, before, after, permissionCode }: IRecordHistoryEntry,
+  { change, field, before, after, permissionCode }: IRecordHistoryChange,
   t: TFunction<'role'>,
 ): IHistoryEntryText => {
   const show = (value: TRecordHistoryValue): string => {

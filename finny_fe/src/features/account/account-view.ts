@@ -9,7 +9,7 @@ import type {
   IAccountRaisePreview,
   IAccountView,
   ICreateAccountInput,
-  IRecordHistoryEntry,
+  IRecordHistoryChange,
   IUpdateAccountInput,
   TAccountTracking,
   TRecordHistoryValue,
@@ -161,7 +161,7 @@ const HISTORY_CHANGE_KEYS: Partial<Record<ERecordHistoryChange, string>> = {
 
 /** One line of "Lịch sử thay đổi": the change, or the field with its value before and after. */
 export const describeHistoryEntry = (
-  entry: IRecordHistoryEntry,
+  entry: IRecordHistoryChange,
   t: TFunction<'account'>,
 ): string => {
   const changeKey = HISTORY_CHANGE_KEYS[entry.change];

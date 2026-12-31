@@ -1,6 +1,7 @@
 import {
   COMPANY_CURRENCY,
   EAccountingRegime,
+  EAuditAction,
   ECompanyRole,
   ECompanyStatus,
   EDepartmentStatus,
@@ -22,6 +23,8 @@ import {
   EUserAccountStatus,
   EUserRole,
 } from '@finny/shared';
+
+import { composeHistoryEntry } from './history-fixtures';
 
 import type {
   IBank,
@@ -857,32 +860,24 @@ export const departmentFormOptionsFixture: IDepartmentFormOptions = {
 /** The history of QC (Figma 739:97278), newest first. */
 export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> = {
   items: [
-    {
-      id: 'h-3',
+    composeHistoryEntry({
+      id: '3',
       occurredAt: '2027-01-10T07:20:00.000Z',
       actorName: 'Vũ Thị Hạnh',
       change: ERecordHistoryChange.Updated,
       field: ERecordHistoryField.Head,
       before: 'Bùi Thị Ngọc',
       after: 'Đặng Thu Trang',
-      parentName: null,
-      followedCode: null,
-      companyName: null,
-      permissionCode: null,
-    },
-    {
-      id: 'h-1',
+    }),
+    composeHistoryEntry({
+      id: '1',
       occurredAt: '2027-01-05T01:50:00.000Z',
       actorName: 'Vũ Thị Hạnh',
+      action: EAuditAction.Create,
       change: ERecordHistoryChange.Created,
-      field: null,
-      before: null,
       after: 'QC · Phòng QC',
       parentName: 'Ban Giám đốc',
-      followedCode: null,
-      companyName: null,
-      permissionCode: null,
-    },
+    }),
   ],
   meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
 };

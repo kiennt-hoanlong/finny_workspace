@@ -3,7 +3,13 @@ import { z } from 'zod';
 
 import { readIsoDate } from '@mindra-ui';
 
-import type { ICodedRef, IPaginationMeta, IRecordHistoryEntry, IUserRef } from '@finny/shared';
+import type {
+  IAuditRecordHistory,
+  ICodedRef,
+  IPaginationMeta,
+  IRecordHistoryEntry,
+  IUserRef,
+} from '@finny/shared';
 
 /** A record named by its code: a company, a partner, an account... */
 export const codedRefSchema = z.object({
@@ -40,22 +46,49 @@ export const paginatedSchema = <TItem>(
 /** Schema of a response without a body (204). */
 export const emptyResponseSchema = z.null().transform(() => undefined);
 
+const recordHistoryChangeShape = {
+  change: z.enum(ERecordHistoryChange),
+  field: z.enum(ERecordHistoryField).nullable(),
+  before: z.union([z.string(), z.boolean()]).nullable(),
+  after: z.union([z.string(), z.boolean()]).nullable(),
+  parentName: z.string().nullable(),
+  followedCode: z.string().nullable(),
+  companyName: z.string().nullable(),
+  permissionCode: z.string().nullable(),
+};
+
+/** One milestone of a "Lịch sử thay đổi": one audit line that changed data (FIN-21 UC-03). */
+export const recordHistoryEntrySchema = z.object({
+  id: z.string(),
+  occurredAt: z.string(),
+  actorName: z.string().nullable(),
+  action: z.string(),
+  changes: z.array(z.object(recordHistoryChangeShape)),
+  comparison: z
+    .array(
+      z.object({ ...recordHistoryChangeShape, isChanged: z.boolean(), key: z.string().nullable() }),
+    )
+    .nullable(),
+  isValueHidden: z.boolean(),
+}) satisfies z.ZodType<IRecordHistoryEntry>;
+
 /** The "Lịch sử thay đổi" of a record (FIN-01 QT-34 e), one page, newest first. */
-export const recordHistoryPageSchema = paginatedSchema(
-  z.object({
-    id: z.string(),
-    occurredAt: z.string(),
-    actorName: z.string().nullable(),
-    change: z.enum(ERecordHistoryChange),
-    field: z.enum(ERecordHistoryField).nullable(),
-    before: z.union([z.string(), z.boolean()]).nullable(),
-    after: z.union([z.string(), z.boolean()]).nullable(),
-    parentName: z.string().nullable(),
-    followedCode: z.string().nullable(),
-    companyName: z.string().nullable(),
-    permissionCode: z.string().nullable(),
-  }) satisfies z.ZodType<IRecordHistoryEntry>,
-);
+export const recordHistoryPageSchema = paginatedSchema(recordHistoryEntrySchema);
+
+/** The history of the record of an audit line, as the access log opens it (FIN-21 UC-02 step 6). */
+export const auditRecordHistorySchema = z.object({
+  objectType: z.string(),
+  objectId: z.string(),
+  objectLabel: z.string().nullable(),
+  isDeleted: z.boolean(),
+  items: z.array(recordHistoryEntrySchema),
+  meta: z.object({
+    page: z.number(),
+    limit: z.number(),
+    total: z.number(),
+    totalPages: z.number(),
+  }),
+}) satisfies z.ZodType<IAuditRecordHistory>;
 
 /** MSG-CHUNG-16, the sentence of a date box that holds no real day; it takes `field`, the label. */
 export const DATE_INVALID_KEY = 'common:validation.dateInvalid';

@@ -714,7 +714,10 @@ describe('department page', () => {
       http.get('*/api/backend/departments/:id/history', () =>
         HttpResponse.json({
           ...departmentHistoryFixture,
-          items: departmentHistoryFixture.items.map((entry) => ({ ...entry, parentName: null })),
+          items: departmentHistoryFixture.items.map((entry) => ({
+            ...entry,
+            changes: entry.changes.map((change) => ({ ...change, parentName: null })),
+          })),
         }),
       ),
     );

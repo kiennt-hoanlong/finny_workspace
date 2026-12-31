@@ -85,3 +85,49 @@
 .card .skeleton {
   width: auto;
 }
+
+/* The moment of a milestone, pressed to open its comparison: a link, not a framed button. */
+.toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mindra-primary);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The next changes of the same save, and its comparison: no line between them and the first. */
+.continued td {
+  border-top: 0;
+}
+
+.hidden {
+  color: var(--mindra-muted-foreground);
+}
+
+.comparison {
+  min-width: 0;
+}
+
+.changed td {
+  background: var(--mindra-accent);
+}
+
+.changedMark {
+  margin-inline-start: var(--mindra-space-2);
+}
+
+/* The history opened from the access log: a frame at the right, as tall as the window, that
+   scrolls inside; on a narrow window it takes the whole width. */
+.sideFrame {
+  width: min(100%, 45rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin-block: 0;
+  margin-inline: auto 0;
+  border-radius: 0;
+  overflow-y: auto;
+}

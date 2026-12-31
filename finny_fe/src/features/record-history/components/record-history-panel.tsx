@@ -11,18 +11,19 @@ import { HistoryFailure } from './history-failure';
 import { RecordHistoryTable } from './record-history-table';
 import styles from './record-history.module.css';
 
-import type { IRecordHistoryEntry } from '@finny/shared';
-
 import type { IHistoryRange } from '@/lib';
 
-import type { IHistoryEntryText, THistoryQuery } from '../types';
+import type { TFormatHistoryChange, TFormatHistoryKey, THistoryQuery } from '../types';
 
 interface IRecordHistoryPanelProps {
   /** The pages read for `range`, from the newest changes on. */
   query: THistoryQuery;
   range: IHistoryRange;
   onRangeChange: (range: IHistoryRange) => void;
-  formatEntry: (entry: IRecordHistoryEntry) => IHistoryEntryText;
+  /** How the feature words one change of a milestone. */
+  formatEntry: TFormatHistoryChange;
+  /** Names the values of a record that has no table of fields (the access log). */
+  formatKey?: TFormatHistoryKey;
   /** Puts the changes in a card under this title, as a tab of a page draws them (Figma 823:12096). */
   title?: string;
   /** What is said of the number of changes; `null` where the screen already says their order. */
@@ -31,13 +32,14 @@ interface IRecordHistoryPanelProps {
 
 /**
  * "Lịch sử thay đổi" of a record (FIN-01 QT-34 e, Bảng 3.8; FIN-21 UC-03): two days that narrow
- * it, then its changes, newest first, 20 at a time.
+ * it, then its milestones, newest first, 20 at a time.
  */
 export const RecordHistoryPanel = ({
   query,
   range,
   onRangeChange,
   formatEntry,
+  formatKey,
   title,
   formatNote,
 }: IRecordHistoryPanelProps) => {
@@ -102,7 +104,13 @@ export const RecordHistoryPanel = ({
             {t(isNarrowed ? 'history.emptyInRange' : 'history.empty')}
           </p>
         ) : (
-          <RecordHistoryTable entries={entries} formatEntry={formatEntry} />
+          <RecordHistoryTable
+            // A new range starts from its 20 newest milestones, none of them open (UC-03 A1).
+            key={`${String(range.from)}-${String(range.to)}`}
+            entries={entries}
+            formatEntry={formatEntry}
+            formatKey={formatKey}
+          />
         )}
         {renderMore()}
         {isReloadFailed ? renderFailure() : null}
