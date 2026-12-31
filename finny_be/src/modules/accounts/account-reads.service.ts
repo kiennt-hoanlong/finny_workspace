@@ -13,7 +13,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
-import { RecordHistoryService } from '../audit-log/record-history.service';
+import { composePageViewer, RecordHistoryService } from '../audit-log/record-history.service';
 import { composeScreenEntry } from '../audit-log/screen-entry';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
@@ -83,7 +83,11 @@ export class AccountReadsService {
     query: RecordHistoryQueryDto,
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
     await this.findOne(user, id);
-    return this.history.findPage({ objectType: EAuditObjectType.Account, id }, query);
+    return this.history.findPage(
+      { objectType: EAuditObjectType.Account, id },
+      query,
+      composePageViewer(user, EAuditModule.Fin02),
+    );
   }
 
   /**

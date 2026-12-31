@@ -32,9 +32,9 @@ import {
 } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { parseHistoryRows } from './support/history';
 import {
   companyRolesListSchema,
-  recordHistoryPageSchema,
   roleMatrixPageSchema,
   roleMatrixSavedSchema,
   roleMatrixSchema,
@@ -1088,7 +1088,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
     const read = (role: string, session: ISession = qt, query = '') =>
       app.api.get(`/roles/${role}/history${query}`, { token: session.token });
     const historyOf = async (role: ECompanyRole, session: ISession = qt, query = '') =>
-      recordHistoryPageSchema.parse((await read(role, session, query)).body);
+      parseHistoryRows((await read(role, session, query)).body);
     const rowsOf = async (role: ECompanyRole, session: ISession = qt) =>
       (await historyOf(role, session)).data.map(
         ({ change, field, permissionCode, before, after }) => [

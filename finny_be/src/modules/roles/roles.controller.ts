@@ -90,10 +90,11 @@ export class RolesController {
   @RequirePermission(EAuditModule.Fin01, EPermissionAction.View)
   @Get(':role/history')
   findHistory(
+    @CurrentUser() user: IAuthUser,
     @Param('role', ROLE_PARAM) role: ECompanyRole,
     @Query() query: RecordHistoryQueryDto,
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
-    return this.definitions.findHistory(role, query);
+    return this.definitions.findHistory(user, role, query);
   }
 
   @HttpCode(HttpStatus.OK)

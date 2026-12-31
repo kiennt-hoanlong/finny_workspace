@@ -30,11 +30,8 @@ import {
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import {
-  recordHistoryPageSchema,
-  temporaryPasswordIssueSchema,
-  userDetailSchema,
-} from './support/schemas';
+import { parseHistoryRows } from './support/history';
+import { temporaryPasswordIssueSchema, userDetailSchema } from './support/schemas';
 import { TEMP_PASSWORD_TEXT } from './support/temporary-password-mail';
 
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
@@ -55,7 +52,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
   const read = (session: ISession, id: string, query = ''): Promise<IReply> =>
     app.api.get(`/users/${id}/history${query}`, { token: session.token });
   const historyOf = async (session: ISession, id: string, query = '') =>
-    recordHistoryPageSchema.parse((await read(session, id, query)).body);
+    parseHistoryRows((await read(session, id, query)).body);
   /** The rows without their id and moment, newest first. */
   const rowsOf = async (session: ISession, id: string, query = '') =>
     (await historyOf(session, id, query)).data.map(
@@ -165,7 +162,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       await act(qt, qc.id, 'lock');
       await act(qt, qc.id, 'unlock');
 
-      const { data, meta } = await historyOf(qt, qc.id);
+      const { data, meta, milestones } = await historyOf(qt, qc.id);
 
       expect(await rowsOf(qt, qc.id)).toEqual([
         [ERecordHistoryChange.Unlocked, null, null, null, null, ADMIN_NAME],
@@ -198,9 +195,23 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
         [ERecordHistoryChange.RoleAssigned, null, null, 'Quản lý', 'Mindra', null],
         [ERecordHistoryChange.Created, null, null, `${qc.name} · ${qc.email}`, null, null],
       ]);
-      expect(meta).toMatchObject({ page: 1, limit: ADMIN_LIST_PAGE_SIZE, total: 8 });
-      // One save: its rows share one moment.
-      expect(new Set(data.slice(2, 5).map(({ occurredAt }) => occurredAt)).size).toBe(1);
+      // FIN-21 US-04 H04: one save is one milestone, whatever the number of fields it changed.
+      expect(meta).toMatchObject({ page: 1, limit: ADMIN_LIST_PAGE_SIZE, total: 6 });
+      expect(milestones.map(({ changes }) => changes.length)).toEqual([1, 1, 3, 1, 1, 1]);
+      expect(new Set(data.slice(2, 5).map(({ id }) => id.split('-')[0])).size).toBe(1);
+      // US-04 H07: the comparison of the save holds the fields its line stores, the changed marked.
+      expect(
+        milestones[2]?.comparison
+          ?.filter(({ isChanged }) => isChanged)
+          .map(({ field, after }) => [field, after]),
+      ).toEqual([
+        [ERecordHistoryField.Name, 'Trưởng phòng QC'],
+        [ERecordHistoryField.Phone, '0912 000 111'],
+        [ERecordHistoryField.DefaultCompany, 'Mindra'],
+      ]);
+      // US-04 E09: a lock holds no value, so nothing to compare.
+      expect(milestones[0]?.comparison).toBeNull();
+      expect(milestones.every(({ isValueHidden }) => !isValueHidden)).toBe(true);
     });
 
     it('H34: what the person changed in their own profile names them', async () => {

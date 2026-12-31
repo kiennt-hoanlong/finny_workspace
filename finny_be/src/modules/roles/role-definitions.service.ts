@@ -20,7 +20,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { StaleRecordService } from '../access-control/stale-record.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
-import { RecordHistoryService } from '../audit-log/record-history.service';
+import { composePageViewer, RecordHistoryService } from '../audit-log/record-history.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -56,10 +56,15 @@ export class RoleDefinitionsService {
   ) {}
 
   findHistory(
+    user: IAuthUser,
     role: ECompanyRole,
     query: RecordHistoryQueryDto,
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
-    return this.history.findPage({ objectType: EAuditObjectType.Role, id: role }, query);
+    return this.history.findPage(
+      { objectType: EAuditObjectType.Role, id: role },
+      query,
+      composePageViewer(user, EAuditModule.Fin01),
+    );
   }
 
   async update(

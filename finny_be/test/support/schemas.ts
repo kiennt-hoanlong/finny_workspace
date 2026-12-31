@@ -620,10 +620,7 @@ export const companyDeactivationPreviewSchema = z.strictObject({
   openPeriods: z.array(z.string().regex(/^\d{4}-\d{2}$/)),
 }) satisfies z.ZodType<ICompanyDeactivationPreview>;
 
-export const recordHistoryEntrySchema = z.strictObject({
-  id: z.string(),
-  occurredAt: z.iso.datetime(),
-  actorName: z.string().nullable(),
+const recordHistoryChangeShape = {
   change: z.enum(ERecordHistoryChange),
   field: z.enum(ERecordHistoryField).nullable(),
   before: z.union([z.string(), z.boolean()]).nullable(),
@@ -632,6 +629,25 @@ export const recordHistoryEntrySchema = z.strictObject({
   followedCode: z.string().nullable(),
   companyName: z.string().nullable(),
   permissionCode: z.string().nullable(),
+};
+
+/** A milestone: nothing but these fields may leave the server (FIN-21 UC-03, "Luôn đúng"). */
+export const recordHistoryEntrySchema = z.strictObject({
+  id: z.string().regex(/^\d+$/),
+  occurredAt: z.iso.datetime(),
+  actorName: z.string().nullable(),
+  action: z.string(),
+  changes: z.array(z.strictObject(recordHistoryChangeShape)),
+  comparison: z
+    .array(
+      z.strictObject({
+        ...recordHistoryChangeShape,
+        isChanged: z.boolean(),
+        key: z.string().nullable(),
+      }),
+    )
+    .nullable(),
+  isValueHidden: z.boolean(),
 }) satisfies z.ZodType<IRecordHistoryEntry>;
 
 /** The whole answer of a history route. */

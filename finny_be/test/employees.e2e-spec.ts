@@ -305,9 +305,7 @@ describe('Employee records (e2e)', () => {
       expect(lines).toEqual([{ before: { code: 'NV020' }, after: { code: 'NV99' } }]);
       const history = await app.api.get(`/employees/${id}/history?page=1&limit=20`, as);
       expect((history.data as unknown[])[0]).toMatchObject({
-        field: 'CODE',
-        before: 'NV020',
-        after: 'NV99',
+        changes: [{ field: 'CODE', before: 'NV020', after: 'NV99' }],
       });
     });
 

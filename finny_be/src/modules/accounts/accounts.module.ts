@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AccountingRegulationsModule } from '../accounting-regulations/accounting-regulations.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { RecordHistoryModule } from '../audit-log/record-history.module';
 import { AuthModule } from '../auth/auth.module';
 import { DefaultAccountsModule } from '../default-accounts/default-accounts.module';
 import { JournalModule } from '../journal/journal.module';
@@ -23,6 +24,7 @@ import { AccountsController } from './accounts.controller';
 /** "Hệ thống tài khoản" (FIN-02 UC 4.1, 4.2). */
 @Module({
   imports: [
+    RecordHistoryModule,
     UsersModule,
     AuthModule,
     AuditLogModule,

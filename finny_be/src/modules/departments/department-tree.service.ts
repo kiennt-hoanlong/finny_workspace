@@ -1,4 +1,5 @@
 import {
+  EAuditModule,
   EAuditObjectType,
   ECompanyRole,
   EDepartmentStatus,
@@ -17,7 +18,7 @@ import { collectSubtree, orderDepthFirst } from '../../common/rules/tree';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
-import { RecordHistoryService } from '../audit-log/record-history.service';
+import { composePageViewer, RecordHistoryService } from '../audit-log/record-history.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { DepartmentVersionsService } from './department-versions.service';
@@ -121,7 +122,11 @@ export class DepartmentTreeService {
     if (found === 0) {
       throw new NotFoundException('Department not found');
     }
-    return this.history.findPage({ objectType: EAuditObjectType.Department, id }, query);
+    return this.history.findPage(
+      { objectType: EAuditObjectType.Department, id },
+      query,
+      composePageViewer(user, EAuditModule.Fin01Hr),
+    );
   }
 
   async findRights(user: IAuthUser): Promise<IHrWriteRights> {

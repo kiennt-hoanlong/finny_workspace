@@ -1,6 +1,9 @@
 import {
+  EAuditAction,
   ERecordHistoryChange,
   ERecordHistoryField,
+  IRecordHistoryChange,
+  IRecordHistoryComparisonRow,
   IRecordHistoryEntry,
   TRecordHistoryValue,
 } from '@finny/shared';
@@ -13,16 +16,7 @@ const VALUE: ApiPropertyOptions = {
     'A related record by its name; a renamed role with its original name; a ratio as a percentage with two decimals',
 };
 
-export class RecordHistoryEntryResponseDto implements IRecordHistoryEntry {
-  @ApiProperty({ description: 'Unique in the answer' })
-  id!: string;
-
-  @ApiProperty({ format: 'date-time' })
-  occurredAt!: string;
-
-  @ApiProperty({ type: String, nullable: true, description: 'Empty when the system acted' })
-  actorName!: string | null;
-
+export class RecordHistoryChangeResponseDto implements IRecordHistoryChange {
   @ApiProperty({ enum: ERecordHistoryChange })
   change!: ERecordHistoryChange;
 
@@ -62,4 +56,47 @@ export class RecordHistoryEntryResponseDto implements IRecordHistoryEntry {
     description: 'A cell of the matrix of a role switched on or off',
   })
   permissionCode!: string | null;
+}
+
+export class RecordHistoryComparisonRowResponseDto
+  extends RecordHistoryChangeResponseDto
+  implements IRecordHistoryComparisonRow
+{
+  @ApiProperty({ description: 'The two sides differ' })
+  isChanged!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The name the line stores the value under, for a record without a table of fields',
+  })
+  key!: string | null;
+}
+
+/** One milestone: one audit line that changed data (FIN-21 UC-03). */
+export class RecordHistoryEntryResponseDto implements IRecordHistoryEntry {
+  @ApiProperty({ description: 'The number of the audit line' })
+  id!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  occurredAt!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Empty when the system acted' })
+  actorName!: string | null;
+
+  @ApiProperty({ enum: EAuditAction })
+  action!: string;
+
+  @ApiProperty({ type: [RecordHistoryChangeResponseDto], description: 'Empty when hidden' })
+  changes!: RecordHistoryChangeResponseDto[];
+
+  @ApiProperty({
+    type: [RecordHistoryComparisonRowResponseDto],
+    nullable: true,
+    description: 'Empty when hidden, or when the milestone holds no value',
+  })
+  comparison!: RecordHistoryComparisonRowResponseDto[] | null;
+
+  @ApiProperty({ description: 'The viewer may not read the values of this line (UC-03 E3)' })
+  isValueHidden!: boolean;
 }

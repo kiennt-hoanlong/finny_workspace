@@ -16,7 +16,7 @@ import {
 } from './record-history.rules';
 
 /** The fields of a role, in the order of its form (FIN-01 Bảng 4.11e). */
-const ROLE_HISTORY_FIELDS: readonly IHistoryField[] = [
+export const ROLE_HISTORY_FIELDS: readonly IHistoryField[] = [
   { field: ERecordHistoryField.Name, key: 'displayName' },
   { field: ERecordHistoryField.Description, key: 'description' },
 ];

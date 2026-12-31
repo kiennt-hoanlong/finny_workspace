@@ -146,6 +146,7 @@ export const AUDIT_OBJECT_TYPE_SORT_NAMES: Record<EAuditObjectType, string> = {
   [EAuditObjectType.StoredFile]: 'Tệp đính kèm',
   [EAuditObjectType.LoginAttempt]: 'Lượt đăng nhập',
   [EAuditObjectType.AuditLog]: 'Nhật ký truy cập',
+  [EAuditObjectType.FileLink]: 'Liên kết tệp',
 };
 
 /** The filters of the list; a filter left out filters nothing. */

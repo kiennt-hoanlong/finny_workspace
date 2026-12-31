@@ -1,10 +1,15 @@
+import type { IPaginationMeta } from './api-response';
+
 /**
- * The "change history" of one record (FIN-01 QT-34 e, Bảng 3.8): its audit log lines, newest first,
- * one row per changed field.
+ * The "change history" of one record (FIN-01 QT-34 e, Bảng 3.8; FIN-21 UC-03): its audit log lines
+ * that changed data, newest first. One line is one milestone, whatever the number of fields it
+ * changed (decided by the owner, 31/12/2026).
  */
 
 export const ERecordHistoryChange = {
   Created: 'CREATED',
+  /** The record was deleted: `before` is its `code · name` (FIN-21 UC-03 A3). */
+  Deleted: 'DELETED',
   /** One field changed: `field` says which. */
   Updated: 'UPDATED',
   /** A company stopped operating, or a department stopped being used. */
@@ -30,6 +35,10 @@ export const ERecordHistoryChange = {
   RoleRemoved: 'ROLE_REMOVED',
   /** A role (UC 4.11): `permissionCode` is the cell, `before` and `after` whether it is on. */
   PermissionChanged: 'PERMISSION_CHANGED',
+  /** A file link of the record (FIN-21 UC-03 step 1): `after` or `before` is the file name. */
+  FileAttached: 'FILE_ATTACHED',
+  FileEdited: 'FILE_EDITED',
+  FileDetached: 'FILE_DETACHED',
 } as const;
 
 export type ERecordHistoryChange = (typeof ERecordHistoryChange)[keyof typeof ERecordHistoryChange];
@@ -90,12 +99,8 @@ export type ERecordHistoryField = (typeof ERecordHistoryField)[keyof typeof ERec
  */
 export type TRecordHistoryValue = string | boolean | null;
 
-export interface IRecordHistoryEntry {
-  /** Unique in the answer: one log line can give several rows. */
-  id: string;
-  occurredAt: string;
-  /** Who ran the command for a change no user made; `null` when the system acted on its own. */
-  actorName: string | null;
+/** One thing a milestone did: a field changed, or a change that names itself. */
+export interface IRecordHistoryChange {
   change: ERecordHistoryChange;
   /** Set exactly when `change` is `UPDATED`. */
   field: ERecordHistoryField | null;
@@ -103,23 +108,50 @@ export interface IRecordHistoryEntry {
   /** For `CREATED`: `code · name` of the new record, `name · email` of a new user account. */
   after: TRecordHistoryValue;
   /**
-   * For the `CREATED` row of a department: the name of the parent it was created under, as it is
-   * now. `null` for every other row, a department created without a parent, or a parent deleted
-   * since.
+   * For the `CREATED` change of a department: the name of the parent it was created under, as it
+   * is now. `null` otherwise, for a department created without a parent, or a parent deleted since.
    */
   parentName: string | null;
   /**
-   * A row of an account whose control level was raised with its parent (FIN-02 QT-81 c): the
-   * parent's code, shown as "nâng theo 6417". `null` for every other row.
+   * A change of an account whose control level was raised with its parent (FIN-02 QT-81 c): the
+   * parent's code, shown as "nâng theo 6417". `null` otherwise.
    */
   followedCode: string | null;
-  /**
-   * For a role assigned to or removed from a user: the company, by its name as it is now. `null`
-   * for every other row.
-   */
+  /** For a role assigned to or removed from a user: the company, by its name as it is now. */
   companyName: string | null;
-  /** For `PERMISSION_CHANGED`: the cell (`composePermissionCode`). `null` for every other row. */
+  /** For `PERMISSION_CHANGED`: the cell (`composePermissionCode`). `null` otherwise. */
   permissionCode: string | null;
+}
+
+/** A row of the table that compares a milestone's values before and after (UC-03 step 3). */
+export interface IRecordHistoryComparisonRow extends IRecordHistoryChange {
+  /** The value differs between the two sides: the row is highlighted. */
+  isChanged: boolean;
+  /**
+   * The name the audit line stores the value under, for a kind of record that has no table of
+   * fields here: the screen names it. `null` when `field` or `change` names the row.
+   */
+  key: string | null;
+}
+
+/** One milestone of a history: one audit line that changed data. */
+export interface IRecordHistoryEntry {
+  /** The number of the audit line: unique, and newer lines have greater ones. */
+  id: string;
+  occurredAt: string;
+  /** Who ran the command for a change no user made; `null` when the system acted on its own. */
+  actorName: string | null;
+  /** The action of the line (`EAuditAction`): it stays when the values are hidden. */
+  action: string;
+  /** What the line did, in the order of the record's form. Empty when the values are hidden. */
+  changes: IRecordHistoryChange[];
+  /** `null` when the values are hidden, or when the milestone holds no value to compare. */
+  comparison: IRecordHistoryComparisonRow[] | null;
+  /**
+   * The viewer lacks the View cell of the module of the line, at the company of the line: the
+   * screen says MSG-CHUNG-56 in place of the values (FIN-21 UC-03 E3).
+   */
+  isValueHidden: boolean;
 }
 
 /**
@@ -132,8 +164,31 @@ export interface IRecordHistoryQuery {
   from?: string;
   to?: string;
   /**
-   * The `id` of the first row of the first page: rows written since are left out, so that the next
+   * The `id` of the first milestone of the first page: those written since are left out, so that the next
    * pages neither repeat nor skip one, and `total` stays the one of the first page.
    */
   upTo?: string;
+}
+
+/** Query of the history of the record an audit line is about (FIN-21 UC-02 step 6). */
+export interface IAuditRecordHistoryQuery extends IRecordHistoryQuery {
+  /** A value of `EAuditObjectType`: the kind of record of the line. */
+  objectType: string;
+  objectId: string;
+}
+
+/**
+ * The history of a record as the access log opens it. A line about a part of a record (a role
+ * assigned to a user, a cell of a role, a file) opens the history of the record it is part of,
+ * which `objectType` and `objectId` name.
+ */
+export interface IAuditRecordHistory {
+  objectType: string;
+  objectId: string;
+  /** The name of the record as it is now, or as its last line kept it; `null` when unknown. */
+  objectLabel: string | null;
+  /** The record is gone: there is no page of it to open any more (FIN-21 UC-03 A3). */
+  isDeleted: boolean;
+  items: IRecordHistoryEntry[];
+  meta: IPaginationMeta;
 }

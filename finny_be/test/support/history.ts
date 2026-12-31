@@ -16,7 +16,29 @@ interface IHistoryRecord {
   nameKey: 'name' | 'fullName';
 }
 
-type THistoryPage = z.infer<typeof recordHistoryPageSchema>;
+/**
+ * The answer of a history route with one row a change, as the lines are told apart in a test: the
+ * id of a row is the number of its line then its place in it, and `meta` still counts milestones.
+ */
+type TMilestone = z.infer<typeof recordHistoryPageSchema>['data'][number];
+
+/** One row a change: the id of a row is the number of its line then its place in it. */
+export const flattenMilestones = (milestones: readonly TMilestone[]) =>
+  milestones.flatMap(({ id, occurredAt, actorName, changes }) =>
+    changes.map((change, index) => ({ id: `${id}-${index}`, occurredAt, actorName, ...change })),
+  );
+
+/** A parsed answer with its changes as rows; `milestones` keeps them as they came. */
+export const withHistoryRows = <T extends { data: TMilestone[] }>({ data, ...rest }: T) => ({
+  ...rest,
+  milestones: data,
+  data: flattenMilestones(data),
+});
+
+export const parseHistoryRows = (body: unknown) =>
+  withHistoryRows(recordHistoryPageSchema.parse(body));
+
+type THistoryPage = ReturnType<typeof parseHistoryRows>;
 
 const rename = (
   app: ITestApp,
@@ -48,7 +70,7 @@ export const expectHistoryInTwenties = async (
   read: (query: string) => Promise<unknown>,
 ): Promise<void> => {
   const pageOf = async (query: string): Promise<THistoryPage> =>
-    recordHistoryPageSchema.parse(await read(query));
+    parseHistoryRows(await read(query));
   const { total } = (await pageOf('')).meta;
   await rename(app, record, total + 1, 45);
 

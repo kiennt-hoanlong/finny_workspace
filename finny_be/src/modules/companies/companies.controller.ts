@@ -141,10 +141,11 @@ export class CompaniesController {
   @RequirePermission(Fin01, View)
   @Get(':id/history')
   findHistory(
+    @CurrentUser() user: IAuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: RecordHistoryQueryDto,
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
-    return this.directory.findHistory(id, query);
+    return this.directory.findHistory(user, id, query);
   }
 
   /** UC 4.6 step 4, QT-36c f: one evidence file, opened in the browser or downloaded. */

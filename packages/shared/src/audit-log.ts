@@ -142,6 +142,8 @@ export const EAuditObjectType = {
   /** FIN-21: lines of the audit log itself, when the retention job removes them. */
   AuditLog: 'AUDIT_LOG',
   LoginAttempt: 'LOGIN_ATTEMPT',
+  /** FIN-21: a file attached to a record. Its `objectId` is `composeFileLinkKey`. */
+  FileLink: 'FILE_LINK',
 } as const;
 
 export type EAuditObjectType = (typeof EAuditObjectType)[keyof typeof EAuditObjectType];
@@ -207,3 +209,36 @@ export const PERSONAL_DATA_FIELDS: readonly string[] = [
   // FIN-02: the account number of a bank cash source (FIN-21, "Số bị che").
   'accountNumber',
 ];
+
+/**
+ * The `objectId` of the audit lines about a file linked to a record: the lines of one record share
+ * a prefix, which is how its history finds them (FIN-21 UC-03 step 1).
+ */
+export const composeFileLinkKey = (
+  objectType: EAuditObjectType,
+  recordId: string,
+  fileId: string,
+): string => `${objectType}:${recordId}:${fileId}`;
+
+/** What every file link key of one record starts with. */
+export const composeFileLinkPrefix = (objectType: EAuditObjectType, recordId: string): string =>
+  `${objectType}:${recordId}:`;
+
+/**
+ * The module of a line that was written without one, by the kind of record it is about: its values
+ * are shown to whoever holds the View cell of that module (FIN-21 "Xem giá trị trước, giá trị sau").
+ */
+export const AUDIT_OBJECT_MODULES: Partial<Record<EAuditObjectType, EAuditModule>> = {
+  [EAuditObjectType.User]: EAuditModule.Fin01,
+  [EAuditObjectType.UserCompanyRole]: EAuditModule.Fin01,
+  [EAuditObjectType.Role]: EAuditModule.Fin01,
+  [EAuditObjectType.RolePermission]: EAuditModule.Fin01,
+  [EAuditObjectType.Company]: EAuditModule.Fin01,
+  [EAuditObjectType.CompanyDualRoleEvidence]: EAuditModule.Fin01,
+  [EAuditObjectType.Department]: EAuditModule.Fin01Hr,
+  [EAuditObjectType.Employee]: EAuditModule.Fin01Hr,
+  [EAuditObjectType.PayrollAccountRequest]: EAuditModule.Fin01Hr,
+  [EAuditObjectType.Account]: EAuditModule.Fin02,
+  [EAuditObjectType.Partner]: EAuditModule.Fin03,
+  [EAuditObjectType.JournalEntry]: EAuditModule.Fin13,
+};

@@ -29,7 +29,7 @@ import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
-import { RecordHistoryService } from '../audit-log/record-history.service';
+import { composePageViewer, RecordHistoryService } from '../audit-log/record-history.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { ACTIVE_USER_WHERE, notLeavingWhere } from '../users/active-user';
@@ -198,11 +198,16 @@ export class CompanyDirectoryService {
   }
 
   async findHistory(
+    user: IAuthUser,
     id: string,
     query: RecordHistoryQueryDto,
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
     await this.assertExists(id);
-    return this.history.findPage({ objectType: EAuditObjectType.Company, id }, query);
+    return this.history.findPage(
+      { objectType: EAuditObjectType.Company, id },
+      query,
+      composePageViewer(user, EAuditModule.Fin01),
+    );
   }
 
   /** Bảng 3.8: by code, name or tax code; both sides lose their accents and case. */

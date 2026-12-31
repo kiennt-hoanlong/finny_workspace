@@ -40,6 +40,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF } from './support/documents';
 import { expectHistoryInTwenties } from './support/history';
+import { withHistoryRows } from './support/history';
 import {
   companyCreateOptionsSchema,
   companyDeactivationPreviewSchema,
@@ -76,6 +77,7 @@ const historySchema = z.strictObject({
   data: z.array(recordHistoryEntrySchema),
   meta: pageMetaSchema,
 });
+const parseHistory = (body: unknown) => withHistoryRows(historySchema.parse(body));
 
 /** Today in Vietnam, as the history filter reads days. */
 const vietnamDay = (offsetDays = 0): string =>
@@ -1204,7 +1206,7 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(Buffer.from(await file.arrayBuffer()).equals(PDF_BYTES)).toBe(true);
       // Moved out of the uploads: the 02:00 job has nothing of it to remove.
       expect(await app.prisma.storedFile.count()).toBe(0);
-      const history = historySchema.parse(
+      const history = parseHistory(
         (await app.api.get(`/companies/${x.id}/history`, { token: qt.token })).body,
       );
       expect(history.data[0]).toMatchObject({
@@ -1783,7 +1785,7 @@ describe('FIN-01 UC 4.6: companies', () => {
       await edit(qt, group.mindra.id, await formOf(group.mindra.id, { chiefAccountantId: qc.id }));
       const ceoAtHoanLong = await openSession(app, ceo.email, { ip: USER_IP });
       const historyOf = async (query = '') =>
-        historySchema.parse(
+        parseHistory(
           (
             await app.api.get(`/companies/${group.mindra.id}/history${query}`, {
               token: ceoAtHoanLong.token,

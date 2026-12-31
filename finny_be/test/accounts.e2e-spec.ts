@@ -36,6 +36,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { breakAuditLog, repairAuditLog } from './support/audit-log';
 import { resetDatabase } from './support/database';
+import { flattenMilestones } from './support/history';
 import {
   accountExportSchema,
   accountRaisePreviewSchema,
@@ -602,10 +603,9 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       });
       const history = await app.api.get(`/accounts/${looser.id}/history`, { token: ktt.token });
       expect(
-        z
-          .object({ data: z.array(recordHistoryEntrySchema) })
-          .parse(history.body)
-          .data.map(({ after, followedCode }) => ({ after, followedCode })),
+        flattenMilestones(
+          z.object({ data: z.array(recordHistoryEntrySchema) }).parse(history.body).data,
+        ).map(({ after, followedCode }) => ({ after, followedCode })),
       ).toEqual([{ after: EManualControlLevel.Sensitive, followedCode: '6417' }]);
     });
 

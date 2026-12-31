@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { RecordHistoryModule } from '../audit-log/record-history.module';
 import { AuthModule } from '../auth/auth.module';
 import { CustodiansModule } from '../custodians/custodians.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -22,6 +23,7 @@ import { UsersModule } from './users.module';
  */
 @Module({
   imports: [
+    RecordHistoryModule,
     UsersModule,
     AuthModule,
     SessionsModule,

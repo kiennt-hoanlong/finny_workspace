@@ -3,7 +3,7 @@ import {
   EAuditObjectType,
   ERecordHistoryChange,
   ERecordHistoryField,
-  IRecordHistoryEntry,
+  IRecordHistoryChange,
   TRecordHistoryValue,
 } from '@finny/shared';
 import { formatOwnershipRatio } from '../../common/rules/ownership-ratio';
@@ -41,8 +41,16 @@ export interface IHistoryLine {
   after: unknown;
 }
 
+/** One change of a line, with the moment and the person of the line. */
+export interface IHistoryRow extends IRecordHistoryChange {
+  /** The number of the line, then the place of the change in it. */
+  id: string;
+  occurredAt: string;
+  actorName: string | null;
+}
+
 /** A row before the ids of related records are replaced by their names. */
-export interface IRawHistoryRow extends Omit<IRecordHistoryEntry, 'parentName' | 'companyName'> {
+export interface IRawHistoryRow extends Omit<IHistoryRow, 'parentName' | 'companyName'> {
   reference: TReferenceKind | null;
   /** The creation of a department: the parent it was created under (Figma 739:97278). */
   createdUnderId: string | null;
@@ -152,6 +160,20 @@ export const composeHistoryDraft = (
   ...rest,
 });
 
+/** A stored value of `field` as a history shows it: a personal number by its last four digits. */
+export const showHistoryValue = (
+  { isRatio, isPersonal }: IHistoryField,
+  value: unknown,
+  decrypt: (stored: string) => string = (stored) => stored,
+): TRecordHistoryValue => {
+  if (isPersonal) {
+    // These fields were encrypted from their first line on: none holds a number as typed.
+    const masked = maskStoredNumber(value, { isEncrypted: () => true, decrypt });
+    return typeof masked === 'string' ? masked : null;
+  }
+  return isRatio ? formatHistoryRatio(value) : toValue(value);
+};
+
 /** One row per field whose value changed, in the order of `fields`. */
 export const composeFieldDrafts = (
   before: Record<string, unknown>,
@@ -159,23 +181,16 @@ export const composeFieldDrafts = (
   fields: readonly IHistoryField[],
   decrypt: (stored: string) => string = (stored) => stored,
 ): THistoryRowDraft[] =>
-  fields.flatMap(({ field, key, reference, isRatio, isPersonal }) => {
+  fields.flatMap((shown) => {
+    const { field, key, reference } = shown;
     if (!(key in after) || before[key] === after[key]) {
       return [];
     }
-    const show = (value: unknown): TRecordHistoryValue => {
-      if (isPersonal) {
-        // These fields were encrypted from their first line on: none holds a number as typed.
-        const masked = maskStoredNumber(value, { isEncrypted: () => true, decrypt });
-        return typeof masked === 'string' ? masked : null;
-      }
-      return isRatio ? formatHistoryRatio(value) : toValue(value);
-    };
     return [
       composeHistoryDraft(ERecordHistoryChange.Updated, {
         field,
-        before: show(before[key]),
-        after: show(after[key]),
+        before: showHistoryValue(shown, before[key], decrypt),
+        after: showHistoryValue(shown, after[key], decrypt),
         reference: reference ?? null,
         followedCode: typeof after.followedCode === 'string' ? after.followedCode : null,
       }),
@@ -230,6 +245,18 @@ export const explodeHistoryLine = (
       }),
     ]);
   }
+  if (line.action === EAuditAction.Delete) {
+    // The line keeps what the record was (FIN-21 UC-03 A3): it is named as when it was created.
+    const name = before.name ?? before.fullName;
+    return toHistoryRows(line, [
+      composeHistoryDraft(ERecordHistoryChange.Deleted, {
+        before:
+          typeof before.code === 'string' && typeof name === 'string'
+            ? composeCodedName(before.code, name)
+            : null,
+      }),
+    ]);
+  }
   const statusChange = STATUS_CHANGES[`${String(before.status)}>${String(after.status)}`];
   return toHistoryRows(line, [
     ...(statusChange ? [composeHistoryDraft(statusChange)] : []),
@@ -280,11 +307,12 @@ export const collectHistoryReferences = (
  * Related records shown by name as they are now; one deleted since shows as empty. The parent of a
  * creation is named by `departmentNames` (the name alone, as Figma 739:97278 draws it).
  */
-export const resolveHistoryRows = (
-  rows: readonly IRawHistoryRow[],
+export const resolveHistoryRows = <T extends IRawHistoryRow>(
+  rows: readonly T[],
   names: TReferenceNames,
   departmentNames: ReadonlyMap<string, string>,
-): IRecordHistoryEntry[] =>
+): (Omit<T, 'reference' | 'createdUnderId' | 'companyId'> &
+  Pick<IHistoryRow, 'parentName' | 'companyName'>)[] =>
   rows.map(({ reference, createdUnderId, companyId, ...row }) => {
     const parentName = createdUnderId ? (departmentNames.get(createdUnderId) ?? null) : null;
     const companyName = companyId ? (names.COMPANY_DISPLAY.get(companyId) ?? null) : null;
@@ -301,6 +329,27 @@ export const resolveHistoryRows = (
       companyName,
     };
   });
+
+/** What a change says, without the moment and the person its milestone tells once. */
+export const toHistoryChange = ({
+  change,
+  field,
+  before,
+  after,
+  parentName,
+  followedCode,
+  companyName,
+  permissionCode,
+}: IRecordHistoryChange): IRecordHistoryChange => ({
+  change,
+  field,
+  before,
+  after,
+  parentName,
+  followedCode,
+  companyName,
+  permissionCode,
+});
 
 const VIETNAM_OFFSET = '+07:00';
 const DAY_MS = 24 * 60 * 60 * 1000;

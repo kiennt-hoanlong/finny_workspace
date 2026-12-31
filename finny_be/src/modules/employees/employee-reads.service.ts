@@ -24,7 +24,7 @@ import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
-import { RecordHistoryService } from '../audit-log/record-history.service';
+import { composePageViewer, RecordHistoryService } from '../audit-log/record-history.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { ListEmployeesQueryDto } from './dto/list-employees-query.dto';
 import { RevealEmployeeFieldDto } from './dto/reveal-employee-field.dto';
@@ -250,6 +250,10 @@ export class EmployeeReadsService {
       audit,
       `/employees/${id}/history`,
     );
-    return this.history.findPage({ objectType: EAuditObjectType.Employee, id }, query);
+    return this.history.findPage(
+      { objectType: EAuditObjectType.Employee, id },
+      query,
+      composePageViewer(user, EAuditModule.Fin01Hr),
+    );
   }
 }

@@ -146,7 +146,9 @@ describe('Records of prior leavers (e2e)', () => {
       expect(lines).toEqual([{ action: EAuditAction.Create, module: EAuditModule.Fin01Hr }]);
       const history = await app.api.get(`/employees/${id}/history`, { token: hr.token });
       expect(history.data).toEqual([
-        expect.objectContaining({ change: ERecordHistoryChange.Created }),
+        expect.objectContaining({
+          changes: [expect.objectContaining({ change: ERecordHistoryChange.Created })],
+        }),
       ]);
       expect(await countNotices()).toBe(0);
     });

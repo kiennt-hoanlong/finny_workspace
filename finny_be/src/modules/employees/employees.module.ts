@@ -3,6 +3,7 @@ import { CryptoModule } from '../../common/crypto/crypto.module';
 import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { RecordHistoryModule } from '../audit-log/record-history.module';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { EmployeeAccessService } from './employee-access.service';
@@ -27,6 +28,7 @@ import { PriorLeaverWritesService } from './prior-leaver-writes.service';
  */
 @Module({
   imports: [
+    RecordHistoryModule,
     CryptoModule,
     StorageModule,
     AuthModule,

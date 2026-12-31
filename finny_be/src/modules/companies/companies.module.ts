@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { RecordHistoryModule } from '../audit-log/record-history.module';
 import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -18,6 +19,7 @@ import { CompanyStatusService } from './company-status.service';
 /** "Pháp nhân" (FIN-01 UC 4.6). */
 @Module({
   imports: [
+    RecordHistoryModule,
     UsersModule,
     AuthModule,
     SessionsModule,

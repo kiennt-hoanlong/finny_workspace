@@ -29,6 +29,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { expectHistoryInTwenties } from './support/history';
+import { withHistoryRows } from './support/history';
 import {
   departmentFormOptionsSchema,
   departmentSchema,
@@ -54,6 +55,7 @@ const historySchema = z.strictObject({
   data: z.array(recordHistoryEntrySchema),
   meta: pageMetaSchema,
 });
+const parseHistory = (body: unknown) => withHistoryRows(historySchema.parse(body));
 
 const vietnamDay = (offsetDays = 0): string =>
   new Date(Date.now() + 7 * 3_600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
@@ -932,7 +934,7 @@ describe('FIN-01 UC 4.7: departments', () => {
       );
       const ktt = await openSession(app, chief.email, { ip: USER_IP, companyId: group.mindra.id });
       const historyOf = async (query = '') =>
-        historySchema.parse(
+        parseHistory(
           (await app.api.get(`/departments/${qcId}/history${query}`, { token: ktt.token })).body,
         );
 

@@ -19,7 +19,7 @@ import {
 } from './record-history.rules';
 
 /** The fields of a user account, in the order of its form (FIN-01 Bảng 4.4). */
-const USER_HISTORY_FIELDS: readonly IHistoryField[] = [
+export const USER_HISTORY_FIELDS: readonly IHistoryField[] = [
   { field: ERecordHistoryField.Name, key: 'name' },
   { field: ERecordHistoryField.Email, key: 'email' },
   { field: ERecordHistoryField.Phone, key: 'phone' },
