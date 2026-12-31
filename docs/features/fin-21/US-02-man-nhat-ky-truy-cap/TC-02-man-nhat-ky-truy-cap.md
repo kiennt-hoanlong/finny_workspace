@@ -33,7 +33,7 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Điều hướng | Bấm menu, mở thẳng, tab mới, tải lại, Back và Forward sau "Mở bản ghi", địa chỉ kèm seq, Back sau khi bị từ chối | 7/7 | H01, H75, H76, H77, E38, R39 |
 | Bàn phím và tiêu điểm | Enter và rời ô ở ô gõ; Enter không gửi hai lần; Tab theo thứ tự ô; Enter chọn dòng để xem chi tiết; đổi dòng đang chọn. Không có hộp thoại nên không có case Esc | 5/5 | H35, E28, H74, H59, H58 |
 | Trạng thái đổi khi trang đang mở | Phiên hết hạn; vai trò đổi; ô quyền bị tắt; chuyển pháp nhân ở tab khác; người khác đăng nhập; dòng mới được ghi. Hồ sơ chuyển Đã nghỉ việc: như vai trò đổi. Người khác sửa cùng bản ghi: không áp dụng, dòng nhật ký không sửa được | 6/6 | R54, R52, R53, E41, R55, E08 |
-| Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md`: menu Quản trị, `findScreenModule`, dòng do phân hệ khác ghi, hàm che số, hộp từ chối của US-16 | Xem `plan.md` | H61, E08, E29, R37 |
+| Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md`: menu Quản trị, `findScreenModule`, dòng do phân hệ khác ghi, hàm che số, hộp từ chối của US-16; tám case đi xuyên hai story ở mục Liên story | 8/8 dòng liên story | H61, E08, E29, R37, H84, H85, H86, H87, H88, H89, E48, R58 |
 | Thành phần của màn hình | Màn Nhật ký (lớp 0 đến 4), gồm vùng chi tiết và bảng so sánh dưới danh sách | 2/2 màn | H66, H67, H68, H69, E42, H17, H33, E44, E45 |
 | Trạng thái của giao diện | Danh sách, ô chọn tự đọc (Pháp nhân, Người thao tác, Loại đối tượng), khung chi tiết × đang tải, có dữ liệu, trống, lỗi | 3/3 vùng | H70, R01, R02, R03, R24, R31, R13, R04 |
 | Dữ liệu đang nhập dở | Không có biểu mẫu lưu dữ liệu: ô lọc không phải dữ liệu chưa lưu, nên không hỏi MSG-CHUNG-37 và không dùng `useFormLeave`. Tải lại trang đưa bộ lọc về mặc định | 1/1 | H76 |
@@ -438,3 +438,16 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | E46 | D3, câu hỏi 5 | [e2e] Đối tác DT00125 có một dòng Sửa, rồi đổi tên, rồi có thêm một dòng Sửa | Cột Bản ghi bị tác động: dòng trước lần đổi tên hiện tên cũ, dòng đổi tên và dòng sau hiện tên mới; lọc theo mã DT00125 ra cả ba dòng | PENDING | |
 | E47 | D3 | [e2e] Dòng ghi trước story này (chưa có nhãn lưu theo dòng) của một bản ghi còn tồn tại | Cột Bản ghi bị tác động hiện mã và tên hiện tại của bản ghi; ô lọc Bản ghi bị tác động không tìm ra dòng này | PENDING | |
 | R57 | D11 | [e2e] Kế toán HL (chỉ có Xem FIN-21 ở HL) đọc danh sách của ô Người thao tác; có một người chỉ giữ vai trò ở MD, một người đã bị gỡ hết vai trò ở HL nhưng từng sửa dữ liệu của HL, một tài khoản HL đã khóa | Danh sách không có người chỉ thuộc MD; có người từng thao tác trên dữ liệu của HL và có tài khoản đã khóa kèm nhãn "Đã khóa"; gửi thẳng actorId của người chỉ thuộc MD thì chỉ ra dòng Dùng chung của người đó | PENDING | |
+
+### Liên story (chủ dự án dặn ghi vào TC của US-02, 31/12/2026)
+
+| ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | ----- | --------------------- | ---------------- | ------- | --- |
+| H84 | Liên story | [Chrome] Bấm Đăng xuất rồi đăng nhập lại bằng KTT, mở màn Nhật ký (cần US-01) | Có dòng Đăng xuất của lần vừa rồi: Pháp nhân "Dùng chung", Loại đối tượng "Tài khoản người dùng", Bản ghi bị tác động trống, Phân hệ trống | PENDING | |
+| H85 | Liên story | [Chrome] Ở trang một đối tác loại Cá nhân bấm "Hiện" số giấy tờ (FIN-03 US-07), rồi mở màn Nhật ký | Có một dòng Hiện trên đối tác đó; giá trị sau là tên trường đã hiện; không chỗ nào trên màn Nhật ký hiện số đầy đủ | PENDING | |
+| H86 | Liên story | [Chrome] Kế toán HL mở thẳng địa chỉ trang Vai trò và quyền (thiếu quyền, FIN-01 US-16), rồi KTT mở màn Nhật ký | Có đúng một dòng Bị từ chối của kế toán đó, giá trị sau có đường dẫn vừa mở | PENDING | |
+| H87 | Liên story | [Chrome] Lọc Phân hệ và sắp theo Thao tác ở màn Nhật ký rồi bấm Xuất Excel (cần US-03) | Tệp có đúng các dòng và thứ tự đang xem; cột Phân hệ, Bản ghi bị tác động giống trên màn hình | PENDING | |
+| H88 | Liên story | [Chrome] Từ chi tiết một dòng bấm "Xem lịch sử bản ghi"; làm lại với dòng Xóa của bản ghi đã xóa (cần US-04) | Khung lịch sử bên phải mở trên màn Nhật ký, liệt kê các dòng của cùng bản ghi; với bản ghi đã xóa nút vẫn bấm được | PENDING | |
+| H89 | Liên story | [Chrome] Ở chi tiết một sự cố Lệch chuỗi nhật ký bấm "Mở dòng nhật ký" (cần US-12) | Màn Nhật ký mở, ô Số thứ tự điền sẵn số của dòng, danh sách có đúng dòng đó | PENDING | |
+| E48 | Liên story | [Chrome] Quản trị viên đổi tên hiển thị của một vai trò (FIN-01 US-08), rồi KTT mở màn Nhật ký, lọc Loại đối tượng Vai trò | Dòng cũ của vai trò đó hiện "tên hiển thị mới (tên gốc)" ở cột Bản ghi bị tác động; bảng so sánh của dòng cũ giữ tên lúc ghi | PENDING | |
+| R58 | Liên story | [Chrome] Kế toán HL đang mở màn Nhật ký; quản trị viên tắt ô Xem FIN-21 của vai trò Kế toán (FIN-01 US-08); kế toán đổi một ô lọc | Lần lọc bị từ chối, kế toán không còn thấy dữ liệu nhật ký; mục Nhật ký mất khỏi menu của kế toán | PENDING | |

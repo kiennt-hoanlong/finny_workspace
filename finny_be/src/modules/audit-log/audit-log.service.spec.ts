@@ -28,6 +28,7 @@ const ENTRY: IAuditEntry = {
 /** A transaction whose write of the head row fails with `error`. */
 const failingTx = (error: Error): Prisma.TransactionClient =>
   ({
+    user: { findUnique: () => Promise.resolve({ name: 'Ada' }) },
     auditLogHead: { update: () => Promise.reject(error) },
   }) as unknown as Prisma.TransactionClient;
 
@@ -114,5 +115,110 @@ describe('AuditLogService.findLastChange', () => {
     } as unknown as Prisma.TransactionClient;
 
     await expect(service.findLastChange(tx, query)).resolves.toBeNull();
+  });
+});
+
+describe('AuditLogService.record: the label of the record (FIN-21 US-02, D3)', () => {
+  interface IWrittenLine {
+    objectId: string | null;
+    objectLabel: string | null;
+    hash: string;
+  }
+
+  /** A transaction that numbers the lines from 1 and keeps what was written. */
+  const recordingTx = (
+    partner: { code: string; name: string } | null,
+  ): { tx: Prisma.TransactionClient; written: IWrittenLine[]; steps: string[] } => {
+    const written: IWrittenLine[] = [];
+    const steps: string[] = [];
+    const tx = {
+      partner: {
+        findUnique: () => {
+          steps.push('label');
+          return Promise.resolve(partner);
+        },
+      },
+      auditLogHead: {
+        update: ({ data }: { data: { lastSeq?: { increment: number } } }) => {
+          steps.push('head');
+          return Promise.resolve({ lastSeq: data.lastSeq?.increment ?? 0, lastHash: '' });
+        },
+      },
+      auditLog: {
+        createMany: ({ data }: { data: IWrittenLine[] }) => {
+          written.push(...data);
+          return Promise.resolve({ count: data.length });
+        },
+      },
+    } as unknown as Prisma.TransactionClient;
+    return { tx, written, steps };
+  };
+
+  const service = new AuditLogService(
+    {} as PrismaService,
+    { encrypt: (value: string) => value } as unknown as PiiCipherService,
+  );
+  const PARTNER_LINE: IAuditEntry = {
+    action: EAuditAction.Update,
+    module: EAuditModule.Fin03,
+    objectType: EAuditObjectType.Partner,
+    objectId: 'partner-1',
+    companyId: null,
+    before: { paymentTermDays: 30 },
+    after: { paymentTermDays: 45 },
+  };
+
+  it('keeps the code and the name the record has when the line is written', async () => {
+    const { tx, written } = recordingTx({ code: 'DT00125', name: 'Công ty Minh An' });
+
+    await service.record(tx, CONTEXT, PARTNER_LINE);
+
+    expect(written).toHaveLength(1);
+    expect(written[0]?.objectLabel).toBe('DT00125 Công ty Minh An');
+  });
+
+  it('reads the label before it takes the lock of the head row', async () => {
+    const { tx, steps } = recordingTx({ code: 'DT00125', name: 'Công ty Minh An' });
+
+    await service.record(tx, CONTEXT, PARTNER_LINE);
+
+    expect(steps.slice(0, 2)).toEqual(['label', 'head']);
+  });
+
+  it('names a deleted record by the values it had', async () => {
+    const { tx, written } = recordingTx(null);
+
+    await service.record(tx, CONTEXT, {
+      ...PARTNER_LINE,
+      action: EAuditAction.Delete,
+      before: { code: 'DT00125', name: 'Công ty Minh An' },
+      after: null,
+    });
+
+    expect(written[0]?.objectLabel).toBe('DT00125 Công ty Minh An');
+  });
+
+  it('leaves the label empty for a line about no record', async () => {
+    const { tx, written } = recordingTx(null);
+
+    await service.record(tx, CONTEXT, {
+      action: EAuditAction.Login,
+      objectType: EAuditObjectType.User,
+      companyId: null,
+    });
+
+    expect(written[0]?.objectLabel).toBeNull();
+  });
+
+  it('leaves the hash of the line as it is without the label', async () => {
+    const named = recordingTx({ code: 'DT00125', name: 'Công ty Minh An' });
+    const unnamed = recordingTx(null);
+    jest.useFakeTimers().setSystemTime(new Date('2027-01-06T01:05:12.000Z'));
+
+    await service.record(named.tx, CONTEXT, PARTNER_LINE);
+    await service.record(unnamed.tx, CONTEXT, PARTNER_LINE);
+    jest.useRealTimers();
+
+    expect(named.written[0]?.hash).toBe(unnamed.written[0]?.hash);
   });
 });

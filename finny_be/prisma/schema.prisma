@@ -816,6 +816,9 @@ model AuditLog {
   objectType        String      @db.VarChar(63)
   /// No foreign key: the line outlives the record it is about.
   objectId          String?
+  /// The code and the name the record had when the line was written. Outside the hash; empty on
+  /// the lines written before FIN-21 US-02 and on the lines about no record.
+  objectLabel       String?     @db.VarChar(300)
   before            Json?
   after             Json?
   /// Text, not inet: the hash covers it, so it must read back exactly as it was written.
@@ -830,6 +833,13 @@ model AuditLog {
   @@index([companyId, occurredAt])
   @@index([actorId, occurredAt])
   @@index([traceId])
+  @@index([occurredAt, seq])
+  @@index([module, occurredAt])
+  @@index([action, occurredAt])
+  @@index([objectType, occurredAt])
+  @@index([source, occurredAt])
+  @@index([objectLabel, seq])
+  @@index([relatedCompanyIds], type: Gin)
   @@map("audit_logs")
 }
 

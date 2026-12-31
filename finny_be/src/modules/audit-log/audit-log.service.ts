@@ -19,6 +19,7 @@ import {
   prepareAuditValues,
   shapeAuditValues,
 } from './audit-log.rules';
+import { findSubjectLabel } from './audit-subject.lookup';
 
 /** One record a change touched. */
 export interface IAuditEntry {
@@ -265,6 +266,11 @@ export class AuditLogService {
     context: IAuditContext,
     list: IAuditEntry[],
   ): Promise<void> {
+    // Read before the head row is locked: every writer of the system waits behind that lock.
+    const labels: (string | null)[] = [];
+    for (const entry of list) {
+      labels.push(await findSubjectLabel(tx, entry));
+    }
     const head = await tx.auditLogHead.update({
       where: { id: HEAD_ID },
       data: { lastSeq: { increment: list.length } },
@@ -281,8 +287,10 @@ export class AuditLogService {
     });
 
     await tx.auditLog.createMany({
-      data: lines.map((line) => ({
+      data: lines.map((line, index) => ({
         ...line,
+        // Outside the hash: the lines written before this column keep theirs.
+        objectLabel: labels[index] ?? null,
         before: line.before ?? Prisma.DbNull,
         after: line.after ?? Prisma.DbNull,
       })),

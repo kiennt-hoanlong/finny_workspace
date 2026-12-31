@@ -2,7 +2,7 @@
 
 Trạng thái: chờ chủ dự án duyệt, chưa `/work`. Lập ngày 30/12/2026 trên nhánh `feature/TASK-1399/fin-21-spec-plan` bản `1b4c32c3`.
 Đặc tả đã đọc: `finny-tai-lieu-ba@9fdb4da`: `docs/r0-fin-21/02-tra-cuu-nhat-ky.md`, `01-ghi-nhat-ky.md` (bảng Dữ liệu của một dòng nhật ký), `quy-tac.md` (các mục story dẫn), `00-tong-quan.md` (Yêu cầu chung), `docs/r0-fin-04/QUY-UOC-GIAO-DIEN-CHUNG.md`, `docs/r0-fin-01.md` (mục 6 dòng 11, mục 7.1).
-File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 187 case (HAPPY 83, EDGE 47, ERROR 57), đều PENDING.
+File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 195 case (HAPPY 89, EDGE 48, ERROR 58), đều PENDING.
 
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
@@ -22,7 +22,7 @@ File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 187 cas
 | 14 | Vùng chi tiết và bảng so sánh dưới danh sách (D12) | H39, H41 đến H51, H55, H56, H58, H59, H69, E32 đến E35, E38, R25, R26, R31 | `features/audit-log/components/audit-log-detail.tsx`, `audit-value-table.tsx` |
 | 15 | Thiếu quyền: `PermissionGate` với câu riêng, liên kết "Về trang Người dùng" cho quản trị viên (chờ câu hỏi 1) | R34 đến R36, R39, R54 đến R56, E43 | `pages/audit-log-page.tsx`, `features/auth/components/no-permission-dialog.tsx` |
 | 16 | Chữ tiếng Việt và tiếng Anh: tên thao tác, loại đối tượng, nguồn, tên trường; `pnpm i18n:check` | H71, H72 | `finny_fe/src/i18n/locales/{vi,en}/audit-log.json` (mới) |
-| 17 | `/release` trên Chrome: giao diện, bàn phím, điều hướng, ba bề rộng, hai ngôn ngữ | H73, H74, H76 đến H83, E42, E44, E45 | — |
+| 17 | `/release` trên Chrome: giao diện, bàn phím, điều hướng, ba bề rộng, hai ngôn ngữ | H73, H74, H76 đến H89, E42, E44, E45, E48, R58 | — |
 
 ## Luồng (BA không vẽ biểu đồ cho UC-02)
 
@@ -148,7 +148,7 @@ Tìm bằng `git grep` trên `finny_fe/src`, `finny_fe/server`, `finny_be/src`, 
 
 ## Case liên story đề xuất
 
-Session này không tạo `TC-lien-story.md`; đề xuất để session điều phối gom:
+Chủ dự án dặn (31/12/2026): case liên story ghi thẳng vào tệp TC của US-02, không tạo `TC-lien-story.md` và không thêm vào TC của các story trước. Tám dòng dưới đã thành case H84 đến H89, E48, R58 (mục "Liên story" của tệp TC); case nào cần story khác thì chạy khi story đó đã vào `develop`.
 
 | Đề xuất | Làm ở | Kiểm ở | Story có tên |
 | --- | --- | --- | --- |
