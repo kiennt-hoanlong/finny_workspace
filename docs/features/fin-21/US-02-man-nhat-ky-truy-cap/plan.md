@@ -28,8 +28,9 @@ File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 195 cas
 
 | Session | Việc | Tình trạng |
 | --- | --- | --- |
-| 1 (31/12/2026) | Việc 1 đến 5 và phần e2e của việc 7 cho hai route đã có | Xong phần code và unit test. Lint, prettier, type-check, 3.358 unit test backend, build: xanh. Test e2e đã viết, **chưa chạy** (môi trường của session không có Docker): `finny_be/test/audit-log-read.e2e-spec.ts`, `audit-log-read-access.e2e-spec.ts` |
-| 2 (31/12/2026) | Việc 6, phần chính: `GET /audit-logs/:seq` | Xong phần code và unit test: mọi trường trừ mã kiểm tra, bảng so sánh (Thêm, Xóa, Đăng nhập theo A2), che 4 chữ số cuối cho số cá nhân và số tài khoản nguồn tiền (cả dòng cũ lưu mã hóa), ẩn giá trị theo quyền ở phân hệ của dòng (E5; dòng không có phân hệ theo lựa chọn A của issue #135), trạng thái của nút "Mở bản ghi" (A3, A4), dòng ngoài phạm vi trả 404. Bộ kiểm backend xanh (3.381 unit test). Test e2e của route này đã viết, **chưa chạy** |
+| 1 (31/12/2026) | Việc 1 đến 5 và phần e2e của việc 7 cho hai route đã có | Xong phần code và unit test. Lint, prettier, type-check, 3.358 unit test backend, build: xanh. Test e2e: `finny_be/test/audit-log-read.e2e-spec.ts`, `audit-log-read-access.e2e-spec.ts` |
+| 2 (31/12/2026) | Việc 6, phần chính: `GET /audit-logs/:seq` | Xong phần code và unit test: mọi trường trừ mã kiểm tra, bảng so sánh (Thêm, Xóa, Đăng nhập theo A2), che 4 chữ số cuối cho số cá nhân và số tài khoản nguồn tiền (cả dòng cũ lưu mã hóa), ẩn giá trị theo quyền ở phân hệ của dòng (E5; dòng không có phân hệ theo lựa chọn A của issue #135), trạng thái của nút "Mở bản ghi" (A3, A4), dòng ngoài phạm vi trả 404. Bộ kiểm backend xanh (3.381 unit test) |
+| e2e (31/12/2026) | Chạy trên Postgres 16 và Redis dựng tại máy của session (không có Docker; trình giả lập Cloud Storage thay bằng một máy chủ giả chỉ đủ cho bước tạo bucket) | Migration áp được lên database trống, `prisma migrate diff` không lệch. Hai tệp e2e của story: 42/42 xanh. Chạy lại `audit-log.e2e-spec.ts`, `access.e2e-spec.ts` và một tệp của đối tác: 92/92 xanh. Cả bộ e2e: đang chạy, kết quả ghi ở báo cáo; các test tải tệp lên không tin được trên máy chủ giả |
 | Còn lại của backend | Tên của bản ghi được dẫn tới trong bảng so sánh (E36), che dòng lương của bút toán (E31), nhãn cho bản ghi con và cho vai trò (H08, H57), test tải lớn (E07, việc 8) | Chưa làm |
 | 3 | Việc 9 đến 16 (frontend) | Chưa làm |
 
@@ -40,6 +41,21 @@ Khác so với bảng việc ở trên, sau session 1:
 - Sắp theo cột có nhãn (D4): câu truy vấn sắp bằng vị trí của mã trong danh sách đã xếp theo tên tiếng Việt (`AUDIT_*_SORT_NAMES` ở `@finny/shared`), trên tập dòng đã lọc; chưa đọc theo từng nhóm bằng chỉ mục như D4 mô tả. Case tải lớn E07 sẽ cho biết có cần đổi không.
 - Tên tiếng Việt của thao tác, phân hệ và loại đối tượng dùng để sắp xếp nằm ở `packages/shared/src/audit-log-api.ts`; tên loại đối tượng là bản tạm trong lúc chờ issue #131. Session 3 thêm test frontend giữ các tên này khớp tệp locale.
 - Hai mã lỗi mới: `AUDIT_LOG_RANGE_INVALID` (E2, E3 khi gửi thẳng), `AUDIT_LOG_FILTER_TOO_LONG` (MSG-CHUNG-21, kèm tên ô và giới hạn).
+
+### Hàm che số: gộp với US-01 khi rebase
+
+US-01 (nhánh `feature/TASK-1535/fin-21-us-01-ghi-nhat-ky`, chưa vào `develop`) có `maskAuditValues` và `maskStoredNumber` ở `audit-log.rules.ts`, và thêm `accountNumber` vào `PERSONAL_DATA_FIELDS`. `audit-values.rules.ts` của US-02 viết trước khi biết, nên phần che trong `showAuditValue` (`readStored`, `showMasked`, khóa `accountNumber` viết riêng) là bản thứ hai. Khi story vào sau rebase: `showAuditValue` gọi `maskStoredNumber` của US-01, bỏ `readStored`, `showMasked` và khóa viết riêng; `composeAuditValueRows` (dựng bảng so sánh) giữ lại vì US-01 không có. Test `audit-values.rules.spec.ts` giữ nguyên để giữ hành vi.
+
+### Case chờ story khác
+
+| Case | Chờ |
+| --- | --- |
+| H84 | US-01 (thao tác Đăng xuất) |
+| H87 | US-03 (Xuất Excel) |
+| H88 | US-04 (khung lịch sử bên phải) |
+| H89 | US-12 (nút "Mở dòng nhật ký" ở sự cố) |
+
+H85, H86, E48, R58 dùng chức năng đã có trên `develop` (FIN-03 US-07, FIN-01 US-16, US-08), chỉ chờ frontend của chính US-02. Bốn case E24 đến E27 của TC US-01 chờ màn của US-02.
 
 ## Luồng (BA không vẽ biểu đồ cho UC-02)
 
@@ -208,6 +224,8 @@ Bảng đầy đủ đã gửi session điều phối.
 5. Cột Bản ghi bị tác động: chủ dự án chốt mỗi dòng giữ tên lúc ghi (D3), khác câu "hiện tên hiển thị hiện tại" của `quy-tac.md`; gửi BA xác nhận.
 
 Câu 5 đã thành issue #137 ở finny-tai-lieu-ba (chủ dự án duyệt 30/12/2026); trong lúc chờ làm theo D3.
+
+Từ US-03: issue #138 ở finny-tai-lieu-ba hỏi có thêm ô lọc lấy hay không lấy dòng của pháp nhân đã ngừng hoạt động. Trong lúc chờ làm theo đề xuất A: không thêm, giữ mười ô lọc. BA chọn B thì US-02 thêm ô lọc thứ 11.
 
 Đang chờ từ trước: issue #131 ở finny-tai-lieu-ba (tên tiếng Việt của loại đối tượng và của trường); trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc.
 
