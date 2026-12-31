@@ -78,6 +78,8 @@ Dòng có chữ "cần duyệt" là chỗ chủ dự án quyết trước `/work
 - D11 (chủ dự án đã chốt, 30/12/2026). Ô Người thao tác chỉ liệt kê tài khoản thuộc pháp nhân mà người xem có ô Xem FIN-21: tài khoản đang giữ vai trò ở các pháp nhân đó, cộng tài khoản từng thao tác trên dữ liệu của các pháp nhân đó (để người đã bị gỡ vai trò hoặc đã khóa vẫn lọc được), và mục "Hệ thống". Hệ quả: dòng Dùng chung của người chỉ thuộc pháp nhân khác (ví dụ dòng Đăng nhập) vẫn hiện tên ở cột Người thao tác nhưng không chọn được ở ô lọc. Ô Loại đối tượng liệt kê mọi loại đã có trong nhật ký, không thu hẹp theo người xem.
 - D12. Theo khung Figma 1667:211141, chi tiết dòng và bảng so sánh là hai vùng nằm ngay dưới danh sách trên cùng trang, không phải hộp thoại: bấm một dòng thì dòng đó được tô và hai vùng hiện ra. Mỗi vùng đọc đủ ba trạng thái bằng `useKeptRead`. Bộ lọc dùng react-hook-form với schema zod, không phải biểu mẫu lưu dữ liệu nên không gắn `useFormLeave`.
 - D13. Migration chỉ thêm chỉ mục và một cột cho phép trống, bản backend ngay trước vẫn chạy. Bảng `audit_logs` hiện còn nhỏ nên tạo chỉ mục trong migration thường; khi bảng lớn thì theo `docs/operations.md`.
+- D14 (chủ dự án đã chốt, 31/12/2026). Cột Phân hệ, ô lọc Phân hệ và mục Phân hệ ở chi tiết hiện tên phân hệ thay cho mã, dùng đúng bộ tên đang có ở màn Vai trò và quyền (`role.json`, `module.*`: "Bút toán và sổ cái", "Danh bạ đối tác", "Nhân viên, phòng ban"…); sắp theo cột này theo tên. Đặc tả và Figma ghi mã (FIN-13); không hỏi BA.
+- D15 (chủ dự án đã chốt, 31/12/2026). Nhãn của ô lọc, cột và mục ở chi tiết là "Pháp nhân" như đặc tả. Figma đang ghi "Công ty"; chủ dự án báo bên thiết kế.
 
 ## Chỉ mục database trên audit_logs
 
@@ -201,6 +203,9 @@ Câu 5 đã thành issue #137 ở finny-tai-lieu-ba (chủ dự án duyệt 30/1
 - Menu bên đang ghi "Hệ thống", thanh thẻ bên trong ghi "Quản trị"; đặc tả gọi là menu "Quản trị". Không đổi tên mục đang có.
 - UC-02 E2 (giữ kết quả lần lọc trước) khác hành vi của phần Lịch sử thay đổi sau TASK-1459; hai màn khác nhau, US-04 đối chiếu phần của mình.
 - Khung Figma của FIN-21 trong tệp `7PUbmoUj7hNky7AcbRKt8d` ghi "đã chuyển sang file Finny R0 23/12, không sửa"; chưa có mã của tệp mới.
+- Đặc tả và Figma hiện mã phân hệ (FIN-13, FIN-01-HR); chủ dự án chốt hiện tên phân hệ (D14).
+- Figma ghi "Công ty" ở ô lọc, cột và chi tiết của màn Nhật ký; đặc tả ghi "Pháp nhân"; làm theo đặc tả (D15).
+- Figma vẽ cột Thời điểm của danh sách dạng dd/mm/yyyy hh:mm, chi tiết có giây; bảng Dữ liệu của một dòng nhật ký ghi dd/mm/yyyy hh:mm:ss. Case H03 đang theo đặc tả (có giây ở danh sách); chưa chốt.
 
 ## Chỗ story cần sửa (session này không sửa)
 

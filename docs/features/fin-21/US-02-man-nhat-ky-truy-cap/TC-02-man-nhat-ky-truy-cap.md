@@ -77,7 +77,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | 7 | UC-02, bước 2, cột 2 | pháp nhân | H03, H05, H11 |
 | 8 | UC-02, bước 2, cột 3 | người thao tác | H03, H06, H12 |
 | 9 | UC-02, bước 2, cột 4 | thao tác | H03, H04, H13 |
-| 10 | UC-02, bước 2, cột 5 | **phân hệ** | H03, H14 |
+| 10 | UC-02, bước 2, cột 5 | **phân hệ** | H03, H14, H25; chủ dự án chốt hiện tên phân hệ thay cho mã (D14) |
 | 11 | UC-02, bước 2, cột 6 | **loại đối tượng** | H03, H15 |
 | 12 | UC-02, bước 2, cột 7 | bản ghi bị tác động. | H03, H07, H16 |
 | 13 | UC-02, bước 2 | Cột Thao tác hiện dạng nhãn. | H04 |
@@ -168,7 +168,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | 98 | UC-01, Dữ liệu 3 | Người thao tác. Người dùng đã thực hiện. Trống là Hệ thống | H39, H06, H43 |
 | 99 | UC-01, Dữ liệu 3a | Người chạy lệnh, văn bản. Họ tên người chạy, số và ngày văn bản. | H42, H06 |
 | 100 | UC-01, Dữ liệu 4 | Thao tác. Một giá trị trong mục Danh sách thao tác được ghi nhật ký. | H39, H04 |
-| 101 | UC-01, Dữ liệu 5 | Phân hệ. Phân hệ của bản ghi bị tác động. | H39, H07 |
+| 101 | UC-01, Dữ liệu 5 | Phân hệ. Phân hệ của bản ghi bị tác động. Mã phân hệ, tối đa 20 ký tự | H39, H07, H25; hiện tên phân hệ (D14) |
 | 102 | UC-01, Dữ liệu 6 | Loại đối tượng. Loại dữ liệu bị tác động. | H39, H07 |
 | 103 | UC-01, Dữ liệu 7 | Bản ghi bị tác động. Bản ghi cụ thể, hiện bằng mã hoặc số của nó. Trống với Đăng nhập. | H07, H39 |
 | 104 | UC-01, Dữ liệu 7 | Bản ghi là vai trò thì tên vai trò hiện theo quy tắc ở dòng "Giá trị trước và giá trị sau" | H08, H57 |
@@ -239,7 +239,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H11 | Sắp xếp | [e2e] sort=company, asc rồi desc; có dòng HL, MD, Dùng chung | Thứ tự theo chữ hiện ở cột Pháp nhân (tiếng Việt); cùng giá trị thì dòng mới trước | PENDING | |
 | H12 | Sắp xếp | [e2e] sort=actor, asc rồi desc; có dòng Hệ thống | Thứ tự theo chữ hiện ở cột Người thao tác; cùng giá trị thì dòng mới trước | PENDING | |
 | H13 | Sắp xếp | [e2e] sort=action, asc rồi desc | Thứ tự theo tên tiếng Việt của thao tác; cùng giá trị thì dòng mới trước | PENDING | |
-| H14 | Sắp xếp | [e2e] sort=module, asc rồi desc; có dòng Phân hệ trống | Thứ tự theo mã phân hệ; dòng Phân hệ trống đứng cuối khi tăng, đứng đầu khi giảm | PENDING | |
+| H14 | Sắp xếp | [e2e] sort=module, asc rồi desc; có dòng Phân hệ trống | Thứ tự theo tên phân hệ hiện trên màn hình; dòng Phân hệ trống đứng cuối khi tăng, đứng đầu khi giảm | PENDING | |
 | H15 | Sắp xếp | [e2e] sort=objectType, asc rồi desc | Thứ tự theo tên tiếng Việt của loại đối tượng; cùng giá trị thì dòng mới trước | PENDING | |
 | H16 | Sắp xếp | [e2e] sort=subject, asc rồi desc; có dòng không gắn bản ghi | Thứ tự theo chữ hiện ở cột Bản ghi bị tác động; ô trống đứng cuối khi tăng, đứng đầu khi giảm | PENDING | |
 | H17 | Sắp xếp | [Chrome] Bấm tiêu đề cột Thao tác hai lần khi đang ở trang 2 | Lần một sắp tăng, lần hai sắp giảm; tiêu đề hiện mũi tên đúng chiều (aria-sort); danh sách về trang 1; bộ lọc giữ nguyên | PENDING | |
@@ -270,7 +270,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H22 | Lọc 3 | [e2e][FE] Mở ô Người thao tác; có một tài khoản đã khóa | Có "Tất cả", "Hệ thống" và từng người dùng; tài khoản đã khóa có nhãn "Đã khóa" | PENDING | |
 | H23 | Lọc 3 | [e2e] Chọn một người dùng | Chỉ có dòng do người đó thao tác | PENDING | |
 | H24 | Lọc 3 | [e2e] Chọn "Hệ thống" | Chỉ có dòng không có người thao tác | PENDING | |
-| H25 | Lọc 4 | [e2e][FE] Mở ô Phân hệ rồi chọn FIN-13 | Danh sách có FIN-01-HR là một mục riêng; kết quả chỉ có dòng Phân hệ FIN-13 | PENDING | |
+| H25 | Lọc 4 | [e2e][FE] Mở ô Phân hệ rồi chọn "Bút toán và sổ cái" (FIN-13) | Danh sách hiện tên phân hệ, không hiện mã; "Nhân viên, phòng ban" (FIN-01-HR) là một mục riêng; kết quả chỉ có dòng của FIN-13, cột Phân hệ hiện "Bút toán và sổ cái" | PENDING | |
 | H26 | Lọc 5 | [e2e][FE] Mở ô Thao tác rồi chọn Ghi sổ | Danh sách đủ các thao tác của Danh sách thao tác được ghi nhật ký; kết quả chỉ có dòng Ghi sổ | PENDING | |
 | H27 | Lọc 6 | [e2e][FE] Nhật ký chỉ có dòng của Đối tác và Bút toán; mở ô Loại đối tượng rồi chọn Bút toán | Danh sách chỉ có Tất cả, Bút toán, Đối tác; kết quả chỉ có dòng Bút toán | PENDING | |
 | H28 | Lọc 7 | [e2e] Gộp hai đối tác (nhiều dòng cùng mã truy vết); gõ đúng nguyên mã đó | Ra tất cả dòng của lần gộp, không có dòng khác | PENDING | |
