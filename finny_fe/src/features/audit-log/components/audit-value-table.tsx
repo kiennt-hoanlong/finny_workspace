@@ -4,7 +4,6 @@ import {
   Card,
   cn,
   DataGrid,
-  formatVnNumber,
   GridBody,
   GridCell,
   GridHead,
@@ -28,7 +27,8 @@ export const AuditValueTable = ({ rows }: { rows: IAuditValueRow[] }) => {
   const show = (value: TAuditValue): string => {
     if (value === null) return '';
     if (typeof value === 'boolean') return t(value ? 'values.yes' : 'values.no');
-    return typeof value === 'number' ? formatVnNumber(value, 0) : value;
+    // As stored: a year or a rate must not be grouped or rounded.
+    return String(value);
   };
 
   return (

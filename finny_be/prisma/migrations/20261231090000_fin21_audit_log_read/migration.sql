@@ -1,5 +1,5 @@
 -- FIN-21 UC-02, the screen "Nhật ký truy cập": the label of the record a line is about, and one
--- index for every filter and every sorted column of the list (decided by the owner, 30/12/2026).
+-- index for every filter of the list, which always comes in the order of time.
 --
 -- `objectLabel` holds the code and the name the record had when the line was written. It is
 -- nullable and nothing reads it yet, so the release before this one keeps writing lines; those,
@@ -15,9 +15,6 @@ CREATE INDEX "audit_logs_module_occurredAt_idx" ON "audit_logs"("module", "occur
 CREATE INDEX "audit_logs_action_occurredAt_idx" ON "audit_logs"("action", "occurredAt");
 CREATE INDEX "audit_logs_objectType_occurredAt_idx" ON "audit_logs"("objectType", "occurredAt");
 CREATE INDEX "audit_logs_source_occurredAt_idx" ON "audit_logs"("source", "occurredAt");
-
--- The list in the order of "Bản ghi bị tác động".
-CREATE INDEX "audit_logs_objectLabel_seq_idx" ON "audit_logs"("objectLabel", "seq");
 
 -- "Pháp nhân" also finds the lines about a user account that held a role there (QT-10 d).
 CREATE INDEX "audit_logs_relatedCompanyIds_idx" ON "audit_logs" USING GIN ("relatedCompanyIds");

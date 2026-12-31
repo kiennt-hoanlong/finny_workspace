@@ -1,14 +1,9 @@
 import {
-  AUDIT_ACTION_SORT_NAMES,
-  AUDIT_MODULE_SORT_NAMES,
-  AUDIT_OBJECT_TYPE_SORT_NAMES,
   AUDIT_SHARED_COMPANY,
   AUDIT_SUBJECT_SEARCH_MAX_LENGTH,
   AUDIT_SYSTEM_ACTOR,
   AUDIT_TRACE_ID_MAX_LENGTH,
   EApiErrorCode,
-  EAuditLogSort,
-  EAuditLogSortDirection,
   IAuditLogQuery,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
@@ -109,40 +104,8 @@ export const composeAuditLogConditions = (
   return Prisma.join([scope, ...filterSqls(query, viewedCompanyIds)], ' AND ');
 };
 
-const VIETNAMESE = new Intl.Collator('vi');
-
-/** The codes in the order of the names the screen shows for them. */
-export const sortCodesByName = (names: Readonly<Record<string, string>>): string[] =>
-  Object.entries(names)
-    .sort(([, left], [, right]) => VIETNAMESE.compare(left, right))
-    .map(([code]) => code);
-
-const byName = (names: Readonly<Record<string, string>>, column: string): Prisma.Sql =>
-  Prisma.sql`array_position(${sortCodesByName(names)}::text[], ${Prisma.raw(column)})`;
-
-/** What each column is sorted by: what it shows, not what it stores (decided by the owner). */
-const SORT_KEYS: Record<Exclude<EAuditLogSort, 'occurredAt'>, () => Prisma.Sql> = {
-  [EAuditLogSort.Company]: () =>
-    Prisma.sql`fold_search_text(COALESCE(c."shortName", c."name", 'Dùng chung'))`,
-  [EAuditLogSort.Actor]: () =>
-    Prisma.sql`fold_search_text(COALESCE(u."name", a."runBy", 'Hệ thống'))`,
-  [EAuditLogSort.Action]: () => byName(AUDIT_ACTION_SORT_NAMES, 'a."action"'),
-  [EAuditLogSort.Module]: () => byName(AUDIT_MODULE_SORT_NAMES, 'a."module"'),
-  [EAuditLogSort.ObjectType]: () => byName(AUDIT_OBJECT_TYPE_SORT_NAMES, 'a."objectType"'),
-  [EAuditLogSort.Subject]: () => Prisma.sql`fold_search_text(a."objectLabel")`,
-};
-
 /**
- * The `ORDER BY` of the list, on the lines `a` joined to their company `c` and their actor `u`.
- * An empty cell comes last going up and first going down, as PostgreSQL places a null.
+ * The `ORDER BY` of the list, on the lines `a`: always the newest first (UC-02 step 2; no column
+ * sorts, decided by the owner, 31/12/2026). The number of the line settles two lines of one time.
  */
-export const composeAuditLogOrder = (
-  sort: EAuditLogSort = EAuditLogSort.OccurredAt,
-  direction: EAuditLogSortDirection = EAuditLogSortDirection.Desc,
-): Prisma.Sql => {
-  const way = Prisma.raw(direction === EAuditLogSortDirection.Asc ? 'ASC' : 'DESC');
-  if (sort === EAuditLogSort.OccurredAt) {
-    return Prisma.sql`a."occurredAt" ${way}, a."seq" ${way}`;
-  }
-  return Prisma.sql`${SORT_KEYS[sort]()} ${way}, a."seq" DESC`;
-};
+export const AUDIT_LOG_ORDER = Prisma.sql`a."occurredAt" DESC, a."seq" DESC`;

@@ -22,11 +22,11 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Mốc thời gian | "Hôm nay" và 7 ngày theo giờ Việt Nam; nửa đêm Việt Nam so với UTC; Thời điểm chính xác đến giây | 4/4 | H01, E04, E02, E03, H03 |
 | Trạng thái dùng chung, đồng thời | Không có lệnh ghi. Hai lần đọc chồng nhau và dòng mới ghi trong lúc xem | 3/3 | E27, E37, E08, E01 |
 | Phụ thuộc bên ngoài | Không có: màn chỉ đọc database của Finny, không gọi email, kho tệp hay API khác | — | — |
-| Danh sách | Phân trang 50; rỗng; đúng 50; 51; trang cuối cộng một; bảy cách sắp xếp, mỗi cách hai chiều; lọc không ra | 7/7 cột sắp xếp, 5/5 biên trang | H09, E05, R13, H10, H11, H12, H13, H14, H15, H16, H17, E01 |
+| Danh sách | Phân trang 50; rỗng; đúng 50; 51; trang cuối cộng một; thứ tự luôn theo thời gian, mới nhất trước; lọc không ra | 5/5 biên trang, 1/1 thứ tự | H09, E05, R13, H90, R59, H91. Bỏ (BYPASS, không sắp theo cột): H10, H11, H12, H13, H14, H15, H16, H17, E01, R05 |
 | Phân quyền: ma trận | 3 route × 9 loại người gọi: chưa đăng nhập, đủ quyền, chỉ Xem, có Xuất thiếu Xem, không ô nào, Quản trị, pháp nhân khác, đã nghỉ việc, mật khẩu tạm | 9/9 cột sau khi gộp | R40, H63, R38, R41, R42, R43, R50, R51 |
 | Phân quyền: tầng API | Gọi thẳng từng route; thiếu ô thì 403, không có dữ liệu, đúng một dòng Bị từ chối | 3/3 route | R41, R42, R37, H65 |
 | Phân quyền: tầng giao diện | Mục menu ẩn, hiện; chữ xám của quản trị viên; mở thẳng đường dẫn; nút "Mở bản ghi" mờ | 5/5 | H60, H61, H62, R34, R35, R36, R25 |
-| Phân quyền: tầng dữ liệu | Dòng của pháp nhân khác ở danh sách, bộ lọc Pháp nhân, Số thứ tự, chi tiết, tiêu đề request, sắp xếp | 7/7 | R43, R44, R45, R46, R47, R48, R49, H19, R57 |
+| Phân quyền: tầng dữ liệu | Dòng của pháp nhân khác ở danh sách, bộ lọc Pháp nhân, Số thứ tự, chi tiết, tiêu đề request | 6/6 | R43, R44, R45, R46, R47, R48, H19, R57. Bỏ (BYPASS): R49 |
 | Phân quyền: ca riêng của Finny | Thiếu ô Xem (có ô Xuất); pháp nhân ngừng hoạt động; người đã nghỉ việc; vai trò đổi giữa phiên; ô quyền bị tắt khi đang xem. `x-company-id` lệch (409) và `@ConfirmPassword()` không áp dụng: story không có route ghi; có case tiêu đề giả không mở rộng phạm vi | 5/5 | R38, H64, R50, R52, R53, R48 |
 | Nhánh của biểu đồ | BA không vẽ biểu đồ. Bước 1 đến 5, A1 đến A4, E1 đến E5 của use case | 14/14; bước 6 chỉ nút "Mở bản ghi" | H01, H03, H37, H34, H39, R43, H46, R25, E39, R34, R06, R08, R13, R26 |
 | Câu chữ và chi tiết của yêu cầu | Bảng "Đối chiếu từng câu của đặc tả" ở dưới | Mọi dòng trong phạm vi có case | Xem bảng |
@@ -46,7 +46,7 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Dữ liệu cũ và nâng cấp | Dòng ghi trước story (số cá nhân lưu mã hóa, chưa có nhãn bản ghi); migration thêm chỉ mục và cột nhãn, bản backend trước vẫn ghi được | 3/3 | E29, E47, E16, E08 |
 | Nhiều tab, nhiều thiết bị | Chuyển pháp nhân, đăng xuất, người khác đăng nhập ở tab khác | 3/3 | E41, R56, R55 |
 | Bảo mật ở đầu vào | Số thứ tự và pháp nhân của phạm vi khác; tiêu đề giả; ký tự đại diện; mã HTML trong giá trị; response không có mã kiểm tra, bản mã, số đầy đủ | 8/8 | R45, R46, R47, R32, R48, E19, E10, E33, H40, H52 |
-| Tải lớn và tốc độ | 1.000.000 dòng, mười ô lọc, bảy cách sắp xếp | 1/1 | E07 |
+| Tải lớn và tốc độ | 1.000.000 dòng, mười ô lọc | 1/1 | E07 |
 | Khả năng tiếp cận | Màn và khung chi tiết qua cây truy cập | 2/2 | H73, E32 |
 | Trình duyệt và thiết bị | Chrome. Edge, Safari: ngoài phạm vi | 1/1 | Mọi case [Chrome] |
 | Mạng chậm, mất mạng | Tải lần đầu lỗi, đọc lại lỗi, trả lời chậm, trả lời tới sai thứ tự; không có lệnh ghi | 5/5 | R01, R02, R04, E27, E37 |
@@ -205,7 +205,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | 135 | TQ, Yêu cầu chung 1 | Thời gian theo giờ Việt Nam (UTC+7). Quy định này áp dụng cả cho thời điểm của **dòng nhật ký** | H03, E02, E03, E04 |
 | 136 | TQ, Yêu cầu chung 6 | Màn hình **nhật ký truy cập** mặc định lọc 7 ngày gần nhất, tính cả hôm nay, và phân trang 50 dòng. | H01, H02 |
 | 137 | TQ, Yêu cầu chung 7 | Đang tải và mất kết nối (MSG-CHUNG-34, MSG-CHUNG-35) theo Quy ước giao diện chung. | H70, R01, R02, R31 |
-| 138 | QUGD, mục 1, Danh sách: tìm, lọc, sắp xếp | Bấm tiêu đề cột thì sắp tăng, bấm lần nữa thì sắp giảm. | H17, H10 đến H16 |
+| 138 | QUGD, mục 1, Danh sách: tìm, lọc, sắp xếp | Bấm tiêu đề cột thì sắp tăng, bấm lần nữa thì sắp giảm. | Không làm ở màn này: chủ dự án quyết ngày 31/12/2026 (UC-02 và Figma không nêu sắp theo cột; danh sách chỉ xếp theo thời gian). H90, R59, H91; các case cũ H17, H10 đến H16 đã BYPASS |
 | 139 | QUGD, mục 2, Phân trang | Danh sách có phân trang, mặc định 50 dòng mỗi trang. | H09, E06 |
 | 140 | QUGD, mục 2, Tìm, lọc không ra | Tìm hoặc lọc danh sách mà không có dòng nào khớp thì hiện "Không tìm thấy kết quả phù hợp", dùng chung cho tất cả phân hệ. | R13 |
 | 141 | QUGD, mục 2, Thứ tự Tab | Phím Tab đi từ trái sang phải, từ trên xuống dưới, theo thứ tự trường trong bảng trường của use case. | H74 |
@@ -235,21 +235,21 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H07 | QT-09 | [e2e] Dòng Sửa đối tác DT00125; dòng Đăng nhập | Dòng đầu: cột Bản ghi bị tác động hiện mã và tên của đối tác; dòng Đăng nhập: ô trống, Phân hệ trống, Loại đối tượng "Tài khoản người dùng" | PENDING | |
 | H08 | QT-05 | [e2e] Vai trò Người lập phiếu đã đổi tên hiển thị thành Nhân viên; có dòng cũ trên vai trò đó | Cột Bản ghi bị tác động hiện "Nhân viên (Người lập phiếu)" | PENDING | |
 | H09 | Bước 1 | [Chrome] 51 dòng khớp, bấm sang trang 2 | Trang 2 có 1 dòng; tổng số dòng hiện 51 | PENDING | |
-| H10 | Sắp xếp | [e2e] sort=occurredAt, direction=asc rồi desc | asc: dòng cũ nhất trước; desc: dòng mới nhất trước; cùng giây thì theo số thứ tự | PENDING | |
-| H11 | Sắp xếp | [e2e] sort=company, asc rồi desc; có dòng HL, MD, Dùng chung | Thứ tự theo chữ hiện ở cột Pháp nhân (tiếng Việt); cùng giá trị thì dòng mới trước | PENDING | |
-| H12 | Sắp xếp | [e2e] sort=actor, asc rồi desc; có dòng Hệ thống | Thứ tự theo chữ hiện ở cột Người thao tác; cùng giá trị thì dòng mới trước | PENDING | |
-| H13 | Sắp xếp | [e2e] sort=action, asc rồi desc | Thứ tự theo tên tiếng Việt của thao tác; cùng giá trị thì dòng mới trước | PENDING | |
-| H14 | Sắp xếp | [e2e] sort=module, asc rồi desc; có dòng Phân hệ trống | Thứ tự theo tên phân hệ hiện trên màn hình; dòng Phân hệ trống đứng cuối khi tăng, đứng đầu khi giảm | PENDING | |
-| H15 | Sắp xếp | [e2e] sort=objectType, asc rồi desc | Thứ tự theo tên tiếng Việt của loại đối tượng; cùng giá trị thì dòng mới trước | PENDING | |
-| H16 | Sắp xếp | [e2e] sort=subject, asc rồi desc; có dòng không gắn bản ghi | Thứ tự theo chữ hiện ở cột Bản ghi bị tác động; ô trống đứng cuối khi tăng, đứng đầu khi giảm | PENDING | |
-| H17 | Sắp xếp | [Chrome] Bấm tiêu đề cột Thao tác hai lần khi đang ở trang 2 | Lần một sắp tăng, lần hai sắp giảm; tiêu đề hiện mũi tên đúng chiều (aria-sort); danh sách về trang 1; bộ lọc giữ nguyên | PENDING | |
-| E01 | Sắp xếp | [e2e] 120 dòng cùng một thao tác, sort=action, đọc trang 1, 2, 3 | Không dòng nào lặp hoặc thiếu giữa các trang | PENDING | |
+| H10 | Sắp xếp | [e2e] sort=occurredAt, direction=asc rồi desc | asc: dòng cũ nhất trước; desc: dòng mới nhất trước; cùng giây thì theo số thứ tự | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| H11 | Sắp xếp | [e2e] sort=company, asc rồi desc; có dòng HL, MD, Dùng chung | Thứ tự theo chữ hiện ở cột Pháp nhân (tiếng Việt); cùng giá trị thì dòng mới trước | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| H12 | Sắp xếp | [e2e] sort=actor, asc rồi desc; có dòng Hệ thống | Thứ tự theo chữ hiện ở cột Người thao tác; cùng giá trị thì dòng mới trước | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| H13 | Sắp xếp | [e2e] sort=action, asc rồi desc | Thứ tự theo tên tiếng Việt của thao tác; cùng giá trị thì dòng mới trước | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| H14 | Sắp xếp | [e2e] sort=module, asc rồi desc; có dòng Phân hệ trống | Thứ tự theo tên phân hệ hiện trên màn hình; dòng Phân hệ trống đứng cuối khi tăng, đứng đầu khi giảm | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| H15 | Sắp xếp | [e2e] sort=objectType, asc rồi desc | Thứ tự theo tên tiếng Việt của loại đối tượng; cùng giá trị thì dòng mới trước | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| H16 | Sắp xếp | [e2e] sort=subject, asc rồi desc; có dòng không gắn bản ghi | Thứ tự theo chữ hiện ở cột Bản ghi bị tác động; ô trống đứng cuối khi tăng, đứng đầu khi giảm | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| H17 | Sắp xếp | [Chrome] Bấm tiêu đề cột Thao tác hai lần khi đang ở trang 2 | Lần một sắp tăng, lần hai sắp giảm; tiêu đề hiện mũi tên đúng chiều (aria-sort); danh sách về trang 1; bộ lọc giữ nguyên | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
+| E01 | Sắp xếp | [e2e] 120 dòng cùng một thao tác, sort=action, đọc trang 1, 2, 3 | Không dòng nào lặp hoặc thiếu giữa các trang | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
 | E02 | YC chung 1 | [e2e] Dòng lúc 17:00:00 UTC ngày 05/01/2027 và dòng lúc 16:59:59 UTC cùng ngày; from=2027-01-06 | Dòng đầu có trong kết quả (00:00:00 ngày 06/01 giờ Việt Nam), dòng sau không | PENDING | |
 | E03 | YC chung 1 | [e2e] Dòng lúc 16:59:59 UTC ngày 12/01/2027 và dòng lúc 17:00:00 UTC; to=2027-01-12 | Dòng đầu có (23:59:59 ngày 12/01 giờ Việt Nam), dòng sau không | PENDING | |
 | E04 | YC chung 1 | [FE] Đồng hồ máy khách 17:30 UTC ngày 11/01/2027 (00:30 ngày 12/01 giờ Việt Nam), mở màn | Đến ngày 12/01/2027, Từ ngày 06/01/2027 | PENDING | |
 | E05 | Bước 1 | [e2e] Đúng 50 dòng khớp; đọc page=1 rồi page=2 | Trang 1 có 50 dòng; trang 2 rỗng, tổng 50; màn hình không có nút sang trang 2 | PENDING | |
 | E06 | Bước 1 | [e2e] Gửi thẳng limit=101; limit=0 | 400; màn hình luôn gửi limit=50 | PENDING | |
-| E07 | Tải lớn | [e2e, chạy riêng] 1.000.000 dòng, 20.000 dòng trong 7 ngày gần nhất; đọc trang đầu, rồi lần lượt mười ô lọc và bảy cách sắp xếp | Trang đầu trả lời dưới 1 giây; mỗi lần lọc hoặc sắp xếp dưới 2 giây; kế hoạch truy vấn (EXPLAIN) không quét cả bảng audit_logs | PENDING | |
+| E07 | Tải lớn | [e2e, chạy riêng] 1.000.000 dòng, 20.000 dòng trong 7 ngày gần nhất; đọc trang đầu, rồi lần lượt mười ô lọc | Trang đầu trả lời dưới 1 giây; mỗi lần lọc dưới 2 giây; kế hoạch truy vấn (EXPLAIN) không quét cả bảng audit_logs | PENDING | |
 | E08 | UC-01 bước 7 | [e2e] Sửa một đối tác rồi đọc lại danh sách | Dòng Sửa vừa ghi đứng đầu danh sách | PENDING | |
 | E09 | UI | [Chrome] Dòng có bản ghi tên dài 100 ký tự và người thao tác tên dài | Chữ không tràn sang cột khác, không đè, không làm vỡ bảng | PENDING | |
 | E10 | Bảo mật | [FE] Tên bản ghi và tên người chứa "<img src=x onerror=alert(1)>" | Chữ hiện nguyên văn, không chạy thành mã | PENDING | |
@@ -257,7 +257,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | R02 | YC chung 7 | [FE] Đang có danh sách, đổi một ô lọc thì lỗi mạng | Danh sách cũ còn nguyên, có khung báo MSG-CHUNG-35 kèm "Tải lại" (không thay màn hình) | PENDING | |
 | R03 | UI | [FE] Máy chủ trả 500 khi tải danh sách | Câu báo chung, không lộ chi tiết kỹ thuật; có nút "Tải lại" | PENDING | |
 | R04 | Mạng chậm | [FE] Máy chủ trả lời chậm 3 giây khi đổi ô lọc | Bảng hiện trạng thái chờ; không hiện kết quả cũ như thể là kết quả của bộ lọc mới | PENDING | |
-| R05 | Sắp xếp | [e2e] Gửi thẳng sort=hash; direction=up | 400, không đọc dữ liệu | PENDING | |
+| R05 | Sắp xếp | [e2e] Gửi thẳng sort=hash; direction=up | 400, không đọc dữ liệu | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
 
 ### Mười ô lọc
 
@@ -395,7 +395,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | R46 | Quyền | [e2e][FE] TGĐ HL gõ số thứ tự của một dòng của MD | Danh sách rỗng, hiện câu E4, không khác trường hợp số không khớp dòng nào | PENDING | |
 | R47 | Quyền | [e2e] TGĐ HL gọi GET /audit-logs/:seq của dòng MD | 404, giống hệt số không tồn tại | PENDING | |
 | R48 | Quyền | [e2e] TGĐ HL gửi GET /audit-logs kèm tiêu đề x-company-id của MD | Phạm vi không đổi: không có dòng của MD | PENDING | |
-| R49 | Quyền | [e2e] TGĐ HL sắp theo từng cột và lọc theo từng ô | Tổng số dòng và từng trang không bao giờ tính dòng của MD | PENDING | |
+| R49 | Quyền | [e2e] TGĐ HL sắp theo từng cột và lọc theo từng ô | Tổng số dòng và từng trang không bao giờ tính dòng của MD | BYPASS: chủ dự án quyết ngày 31/12/2026 không sắp theo cột, danh sách chỉ xếp theo thời gian | |
 | R50 | Quyền | [e2e] Người đã nghỉ việc mà tài khoản còn mở gọi GET /audit-logs | Bị từ chối với mã RESIGNED_PROFILE_ONLY | PENDING | |
 | R51 | Quyền | [e2e] Người đang dùng mật khẩu tạm chưa đổi gọi GET /audit-logs | Bị từ chối theo luật mật khẩu tạm của FIN-01 | PENDING | |
 | R52 | Quyền | [e2e][FE] Vai trò của người đang xem bị đổi; người đó đổi ô lọc | Phiên kết thúc, lời gọi bị từ chối; màn hình về trang đăng nhập kèm câu của FIN-01 | PENDING | |
@@ -446,8 +446,16 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H84 | Liên story | [Chrome] Bấm Đăng xuất rồi đăng nhập lại bằng KTT, mở màn Nhật ký (cần US-01) | Có dòng Đăng xuất của lần vừa rồi: Pháp nhân "Dùng chung", Loại đối tượng "Tài khoản người dùng", Bản ghi bị tác động trống, Phân hệ trống | PENDING | |
 | H85 | Liên story | [Chrome] Ở trang một đối tác loại Cá nhân bấm "Hiện" số giấy tờ (FIN-03 US-07), rồi mở màn Nhật ký | Có một dòng Hiện trên đối tác đó; giá trị sau là tên trường đã hiện; không chỗ nào trên màn Nhật ký hiện số đầy đủ | PENDING | |
 | H86 | Liên story | [Chrome] Kế toán HL mở thẳng địa chỉ trang Vai trò và quyền (thiếu quyền, FIN-01 US-16), rồi KTT mở màn Nhật ký | Có đúng một dòng Bị từ chối của kế toán đó, giá trị sau có đường dẫn vừa mở | PENDING | |
-| H87 | Liên story | [Chrome] Lọc Phân hệ và sắp theo Thao tác ở màn Nhật ký rồi bấm Xuất Excel (cần US-03) | Tệp có đúng các dòng khớp bộ lọc đang xem; dòng trong tệp luôn xếp theo thời gian, mới nhất ở trên, dù màn hình đang sắp theo cột khác (US-03 đã chốt); cột Phân hệ, Bản ghi bị tác động giống trên màn hình | PENDING | |
+| H87 | Liên story | [Chrome] Lọc Phân hệ ở màn Nhật ký rồi bấm Xuất Excel (cần US-03) | Tệp có đúng các dòng khớp bộ lọc đang xem; dòng trong tệp luôn xếp theo thời gian, mới nhất ở trên, dù màn hình đang sắp theo cột khác (US-03 đã chốt); cột Phân hệ, Bản ghi bị tác động giống trên màn hình | PENDING | |
 | H88 | Liên story | [Chrome] Từ chi tiết một dòng bấm "Xem lịch sử bản ghi"; làm lại với dòng Xóa của bản ghi đã xóa (cần US-04) | Khung lịch sử bên phải mở trên màn Nhật ký, liệt kê các dòng của cùng bản ghi; với bản ghi đã xóa nút vẫn bấm được | PENDING | |
 | H89 | Liên story | [Chrome] Ở chi tiết một sự cố Lệch chuỗi nhật ký bấm "Mở dòng nhật ký" (cần US-12) | Màn Nhật ký mở, ô Số thứ tự điền sẵn số của dòng, danh sách có đúng dòng đó | PENDING | |
 | E48 | Liên story | [Chrome] Quản trị viên đổi tên hiển thị của một vai trò (FIN-01 US-08), rồi KTT mở màn Nhật ký, lọc Loại đối tượng Vai trò | Dòng cũ của vai trò đó hiện "tên hiển thị mới (tên gốc)" ở cột Bản ghi bị tác động; bảng so sánh của dòng cũ giữ tên lúc ghi | PENDING | |
 | R58 | Liên story | [Chrome] Kế toán HL đang mở màn Nhật ký; quản trị viên tắt ô Xem FIN-21 của vai trò Kế toán (FIN-01 US-08); kế toán đổi một ô lọc | Lần lọc bị từ chối, kế toán không còn thấy dữ liệu nhật ký; mục Nhật ký mất khỏi menu của kế toán | PENDING | |
+
+### Thứ tự của danh sách (chủ dự án quyết 31/12/2026: không sắp theo cột)
+
+| ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | ----- | --------------------- | ---------------- | ------- | --- |
+| H90 | Bước 2 | [e2e] Ba dòng trong khoảng ngày: một dòng cũ, hai dòng cùng một thời điểm | Dòng mới nhất ở trên; hai dòng cùng thời điểm thì dòng có số thứ tự lớn hơn ở trên | PENDING | |
+| H91 | UI | [FE] Mở màn, xem hàng tiêu đề của bảng | Bảy tiêu đề cột là chữ thường, không bấm được, không có mũi tên; request không mang sort, direction | PENDING | |
+| R59 | Bước 2 | [e2e] Gửi thẳng sort=action&direction=asc | 400 VALIDATION_FAILED, không đọc dữ liệu | PENDING | |

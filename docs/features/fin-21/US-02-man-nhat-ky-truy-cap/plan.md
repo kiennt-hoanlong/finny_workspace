@@ -2,7 +2,7 @@
 
 Trạng thái: chờ chủ dự án duyệt, chưa `/work`. Lập ngày 30/12/2026 trên nhánh `feature/TASK-1399/fin-21-spec-plan` bản `1b4c32c3`.
 Đặc tả đã đọc: `finny-tai-lieu-ba@9fdb4da`: `docs/r0-fin-21/02-tra-cuu-nhat-ky.md`, `01-ghi-nhat-ky.md` (bảng Dữ liệu của một dòng nhật ký), `quy-tac.md` (các mục story dẫn), `00-tong-quan.md` (Yêu cầu chung), `docs/r0-fin-04/QUY-UOC-GIAO-DIEN-CHUNG.md`, `docs/r0-fin-01.md` (mục 6 dòng 11, mục 7.1).
-File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 195 case (HAPPY 89, EDGE 48, ERROR 58), đều PENDING.
+File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 198 case (HAPPY 91, EDGE 48, ERROR 59): 187 PENDING, 11 BYPASS (các case sắp xếp theo cột, bỏ ngày 31/12/2026).
 
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
@@ -39,9 +39,41 @@ Khác so với bảng việc ở trên, sau session 1:
 
 - Các tệp đọc nhật ký nằm trong thư mục `modules/audit-log` (`audit-log-read.controller.ts`, `audit-log-read.service.ts`, `audit-log-query.rules.ts`) và là một module Nest riêng, `AuditLogReadModule`, vì `AccessControlModule` đã import `AuditLogModule`.
 - Nhãn bản ghi (việc 3): đã có cách lấy mã và tên cho 22 loại đối tượng có mã hoặc tên của riêng mình (`audit-subject.rules.ts`, `audit-subject.lookup.ts`). Các loại là bản ghi con (ô quyền, vai trò của người dùng, tài khoản ngân hàng của đối tác, kỳ kế toán, yêu cầu xác nhận…) chưa có nhãn: làm ở session 2 cùng danh mục trường. Vai trò ghép "tên hiển thị hiện tại (tên gốc)" lúc đọc: cũng ở session 2.
-- Sắp theo cột có nhãn (D4): câu truy vấn sắp bằng vị trí của mã trong danh sách đã xếp theo tên tiếng Việt (`AUDIT_*_SORT_NAMES` ở `@finny/shared`), trên tập dòng đã lọc; chưa đọc theo từng nhóm bằng chỉ mục như D4 mô tả. Case tải lớn E07 sẽ cho biết có cần đổi không.
+- ĐÃ BỎ ngày 31/12/2026 (xem mục "Bỏ sắp xếp theo cột"). Ghi lại để biết đã từng làm: Sắp theo cột có nhãn (D4): câu truy vấn sắp bằng vị trí của mã trong danh sách đã xếp theo tên tiếng Việt (`AUDIT_*_SORT_NAMES` ở `@finny/shared`), trên tập dòng đã lọc; chưa đọc theo từng nhóm bằng chỉ mục như D4 mô tả. Case tải lớn E07 sẽ cho biết có cần đổi không.
 - Tên tiếng Việt của thao tác, phân hệ và loại đối tượng dùng để sắp xếp nằm ở `packages/shared/src/audit-log-api.ts`; tên loại đối tượng là bản tạm trong lúc chờ issue #131. Session 3 thêm test frontend giữ các tên này khớp tệp locale.
 - Hai mã lỗi mới: `AUDIT_LOG_RANGE_INVALID` (E2, E3 khi gửi thẳng), `AUDIT_LOG_FILTER_TOO_LONG` (MSG-CHUNG-21, kèm tên ô và giới hạn).
+
+### Bỏ sắp xếp theo cột (chủ dự án quyết 31/12/2026)
+
+Chủ dự án quyết ở session US-03 và xác nhận phạm vi gỡ ở session US-02: UC-02 và Figma không nêu sắp theo từng cột, nên màn chỉ xếp theo thời gian, dòng mới nhất ở trên; hai dòng cùng thời điểm thì số thứ tự lớn hơn ở trên. Lời chốt ngày 30/12 (có sắp xếp, D4) bị thay.
+
+| Đã gỡ | Còn lại |
+| --- | --- |
+| Tham số `sort`, `direction` của `GET /audit-logs`; `EAuditLogSort`, `EAuditLogSortDirection` ở `@finny/shared`. Gửi hai tham số này thì nhận 400 (ValidationPipe từ chối tham số lạ) | `AUDIT_LOG_ORDER` ở `audit-log-query.rules.ts`: `occurredAt DESC, seq DESC` |
+| D4 và ba bảng `AUDIT_ACTION_SORT_NAMES`, `AUDIT_MODULE_SORT_NAMES`, `AUDIT_OBJECT_TYPE_SORT_NAMES`, cùng test so khớp với file ngôn ngữ | Tên hiển thị chỉ còn ở file ngôn ngữ của frontend. Danh sách loại đối tượng của ô lọc lấy từ `EAuditObjectType` |
+| Chỉ mục `audit_logs_objectLabel_seq_idx`: sửa thẳng migration `20261231090000_fin21_audit_log_read` vì chưa merge | Các chỉ mục phục vụ ô lọc và thứ tự thời gian |
+| Tiêu đề cột bấm được; `sort`, `direction` trên địa chỉ | Bảy tiêu đề cột thường, như Figma |
+| Case H10 đến H17, E01, R05, R49: đánh dấu BYPASS, giữ mã | Case mới H90, H91, R59 ở cuối file TC |
+
+Hệ quả cho story khác: US-03 đã xuất theo thời gian nên không đổi. US-03 và US-01 từng phải thêm tên cho `Logout`, `AuditLog` vào ba bảng tên sắp xếp; nay ba bảng không còn, chỉ cần thêm tên vào `finny_fe/src/i18n/locales/{vi,en}/audit-log.json`.
+
+Câu của QUGD mục 1 ("Bấm tiêu đề cột thì sắp tăng, bấm lần nữa thì sắp giảm") không áp dụng ở màn này theo quyết định trên; dòng 138 của bảng đối chiếu trong file TC ghi rõ.
+
+### Vòng review 1 (31/12/2026)
+
+Người review độc lập đọc toàn bộ thay đổi của story. Kết quả và cách xử lý:
+
+| # | Mức | Điều tìm thấy | Xử lý |
+| --- | --- | --- | --- |
+| 1 | Chặn | Số tài khoản nằm trong giá trị lồng nhau (`changes: [{ field: 'accountNumber', before, after }]` của đề nghị gửi Tổng giám đốc) hiện đủ số ở chi tiết dòng | Đã sửa: `audit-values.rules.ts` che số ở mọi tầng, theo khóa và theo `field` của một thay đổi; có unit test |
+| 2 | Nên sửa | Danh sách số cá nhân được ghi thành một chuỗi mã hóa của cả danh sách; nơi đọc che như một số | Đã sửa: giải mã rồi che từng số; test dùng đúng dạng nơi ghi tạo ra. Số lưu dạng số cũng được che |
+| 3 | Nên sửa | Bảng so sánh định dạng mọi số theo kiểu tiền (2026 thành "2.026", số lẻ bị làm tròn) | Đã sửa: hiện số như đã lưu |
+| 4 | Cần hỏi | Dòng dùng chung hiện tên mọi pháp nhân liên quan, kể cả pháp nhân người xem không được xem | Chưa sửa; đưa vào câu hỏi cho chủ dự án (QT-10 c có cho phép không) |
+| 5 | Nên sửa | Migration tạo chỉ mục bằng `CREATE INDEX` thường, khóa ghi bảng `audit_logs` trong lúc dựng; một chỉ mục không dùng | Chỉ mục không dùng đã bỏ cùng việc bỏ sắp xếp. Việc khóa ghi lúc dựng chỉ mục: chưa xử lý, ghi vào rủi ro của /release (bảng hiện còn nhỏ; `CREATE INDEX CONCURRENTLY` không chạy được trong transaction của Prisma migrate) |
+| 6 | Cần xem | Dòng ghi trước khi có nhãn: hiện tên hiện tại nhưng ô lọc 8 không tìm thấy | Là quyết định D3 đã ghi (case E47); phần "sắp theo cột Bản ghi" không còn |
+| 7 | Nhỏ | Trang và tổng số đọc bằng hai câu lệnh | Chưa sửa; lệch tối đa một dòng vừa ghi, không sai dữ liệu |
+| 8 | Nhỏ | `seq`, `page`, `line` trên địa chỉ không được kiểm; "Bộ lọc khác" đóng dù địa chỉ có ô lọc nằm trong đó | Đã sửa: giá trị không phải số nguyên dương bị bỏ; khung tự mở khi có ô lọc bên trong đang đặt |
+| 9 | Nhỏ | "Mở bản ghi" của pháp nhân khác pháp nhân đang làm việc có thể dẫn tới trang không tìm thấy | Thuộc issue #136 đang chờ BA |
 
 ### Test hỏng không do story này (31/12/2026)
 
@@ -129,7 +161,7 @@ Dòng có chữ "cần duyệt" là chỗ chủ dự án quyết trước `/work
 - D1. Ba route chỉ đọc trong module `audit-log`, gắn `@RequirePermission(Fin21, View)`. Không có route ghi nào; việc xem không ghi dòng nhật ký.
 - D2. Phạm vi dòng (A1) lọc ngay trong câu truy vấn theo danh sách pháp nhân mà người xem có ô Xem FIN-21, đọc lại ở mỗi request. Số thứ tự và chi tiết của dòng ngoài phạm vi trả về như dòng không có (danh sách rỗng, 404), để không lộ là dòng đó tồn tại.
 - D3 (chủ dự án đã chốt, 30/12/2026). Cột Bản ghi bị tác động và ô lọc 8 cần mã và tên của bản ghi, trong khi `audit_logs` chỉ lưu mã định danh nội bộ. Thêm cột `objectLabel` (cho phép trống) vào `audit_logs`; `AuditLogService.record` điền mã và tên của bản ghi đúng lúc ghi dòng, theo một danh mục cách lấy nhãn của từng loại đối tượng (dòng Xóa lấy từ giá trị trước). Mỗi dòng giữ tên lúc ghi: bản ghi đổi tên thì dòng cũ vẫn hiện tên cũ. Riêng vai trò hiện theo ví dụ của đặc tả, "tên hiển thị hiện tại (tên gốc)", ghép lúc đọc. Cột mới nằm ngoài danh sách trường của mã kiểm tra dòng nên chuỗi mã kiểm tra không đổi. Dòng đã có trước story để trống nhãn (bảng chỉ ghi thêm, không điền lại): lúc đọc hiện mã và tên hiện tại của bản ghi, và ô lọc 8 không tìm ra các dòng đó. Cách này khác câu "Cột Bản ghi bị tác động … hiện tên hiển thị hiện tại" của `quy-tac.md`: issue #137. Chạm đường ghi của mọi phân hệ (khoảng 170 nơi gọi `record`, không sửa nơi gọi) và cùng tệp với US-01.
-- D4 (chủ dự án đã chốt, 30/12/2026). Sắp theo cột Pháp nhân, Người thao tác, Thao tác, Loại đối tượng là sắp theo chữ tiếng Việt hiện trên màn hình, kể cả khi giao diện đang là tiếng Anh. Cách làm: service tính thứ tự các giá trị theo tên, rồi đọc trang theo chỉ mục (cột, thời điểm) của từng giá trị.
+- ĐÃ BỎ ngày 31/12/2026 (xem mục "Bỏ sắp xếp theo cột"). Ghi lại để biết đã từng làm: D4 (chủ dự án đã chốt, 30/12/2026). Sắp theo cột Pháp nhân, Người thao tác, Thao tác, Loại đối tượng là sắp theo chữ tiếng Việt hiện trên màn hình, kể cả khi giao diện đang là tiếng Anh. Cách làm: service tính thứ tự các giá trị theo tên, rồi đọc trang theo chỉ mục (cột, thời điểm) của từng giá trị.
 - D5 (chủ dự án đã duyệt phương án đầy đủ, 30/12/2026). Bảng so sánh cần tên trường và tên của bản ghi được dẫn tới (giá trị đang lưu là mã định danh) cho khoảng 55 loại đối tượng; code mới có danh mục cho sáu loại (`record-history.rules.ts`). Đề xuất: US-02 lập danh mục cho mọi loại đang có trong `EAuditObjectType`, US-04 và US-05 dùng lại. Khóa chưa có tên thì hiện khóa kỹ thuật và ghi cảnh báo ở máy chủ. Đây là phần nặng nhất của story. Phương án khác: US-02 chỉ làm các loại đặc tả nêu tên, phần còn lại chuyển US-05; khi đó màn Nhật ký có dòng hiện khóa kỹ thuật cho tới khi US-05 xong.
 - D6 (chủ dự án đã chốt ở US-01, 30/12/2026, theo session điều phối). Giữ cách lưu của DEC-002 (số cá nhân lưu mã hóa); phần đọc giải mã rồi chỉ trả 4 chữ số cuối, dòng đã lưu ở dạng che thì trả nguyên. Dùng các hàm che đang có (`maskPersonalNumber`, `maskPartnerNumber`, `maskAccountNumber`, `maskPayrollLines`), gom vào một hàm đọc giá trị của nhật ký. Hàm đọc dùng chung do story vào `develop` trước thêm, story sau dùng lại.
 - D7 (chủ dự án đã chốt, 30/12/2026). Ngưỡng của case tải lớn (E07): 1.000.000 dòng, trang đầu dưới 1 giây, mỗi lần lọc hoặc sắp xếp dưới 2 giây, tổng số dòng đếm chính xác. Test tải lớn chạy riêng, không nằm trong bộ e2e chạy ở mỗi PR; bộ e2e thường chỉ kiểm kế hoạch truy vấn không quét cả bảng.
