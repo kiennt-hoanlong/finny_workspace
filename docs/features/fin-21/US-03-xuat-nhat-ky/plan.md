@@ -59,7 +59,7 @@ Câu hỏi cho BA: issue #138 ở finny-tai-lieu-ba đã có trả lời (chọn
 
 ## Khác plan khi làm (/work, 31/12/2026)
 
-- **Không dùng `exceljs` (khác ý 2 đã duyệt).** Chạy thử 1.000.000 dòng: bộ ghi theo luồng của `exceljs` vẫn giữ cả trang tính chưa nén trong bộ nhớ, khoảng 660 MB, vượt ngưỡng 300 MB của ý 7. Đã chuyển sang phương án kia của ý 2: tự ghi XML của trang tính và nén theo luồng bằng `archiver` (`xlsx-stream-writer.ts`). Cùng bài thử: khoảng 93 MB bộ nhớ, 57 giây. Cần chủ dự án biết và duyệt lại.
+- **Thư viện ghi tệp: `exceljs`, theo quyết định của chủ dự án ngày 31/12/2026.** Bài thử 1.000.000 dòng cho thấy bộ ghi theo luồng của `exceljs` vẫn giữ cả trang tính trong bộ nhớ, khoảng 660 MB (17 giây), vượt ngưỡng 300 MB của ý 7; cách tự ghi XML và nén bằng `archiver` chỉ tốn khoảng 93 MB (57 giây). Chủ dự án chọn giữ `exceljs` vì không cho rằng một lần xuất tới gần 1.000.000 dòng. Ngưỡng 300 MB của ý 7 vì vậy không còn áp cho bài E43; lớp `XlsxStreamWriter` giữ nguyên giao diện nên đổi lại được mà không đụng phần chạy nền.
 - Bỏ route `DELETE` (ý 4 đã đổi). Bốn route: `GET /audit-logs/export/count`, `POST /audit-logs/exports` (202), `GET /audit-logs/exports/:id`, `GET /audit-logs/exports/:id/file`.
 - Frontend nằm ở feature riêng `audit-export`, không ở `audit-log`, để không đụng feature của US-02 khi hai nhánh gộp. Trang Nhật ký của US-02 gắn `<AuditExportButton filter={...} />`; `AuditExportNotices` đã gắn ở `AppLayout`.
 - Nút bận dùng chung nằm ở `@mindra-ui` (`BusyButton`), vì feature không được nhập từ `components/common`.
