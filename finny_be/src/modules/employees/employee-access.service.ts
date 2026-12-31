@@ -10,7 +10,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
-import { StaleRecordService } from '../access-control/stale-record.service';
+import { IRecordRemoval, StaleRecordService } from '../access-control/stale-record.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { employeeRefusal } from './employee.errors';
@@ -93,13 +93,32 @@ export class EmployeeAccessService {
     id: string,
     audit: IAuditContext,
   ): Promise<never> {
-    const record = { objectType: EAuditObjectType.Employee, objectId: id, companyId };
-    const removal = await this.staleRecords.describeRemoval(db, record, audit);
+    const removal = await this.findRemoval(db, companyId, id, audit);
     if (!removal) {
       throw new NotFoundException('Employee record not found');
     }
     const { code } = removal.values;
     throw employeeRefusal.removed([typeof code === 'string' ? code : '', ...removal.mentions]);
+  }
+
+  /** The caller deleted it: "Xóa" pressed twice is done, not refused. */
+  async isRemovedByCaller(
+    db: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+    audit: IAuditContext,
+  ): Promise<boolean> {
+    return (await this.findRemoval(db, companyId, id, audit))?.isOwn ?? false;
+  }
+
+  private findRemoval(
+    db: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+    audit: IAuditContext,
+  ): Promise<IRecordRemoval | null> {
+    const record = { objectType: EAuditObjectType.Employee, objectId: id, companyId };
+    return this.staleRecords.describeRemoval(db, record, audit);
   }
 
   async findCaller(user: IAuthUser, companyId: string): Promise<IEmployeeCaller> {

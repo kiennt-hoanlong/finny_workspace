@@ -203,9 +203,13 @@ export const STALE_ACCOUNT_CODES: EApiErrorCode[] = [
   EApiErrorCode.LastHolder,
 ];
 
-/** What to say about a refused action on an account, with its namespace. */
-export const getUserActionErrorTextKey = (error: unknown): string => {
+/**
+ * What to say about a refused action on an account, with its namespace. `doneCode`: the refusal that
+ * means someone else has just done this very action (MSG-CHUNG-04, FIN-01 mục 6 dòng 12).
+ */
+export const getUserActionErrorTextKey = (error: unknown, doneCode?: EApiErrorCode): string => {
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) return COMPANY_INACTIVE_TEXT_KEY;
+  if (doneCode && hasErrorCode(error, doneCode)) return 'common:error.doneBySomeoneElse';
   if (hasErrorCode(error, ...STALE_ACCOUNT_CODES)) return 'user:action.stale';
   return `common:${getErrorTextKey(error)}`;
 };
@@ -213,7 +217,6 @@ export const getUserActionErrorTextKey = (error: unknown): string => {
 /** What to say about a refused save of the form, with its namespace. Field errors aside. */
 export const getUserSaveErrorTextKey = (error: unknown): string => {
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) return COMPANY_INACTIVE_TEXT_KEY;
-  if (hasErrorCode(error, EApiErrorCode.UserChanged)) return 'user:form.error.changed';
   if (hasErrorCode(error, EApiErrorCode.EmailChangeForbidden)) return 'user:form.error.emailLocked';
   if (hasErrorCode(error, EApiErrorCode.DefaultCompanyNotAllowed)) {
     return 'user:form.error.defaultCompanyNotAllowed';

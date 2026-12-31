@@ -17,6 +17,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { RecordVersionsService, TWriteVerdict } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
@@ -26,10 +27,17 @@ import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { composeUserEntry } from '../users/user-audit';
 import { UserScopeService } from '../users/user-scope.service';
 import { UsersService } from '../users/users.service';
-import { roleRefusal } from './role-admin.errors';
+import { roleAlreadyAssigned, roleRefusal } from './role-admin.errors';
 import { checkAssignment, listWorkingRecordRoles } from './role-assignment.rules';
 import { IRoleChangeRequest, RoleCompanyAccessService } from './role-company-access.service';
 import { composeNoticeRoleNames, findRoleNames } from './role-names';
+import {
+  composeAssignmentKey,
+  composeAssignmentRecord,
+  IHeldRole,
+  isSameReading,
+  matchRoleGiven,
+} from './role-reading';
 
 const COMPANY_SELECT = {
   id: true,
@@ -57,10 +65,6 @@ interface IAssignment {
   request: IRoleChangeRequest;
 }
 
-/** The key of an assignment in the log: a save covers one person at one company. */
-export const composeAssignmentKey = (userId: string, companyId: string): string =>
-  `${userId}:${companyId}`;
-
 /**
  * Assigning roles at a company (FIN-01 UC 4.9, sequence diagram 7). One save is one change: one
  * audit line, one notice listing every role, and one role failing refuses them all (QT-46.1 d).
@@ -77,6 +81,7 @@ export class RoleAssignmentsService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   async assign(
@@ -100,7 +105,10 @@ export class RoleAssignmentsService {
     try {
       // The rules first: the password is asked only when every role passes (diagram 7). They
       // are read again in the transaction that writes.
-      await this.prisma.$transaction((tx) => this.checkIn(tx, change));
+      const checked = await this.prisma.$transaction((tx) => this.checkIn(tx, change));
+      if (checked === 'repeat') {
+        return;
+      }
       await this.access.confirmPasswordFor(user, roles, request);
       const noticeIds = await this.prisma.serializable((tx) => this.assignIn(tx, change));
       this.notifications.dispatchAll(noticeIds);
@@ -119,7 +127,7 @@ export class RoleAssignmentsService {
       }
       if (isUniqueViolation(error)) {
         // Another save gave the same role first (3a).
-        throw roleRefusal(EApiErrorCode.RoleAlreadyAssigned, 'The role is already assigned');
+        throw roleAlreadyAssigned();
       }
       throw error;
     }
@@ -127,7 +135,7 @@ export class RoleAssignmentsService {
 
   /**
    * Every rule of the save (3a to 3j), the state of the company and of the account included.
-   * Uses only `tx`. Answers what the write needs.
+   * Uses only `tx`. Answers what the write needs; `repeat` when the caller has made this very save.
    */
   private async checkIn(tx: Prisma.TransactionClient, change: IAssignment) {
     const { user, subjectId, companyId, roles, input } = change;
@@ -150,29 +158,51 @@ export class RoleAssignmentsService {
     }
     const held = await tx.userCompanyRole.findMany({
       where: { userId: subjectId },
-      select: { companyId: true, role: true },
+      select: { companyId: true, role: true, assignedAt: true },
     });
     const dualRoleCompanies = await tx.company.findMany({
       where: { allowDualRoles: true },
       select: { id: true },
     });
     const names = await findRoleNames(tx);
-    const outcome = checkAssignment({
-      actorId: user.id,
-      subjectId,
-      companyId,
-      isDualRoleAllowed: company.allowDualRoles,
-      dualRoleCompanyIds: dualRoleCompanies.map(({ id }) => id),
-      held,
-      requested: roles,
-      isDualRoleConfirmed: input.isDualRoleConfirmed === true,
+    const findRefusal = (requested: ECompanyRole[]): AppException | null => {
+      const outcome = checkAssignment({
+        actorId: user.id,
+        subjectId,
+        companyId,
+        isDualRoleAllowed: company.allowDualRoles,
+        dualRoleCompanyIds: dualRoleCompanies.map(({ id }) => id),
+        held,
+        requested,
+        isDualRoleConfirmed: input.isDualRoleConfirmed === true,
+      });
+      return outcome.isAllowed
+        ? null
+        : roleRefusal(
+            outcome.code,
+            'The roles break a rule of FIN-01 UC 4.9',
+            outcome.mentions.map((role) => names.get(role) ?? role),
+          );
+    };
+    // Roles that may never go together say so, even when someone else has just given one of them.
+    const added = roles.filter(
+      (role) => !held.some((row) => row.companyId === companyId && row.role === role),
+    );
+    const pairRefusal = added.length > 0 ? findRefusal(added) : null;
+    if (pairRefusal && LOGGED_REFUSALS.has(pairRefusal.code)) {
+      throw pairRefusal;
+    }
+    const verdict = await this.checkReading(tx, change, {
+      subject,
+      company,
+      held: held.filter((row) => row.companyId === companyId),
     });
-    if (!outcome.isAllowed) {
-      throw roleRefusal(
-        outcome.code,
-        'The roles break a rule of FIN-01 UC 4.9',
-        outcome.mentions.map((role) => names.get(role) ?? role),
-      );
+    if (verdict === 'repeat') {
+      return verdict;
+    }
+    const refusal = findRefusal(roles);
+    if (refusal) {
+      throw refusal;
     }
     const resigned = await tx.employee.findFirst({
       where: { userId: subjectId, companyId, resignationDate: { not: null } },
@@ -201,10 +231,52 @@ export class RoleAssignmentsService {
     return (await tx.employee.count({ where: { userId, status: EEmployeeStatus.Active } })) > 0;
   }
 
+  /**
+   * FIN-01 mục 6 dòng 7: a save made on other roles than the ones held now is refused; one that
+   * is done already is a repeat for whoever did it, and "vừa được người khác làm" for others.
+   */
+  private async checkReading(
+    tx: Prisma.TransactionClient,
+    { subjectId, companyId, roles, input, request }: IAssignment,
+    {
+      subject,
+      company,
+      held,
+    }: {
+      subject: { name: string };
+      company: Parameters<typeof displayCompanyName>[0];
+      held: IHeldRole[];
+    },
+  ): Promise<TWriteVerdict> {
+    if (isSameReading(held, input.expectedRoles)) {
+      return 'write';
+    }
+    const record = composeAssignmentRecord(
+      { id: subjectId, name: subject.name },
+      { id: companyId, name: displayCompanyName(company) },
+      held,
+    );
+    if (!roles.every((role) => held.some((row) => row.role === role))) {
+      return this.versions.settleStale(tx, record, request.audit, false);
+    }
+    // Each by whoever gave that very role: other roles may have been given or taken since.
+    for (const role of roles) {
+      await this.versions.settleDone(tx, record, request.audit, {
+        match: matchRoleGiven(role),
+        alreadyDone: roleAlreadyAssigned,
+      });
+    }
+    return 'repeat';
+  }
+
   /** Uses only `tx`: it runs inside a serializable transaction. Answers the notices to send. */
   private async assignIn(tx: Prisma.TransactionClient, change: IAssignment): Promise<string[]> {
     const { user, actor, subjectId, companyId, roles } = change;
-    const { company, subject, held, names } = await this.checkIn(tx, change);
+    const checked = await this.checkIn(tx, change);
+    if (checked === 'repeat') {
+      return [];
+    }
+    const { company, subject, held, names } = checked;
     const before = held.filter((role) => role.companyId === companyId).map(({ role }) => role);
     await tx.userCompanyRole.createMany({
       data: roles.map((role) => ({ userId: subjectId, companyId, role, assignedById: user.id })),

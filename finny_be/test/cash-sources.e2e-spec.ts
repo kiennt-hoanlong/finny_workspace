@@ -27,6 +27,7 @@ import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF } from './support/documents';
+import { removeRoleUrl } from './support/roles';
 import { companyDetailSchema, fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 import { versionOf } from './support/versions';
 
@@ -1180,12 +1181,15 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       const keeper = await accountantKeeping();
       const qt = await admin();
 
-      await app.api.delete(`/users/${keeper}/company-roles/${group.hoanLong.id}/ACCOUNTANT`, {
-        ...qt,
-        ip: IP,
-        confirmPassword: PASSWORD,
-        body: {},
-      });
+      await app.api.delete(
+        await removeRoleUrl(app, keeper, group.hoanLong.id, CompanyRole.ACCOUNTANT),
+        {
+          ...qt,
+          ip: IP,
+          confirmPassword: PASSWORD,
+          body: {},
+        },
+      );
 
       expect((await notices('CUSTODIAN_ROLE_REMOVED')).flatMap((n) => n.recipientUserIds)).toEqual([
         group.people.administrator.id,
@@ -1234,7 +1238,12 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       const qt = await admin();
 
       await app.api.delete(
-        `/users/${group.people.chiefAccountant.id}/company-roles/${group.hoanLong.id}/ACCOUNTANT`,
+        await removeRoleUrl(
+          app,
+          group.people.chiefAccountant.id,
+          group.hoanLong.id,
+          CompanyRole.ACCOUNTANT,
+        ),
         {
           ...qt,
           ip: IP,

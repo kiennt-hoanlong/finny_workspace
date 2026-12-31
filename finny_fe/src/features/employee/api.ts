@@ -41,6 +41,7 @@ import type {
 import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type {
+  ICancelStepVariables,
   IDeleteEmployeeVariables,
   IRehireVariables,
   IResignationVariables,
@@ -120,8 +121,18 @@ export const saveResignation = async ({
     ...asJson(input),
   });
 
-export const cancelResignation = async (id: string): Promise<IEmployeeDetail> =>
-  apiClient(`${employeePath(id)}/resignation`, employeeDetailSchema, { method: 'DELETE' });
+const composeVersionQuery = (updatedAt: string): string =>
+  new URLSearchParams({ updatedAt }).toString();
+
+export const cancelResignation = async ({
+  id,
+  updatedAt,
+}: ICancelStepVariables): Promise<IEmployeeDetail> =>
+  apiClient(
+    `${employeePath(id)}/resignation?${composeVersionQuery(updatedAt)}`,
+    employeeDetailSchema,
+    { method: 'DELETE' },
+  );
 
 export const saveRehire = async ({
   id,
@@ -133,8 +144,13 @@ export const saveRehire = async ({
     ...asJson(input),
   });
 
-export const cancelRehire = async (id: string): Promise<IEmployeeDetail> =>
-  apiClient(`${employeePath(id)}/rehire`, employeeDetailSchema, { method: 'DELETE' });
+export const cancelRehire = async ({
+  id,
+  updatedAt,
+}: ICancelStepVariables): Promise<IEmployeeDetail> =>
+  apiClient(`${employeePath(id)}/rehire?${composeVersionQuery(updatedAt)}`, employeeDetailSchema, {
+    method: 'DELETE',
+  });
 
 export const deleteEmployee = async ({
   id,

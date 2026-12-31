@@ -9,8 +9,6 @@ const conflict = (code: EApiErrorCode, message: string): AppException =>
 /** The refusals of user administration, one per business rule (FIN-01 UC 4.4 and 4.5). */
 export const userRefusal = {
   emailTaken: () => conflict(EApiErrorCode.EmailTaken, 'Email already in use'),
-  changed: () =>
-    conflict(EApiErrorCode.UserChanged, 'Someone else changed this user. Reload the page.'),
   defaultCompanyNotAllowed: () =>
     conflict(
       EApiErrorCode.DefaultCompanyNotAllowed,

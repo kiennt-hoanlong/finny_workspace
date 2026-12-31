@@ -27,6 +27,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { addPriorLeaver } from './support/prior-leavers';
 import { createEmployed, rehire, resign } from './support/resigned';
+import { removeRoleUrl } from './support/roles';
 import {
   accessReviewPrintoutSchema,
   accessReviewRowSchema,
@@ -613,7 +614,7 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
         expect(await totalFor(director, email)).toBe(2);
 
         const reply = await app.api.delete(
-          `/users/${id}/company-roles/${group.mindra.id}/${ECompanyRole.Manager}`,
+          await removeRoleUrl(app, id, group.mindra.id, ECompanyRole.Manager),
           { token: qt.token, companyId: qt.companyId },
         );
 
@@ -633,7 +634,7 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
         const reply = await app.api.post(`/users/${id}/company-roles/${group.mindra.id}`, {
           token: qt.token,
           companyId: qt.companyId,
-          body: { roles: [ECompanyRole.Manager] },
+          body: { roles: [ECompanyRole.Manager], expectedRoles: [] },
         });
 
         expect(reply.status).toBe(204);
@@ -925,7 +926,7 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       expect((await pageOf(qt, { userId: person.id })).meta.total).toBe(1);
 
       const removed = await app.api.delete(
-        `/users/${person.id}/company-roles/${group.mindra.id}/${ECompanyRole.Requester}`,
+        await removeRoleUrl(app, person.id, group.mindra.id, ECompanyRole.Requester),
         { token: qt.token, companyId: qt.companyId },
       );
       expect(removed.status).toBe(204);
@@ -944,7 +945,7 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       const assigned = await app.api.post(`/users/${person.id}/company-roles/${group.mindra.id}`, {
         token: qt.token,
         companyId: qt.companyId,
-        body: { roles: [ECompanyRole.Manager] },
+        body: { roles: [ECompanyRole.Manager], expectedRoles: [] },
       });
       expect(assigned.status).toBe(204);
 

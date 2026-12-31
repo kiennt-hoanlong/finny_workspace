@@ -33,6 +33,7 @@ import {
 } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { readRoles, removeRoleUrl } from './support/roles';
 import { mentionsSchema } from './support/schemas';
 import { versionOf } from './support/versions';
 
@@ -89,7 +90,7 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
     role: ECompanyRole,
     company = group.hoanLong,
   ): Promise<void> => {
-    const reply = await app.api.delete(`/users/${user.id}/company-roles/${company.id}/${role}`, {
+    const reply = await app.api.delete(await removeRoleUrl(app, user.id, company.id, role), {
       ...admin,
       confirmPassword: PASSWORD,
     });
@@ -102,7 +103,7 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
   ): Promise<void> => {
     const reply = await app.api.post(`/users/${user.id}/company-roles/${company.id}`, {
       ...admin,
-      body: { roles: [role] },
+      body: { roles: [role], expectedRoles: await readRoles(app, user.id, company.id) },
       confirmPassword: PASSWORD,
     });
     expect(reply.status).toBe(204);
@@ -298,7 +299,10 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
     });
     // The accounting roles and the cashier exclude each other there.
     const path = `/users/${ktt2.user.id}/company-roles/${group.hoanLong.id}`;
-    const body = { roles: [ECompanyRole.Cashier] };
+    const body = {
+      roles: [ECompanyRole.Cashier],
+      expectedRoles: await readRoles(app, ktt2.user.id, group.hoanLong.id),
+    };
     const refused = await app.api.post(path, { ...admin, body, confirmPassword: PASSWORD });
     expect(refused.status).toBe(409);
     const where = { objectId: `${ktt2.user.id}:${group.hoanLong.id}`, action: 'REJECTED' };

@@ -27,7 +27,6 @@ import {
 } from './department-store';
 import { DepartmentVersionsService } from './department-versions.service';
 import {
-  departmentRefusal,
   isDepartmentCodeTaken,
   isDepartmentReferenceBroken,
   isHrFlagTaken,
@@ -146,9 +145,6 @@ export class DepartmentWritesService {
     return this.save(writer.companyId, null, () =>
       this.prisma.serializable(async (tx) => {
         const current = await this.versions.findCurrent(tx, writer.companyId, id, audit);
-        if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
-          throw departmentRefusal.changed();
-        }
         const isHrDepartment = dto.isHrDepartment ?? current.isHrDepartment;
         const changed = {
           name: dto.name !== current.name,
@@ -156,6 +152,13 @@ export class DepartmentWritesService {
           head: dto.headEmployeeId !== (current.head?.id ?? null),
           hrFlag: isHrDepartment !== current.isHrDepartment,
         };
+        const isSameAsSent = !Object.values(changed).includes(true);
+        const edit = { expectedUpdatedAt: dto.updatedAt, isSameAsSent };
+        if (
+          (await this.versions.assertFresh(tx, writer.companyId, current, edit, audit)) === 'repeat'
+        ) {
+          return { department: toSaved(current, []), noticeIds: [] };
+        }
         const locked = checkInactiveLocks(current.status, changed);
         if (locked.length > 0) {
           throw fieldsRejected(locked);
@@ -174,7 +177,7 @@ export class DepartmentWritesService {
         if (errors.length > 0) {
           throw fieldsRejected(errors);
         }
-        if (!changed.name && !changed.parentId && !changed.head && !changed.hrFlag) {
+        if (isSameAsSent) {
           return { department: toSaved(current, []), noticeIds: [] };
         }
         const { count } = await tx.department.updateMany({
@@ -187,7 +190,8 @@ export class DepartmentWritesService {
           },
         });
         if (count === 0) {
-          throw departmentRefusal.changed();
+          // Not reached by two saves at once: the serializable transaction of the later runs again.
+          throw new Error('The department changed inside the transaction that read it');
         }
         const headChange = {
           departmentName: dto.name,
@@ -231,11 +235,15 @@ export class DepartmentWritesService {
     );
   }
 
-  /** Sends the notices of a save once it is committed. `code` is the new one, `null` on an edit. */
+  /**
+   * Sends the notices of a save once it is committed. `code` is the new one, `null` on an edit. A
+   * mark or a code taken when the save was refused and free again since is saved once more.
+   */
   private async save(
     companyId: string,
     code: string | null,
     work: () => Promise<{ department: IDepartmentSaved; noticeIds: string[] }>,
+    isRetry = false,
   ): Promise<IDepartmentSaved> {
     try {
       const { department, noticeIds } = await work();
@@ -245,13 +253,18 @@ export class DepartmentWritesService {
       // QT-17 h, E38: the unique index decides between two saves that mark two departments.
       if (!isDepartmentCodeTaken(error) && isHrFlagTaken(error)) {
         const errors = await this.checkHrFlagFree(this.prisma, companyId, null);
-        // The other department dropped the mark since: nothing to name, the form is out of date.
-        throw errors.length > 0 ? fieldsRejected(errors) : departmentRefusal.changed();
+        if (errors.length === 0 && !isRetry) {
+          return this.save(companyId, code, work, true);
+        }
+        throw errors.length > 0 ? fieldsRejected(errors) : error;
       }
       // QT-17 b, E07: the unique index decides between two saves of one code.
       if (code !== null && isDepartmentCodeTaken(error)) {
         const errors = await this.checkCodeFree(this.prisma, companyId, code);
-        throw errors.length > 0 ? fieldsRejected(errors) : departmentRefusal.changed();
+        if (errors.length === 0 && !isRetry) {
+          return this.save(companyId, code, work, true);
+        }
+        throw errors.length > 0 ? fieldsRejected(errors) : error;
       }
       // E09: the parent was deleted by a save that committed first.
       if (isDepartmentReferenceBroken(error)) {

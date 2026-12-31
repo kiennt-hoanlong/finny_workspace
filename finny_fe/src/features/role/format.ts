@@ -8,7 +8,14 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { formatVnDate, formatVnMomentText, getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import {
+  findStaleRecordText,
+  formatVnDate,
+  formatVnMomentText,
+  getErrorTextKey,
+  hasErrorCode,
+  isApiError,
+} from '@/lib';
 
 import { MATRIX_ACTIONS } from './config';
 
@@ -24,6 +31,7 @@ import type { TCellChanges, TCellKey, TCellRefusal } from './types';
 export const composeMatrixRefusalText = (
   error: unknown,
   t: TFunction<['role', 'common']>,
+  tCommon: TFunction<'common'>,
 ): string | null => {
   if (hasErrorCode(error, EApiErrorCode.ViewCellRequired)) return t('matrix.refusal.viewRequired');
   if (hasErrorCode(error, EApiErrorCode.OwnRoleCellForbidden)) return t('matrix.refusal.ownRole');
@@ -31,13 +39,11 @@ export const composeMatrixRefusalText = (
   if (hasErrorCode(error, EApiErrorCode.CellHardLocked)) {
     return t('error.forbidden', { ns: 'common' });
   }
-  if (hasErrorCode(error, EApiErrorCode.RoleChanged)) {
-    return t('error.changedSinceRead', { ns: 'common' });
-  }
   if (hasErrorCode(error, EApiErrorCode.CellNotInCatalogue)) {
     return t(getErrorTextKey(error), { ns: 'common' });
   }
-  return null;
+  // MSG-CHUNG-02, 03: the matrix was saved since it was read.
+  return findStaleRecordText(error, tCommon);
 };
 
 interface IMatrixDraftView {

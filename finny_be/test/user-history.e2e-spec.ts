@@ -30,6 +30,7 @@ import {
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { readRoles, removeRoleUrl } from './support/roles';
 import {
   recordHistoryPageSchema,
   temporaryPasswordIssueSchema,
@@ -100,11 +101,15 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
         ip: ADMIN_IP,
       }),
     );
-  const assign = (id: string, companyId: string, roles: ECompanyRole[]): Promise<IReply> =>
+  const assign = async (id: string, companyId: string, roles: ECompanyRole[]): Promise<IReply> =>
     succeed(
       app.api.post(`/users/${id}/company-roles/${companyId}`, {
         ...qt,
-        body: { roles, isDualRoleConfirmed: true },
+        body: {
+          roles,
+          expectedRoles: await readRoles(app, id, companyId),
+          isDualRoleConfirmed: true,
+        },
         confirmPassword: PASSWORD,
       }),
     );
@@ -257,7 +262,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
     it('H38: each role assigned or removed is a row with its company', async () => {
       await assign(qc.id, group.mindra.id, [ECompanyRole.ReportViewer, ECompanyRole.Hr]);
       await succeed(
-        app.api.delete(`/users/${qc.id}/company-roles/${group.mindra.id}/${ECompanyRole.Hr}`, {
+        app.api.delete(await removeRoleUrl(app, qc.id, group.mindra.id, ECompanyRole.Hr), {
           ...qt,
           confirmPassword: PASSWORD,
         }),

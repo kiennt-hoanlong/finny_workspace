@@ -11,11 +11,11 @@ import { useRefusalText } from './use-refusal-text';
 
 import type { IEmployeeDetail, IRehireRecorded } from '@finny/shared';
 
-import type { TEmployeeDialog } from './employee-actions';
+import type { IOpenedEmployeeDialog } from './employee-actions';
 
 interface IEmployeeDialogsProps {
   employee: IEmployeeDetail;
-  dialog: TEmployeeDialog | null;
+  dialog: IOpenedEmployeeDialog | null;
   onClose: () => void;
   /** A sentence of Bảng 3.6 for the page to show once a step is saved. */
   onDone: (notice: string) => void;
@@ -36,7 +36,9 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
   const { code } = employee;
   const day = (value: string | null): string => (value ? formatIsoAsVnDate(value) : '');
 
-  switch (dialog) {
+  if (dialog === null) return null;
+  const { kind, updatedAt } = dialog;
+  switch (kind) {
     case 'edit':
       return (
         <EmployeeFormDialog
@@ -51,9 +53,10 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
       return (
         <ResignationDialog
           employee={employee}
-          isChange={dialog === 'changeResignation'}
+          isChange={kind === 'changeResignation'}
           onClose={onClose}
           onSaved={(date) => onDone(t('done.resignationSaved', { date: day(date), code }))}
+          updatedAt={updatedAt}
         />
       );
     case 'rehire':
@@ -62,9 +65,10 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
       return (
         <RehireDialog
           employee={employee}
-          isChange={dialog === 'changeRehire'}
-          isMistaken={dialog === 'markMistaken'}
+          isChange={kind === 'changeRehire'}
+          isMistaken={kind === 'markMistaken'}
           onClose={onClose}
+          updatedAt={updatedAt}
           onSaved={(date, saved) =>
             onDone(
               date === null
@@ -85,9 +89,12 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
           onClose={onClose}
           title={t('resignation.cancelTitle')}
           onConfirm={() =>
-            cancelResignation.mutate(employee.id, {
-              onSuccess: () => onDone(t('done.resignationCancelled', { code })),
-            })
+            cancelResignation.mutate(
+              { id: employee.id, updatedAt },
+              {
+                onSuccess: () => onDone(t('done.resignationCancelled', { code })),
+              },
+            )
           }
         />
       );
@@ -102,9 +109,12 @@ export const EmployeeDialogs = ({ employee, dialog, onClose, onDone }: IEmployee
           onClose={onClose}
           title={t('rehire.cancelTitle')}
           onConfirm={() =>
-            cancelRehire.mutate(employee.id, {
-              onSuccess: () => onDone(t('done.rehireCancelled', { code })),
-            })
+            cancelRehire.mutate(
+              { id: employee.id, updatedAt },
+              {
+                onSuccess: () => onDone(t('done.rehireCancelled', { code })),
+              },
+            )
           }
         />
       );

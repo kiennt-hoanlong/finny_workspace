@@ -35,6 +35,8 @@ interface IResignationDialogProps {
   employee: IEmployeeDetail;
   /** "Sửa ngày nghỉ việc" rather than "Ghi nhận nghỉ việc". */
   isChange: boolean;
+  /** `updatedAt` of the record the dialog was opened on. */
+  updatedAt: string;
   onClose: () => void;
   onSaved: (date: string) => void;
 }
@@ -48,6 +50,7 @@ interface IResignationDialogProps {
 export const ResignationDialog = ({
   employee,
   isChange,
+  updatedAt,
   onClose,
   onSaved,
 }: IResignationDialogProps) => {
@@ -70,7 +73,7 @@ export const ResignationDialog = ({
 
   const send = (date: string, acknowledged: EEmployeeWarning[]): void =>
     save.mutate(
-      { id: employee.id, isChange, input: { date, acknowledged } },
+      { id: employee.id, isChange, input: { date, acknowledged, updatedAt } },
       {
         onSuccess: () => {
           onSaved(date);

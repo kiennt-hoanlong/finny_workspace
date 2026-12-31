@@ -52,6 +52,13 @@ describe('findStaleRecordText (FIN-01 mục 6 dòng 7)', () => {
     [['DEFAULT_ACCOUNT', '', 'CASH'], 'Tài khoản ngầm định dòng Tiền'],
     [['CASH_SOURCE', 'VCB', ''], 'Nguồn tiền VCB'],
     [['ACCOUNTING_REGULATION', '01/QC', ''], 'Quy chế 01/QC'],
+    // FIN-01 mục 7.2 điểm 3.
+    [['USER', 'Lê Văn C', ''], 'Người dùng Lê Văn C'],
+    [['COMPANY', 'HL', ''], 'Pháp nhân HL'],
+    [['DEPARTMENT', 'QC', ''], 'Phòng ban QC'],
+    [['EMPLOYEE', 'NV-01', ''], 'Hồ sơ nhân viên NV-01'],
+    [['ROLE_PERMISSION', 'Kế toán', ''], 'Ma trận quyền của vai trò Kế toán'],
+    [['USER_COMPANY_ROLE', 'Lê Văn C', 'Mindra'], 'Vai trò của Lê Văn C tại Mindra'],
   ])('names %j', (record, name) => {
     const text = findStaleRecordText(
       refusal(RecordChanged, [...record, ...WHO]),
@@ -91,6 +98,14 @@ describe('findStaleRecordText (FIN-01 mục 6 dòng 7)', () => {
     expect(say(RecordChangedByYou, [...DEFAULT, AT])).toBe(
       'You just changed the default account of PC, line Cash in another browser tab at 10:05 12/01/2027. Reload the page to see the latest version',
     );
+  });
+
+  it('says the name of a role in the language of the app', () => {
+    const tEnglish = createI18n('en').getFixedT('en', 'common');
+    const say = (name: string) =>
+      findStaleRecordText(refusal(RecordChangedByYou, ['ROLE_PERMISSION', name, '', AT]), tEnglish);
+    expect(say('Kế toán')).toContain('the permission matrix of role Accountant in another');
+    expect(say('Kế toán viên')).toContain('the permission matrix of role Kế toán viên in another');
   });
 
   it('says it in common words when nothing tells who and when', () => {

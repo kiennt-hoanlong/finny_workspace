@@ -47,8 +47,8 @@ const EditCompanyForm = ({ company, options, onClose }: IEditCompanyFormProps) =
             {t('form.editDescription', { name: company.name })}
           </DialogDescription>
         </DialogHeader>
-        {edit.saveErrorKey ? (
-          <Callout className={styles.wrapText} title={t(edit.saveErrorKey)} tone="destructive" />
+        {edit.saveErrorText ? (
+          <Callout className={styles.wrapText} title={edit.saveErrorText} tone="destructive" />
         ) : null}
         <EditCompanyFields company={company} edit={edit} options={options} />
         <DialogFooter className={styles.dialogFooter}>

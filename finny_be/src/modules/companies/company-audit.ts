@@ -1,4 +1,5 @@
 import { EAuditAction, EAuditModule, EAuditObjectType } from '@finny/shared';
+import { IVersionedRecord } from '../access-control/record-versions.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 
 /**
@@ -16,4 +17,21 @@ export const composeCompanyEntry = (
   objectId: companyId,
   companyId,
   ...values,
+});
+
+/** A company as a refusal names it: "Pháp nhân HL" (FIN-01 mục 7.2 điểm 3). */
+export const composeCompanyRecord = ({
+  id,
+  code,
+  updatedAt,
+}: {
+  id: string;
+  code: string;
+  updatedAt: Date;
+}): IVersionedRecord => ({
+  objectType: EAuditObjectType.Company,
+  objectId: id,
+  companyId: id,
+  names: [code],
+  updatedAt,
 });

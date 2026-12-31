@@ -24,8 +24,9 @@ export const composeFiscalYearEntry = (
 });
 
 /**
- * Issue #15: deleting the first year moves the first period of the company. A deletion keeps no
- * after (FIN-21), so the move is a line "Sửa" of the company itself.
+ * "Kỳ đầu tiên dùng Finny" belongs to the company (FIN-02 QT-14.1): the first year opened, edited
+ * or deleted moves it, which is a line "Sửa" of the company itself. Without it, whoever edits the
+ * company meanwhile would be told of an older change.
  */
 export const composeFirstPeriodMoveEntry = (
   companyId: string,

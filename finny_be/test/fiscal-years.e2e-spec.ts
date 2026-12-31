@@ -1133,8 +1133,11 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       );
       const [line] = await lines(EAuditAction.Delete);
       expect(line?.before).toMatchObject({ firstPeriodStart: '2025-07-01' });
+      // The company has a line for each: the year opened, deleted, then the heir edited.
       expect(await firstPeriodMoves()).toEqual([
+        { before: { firstPeriodStart: null }, after: { firstPeriodStart: '2025-07-01' } },
         { before: { firstPeriodStart: '2025-07-01' }, after: { firstPeriodStart: '2026-01-01' } },
+        { before: { firstPeriodStart: '2026-01-01' }, after: { firstPeriodStart: '2026-07-01' } },
       ]);
       expect(fiscalYearSchema.parse(chosen.data)).toMatchObject({
         firstPeriodStart: '2026-07-01',

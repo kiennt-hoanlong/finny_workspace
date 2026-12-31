@@ -45,26 +45,27 @@ export const getCompanyRoles = async (userId: string): Promise<ICompanyRoles[]> 
   apiClient(`${userPath(userId)}/company-roles`, companyRolesListSchema);
 
 export const assignRoles = async (
-  { userId, companyId, roles, isDualRoleConfirmed }: IAssignRolesVariables,
+  { userId, companyId, ...input }: IAssignRolesVariables,
   password: string,
 ): Promise<void> =>
   apiClient(companyRolesPath(userId, companyId), emptyResponseSchema, {
     method: 'POST',
-    body: JSON.stringify({ roles, isDualRoleConfirmed }),
+    body: JSON.stringify(input),
     ...withPassword(password),
   });
 
 export const removeRole = async (
-  { userId, companyId, role, isDepartmentHeadConfirmed }: IRemoveRoleVariables,
+  { userId, companyId, role, expectedRoles, isDepartmentHeadConfirmed }: IRemoveRoleVariables,
   password: string,
-): Promise<void> =>
-  apiClient(
-    `${companyRolesPath(userId, companyId)}/${encodeURIComponent(role)}${
-      isDepartmentHeadConfirmed ? '?isDepartmentHeadConfirmed=true' : ''
-    }`,
+): Promise<void> => {
+  const query = new URLSearchParams(expectedRoles.map((held) => ['expectedRoles', held]));
+  if (isDepartmentHeadConfirmed) query.set('isDepartmentHeadConfirmed', 'true');
+  return apiClient(
+    `${companyRolesPath(userId, companyId)}/${encodeURIComponent(role)}?${query.toString()}`,
     emptyResponseSchema,
     { method: 'DELETE', ...withPassword(password) },
   );
+};
 
 /** Ends every open session of the user (FIN-01 UC 4.12, K1d). */
 export const endUserSessions = async (userId: string): Promise<number> => {

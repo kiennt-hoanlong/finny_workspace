@@ -9,6 +9,7 @@ import { hasErrorCode, useFormLeave, useIsLeaveAsked, useRoleNames } from '@/lib
 import {
   composeAssignErrorText,
   composeConflictText,
+  listHeld,
   readConflict,
   sortRoles,
 } from './change-format';
@@ -34,6 +35,7 @@ interface IAssignRolesFormOptions {
  */
 export const useAssignRolesForm = ({ block, user, onClose, onDone }: IAssignRolesFormOptions) => {
   const { t } = useTranslation(['role', 'common']);
+  const { t: tCommon } = useTranslation('common');
   const { nameOf } = useRoleNames();
   const [isPasswordAsked, setIsPasswordAsked] = useState(false);
   // One question at a time: the pair waits for the answer about leaving.
@@ -73,6 +75,8 @@ export const useAssignRolesForm = ({ block, user, onClose, onDone }: IAssignRole
         userId: user.id,
         companyId: block.companyId,
         roles,
+        // `block` stays as the dialog opened on it, whatever the page reads again behind it.
+        expectedRoles: listHeld(block),
         isDualRoleConfirmed: choice.isPairConfirmed || undefined,
       },
       password,
@@ -92,7 +96,8 @@ export const useAssignRolesForm = ({ block, user, onClose, onDone }: IAssignRole
   const getErrorText = (): string | null => {
     if (refusal) return composeConflictText(refusal, sayRole, t);
     if (!assign.error || lateConflict || isPasswordAsked) return null;
-    return composeAssignErrorText(assign.error, { ...subject, options: block.options, sayRole, t });
+    const { options } = block;
+    return composeAssignErrorText(assign.error, { ...subject, options, sayRole, t, tCommon });
   };
   const errorText = getErrorText();
 

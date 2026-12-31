@@ -732,12 +732,12 @@ describe('FIN-01 UC 4.7: departments', () => {
       expect((await departmentOf(group.mindra.id, 'QC')).companyId).toBe(group.mindra.id);
     });
 
-    it('refuses a save over a newer one (DEPARTMENT_CHANGED)', async () => {
+    it('refuses a save over a newer one of the same person (MSG-CHUNG-03)', async () => {
       const qcId = (await departmentOf(group.mindra.id, 'QC')).id;
       const stale = await formOf(ns, qcId, { name: 'Một' });
       await edit(ns, qcId, await formOf(ns, qcId, { name: 'Hai' }));
 
-      expect((await edit(ns, qcId, stale)).code).toBe(EApiErrorCode.DepartmentChanged);
+      expect((await edit(ns, qcId, stale)).code).toBe(EApiErrorCode.RecordChangedByYou);
     });
 
     it('E07 creates one department when the same code is sent twice at once', async () => {
@@ -798,7 +798,12 @@ describe('FIN-01 UC 4.7: departments', () => {
         { status: 'ACTIVE' },
       ]);
       expect((await deactivate(ns, await created(ns, { code: 'KT2' }))).status).toBe(200);
-      expect((await reactivate(ns, leaf)).code).toBe(EApiErrorCode.DepartmentChanged);
+      expect((await reactivate(ns, leaf)).status).toBe(200);
+      expect(
+        await app.prisma.auditLog.count({
+          where: { objectId: leaf, action: EAuditAction.Update },
+        }),
+      ).toBe(2);
     });
 
     it('H27 deletes a department nothing uses, and logs it', async () => {
@@ -815,7 +820,7 @@ describe('FIN-01 UC 4.7: departments', () => {
       ).toBe(1);
     });
 
-    it('R72 names who deleted a department meanwhile to whoever opens, saves, stops, uses again or deletes it (MSG-CHUNG-10)', async () => {
+    it('R72 names who deleted a department meanwhile to whoever opens, saves, stops or uses it again (MSG-CHUNG-10); deleted twice by one person, it is done', async () => {
       const id = await created(ns, { code: 'KT9' });
       const form = await formOf(ns, id);
       expect((await remove(ns, id)).status).toBe(204);
@@ -826,7 +831,6 @@ describe('FIN-01 UC 4.7: departments', () => {
         await app.api.post(`/departments/${id}/deactivate/checks`, { ...ns, ip: HR_IP }),
         await deactivate(ns, id),
         await reactivate(ns, id),
-        await remove(ns, id),
       ]) {
         expect(reply.status).toBe(409);
         expect(mentionsSchema.parse(reply.body)).toMatchObject({
@@ -834,6 +838,10 @@ describe('FIN-01 UC 4.7: departments', () => {
           mentions: ['KT9', 'Trưởng bộ phận nhân sự', 'HR', expect.any(String)],
         });
       }
+      expect((await remove(ns, id)).status).toBe(204);
+      expect(
+        await app.prisma.auditLog.count({ where: { objectId: id, action: EAuditAction.Delete } }),
+      ).toBe(1);
     });
 
     it('R73 finds nothing for a department of another company, there or deleted, or that never was', async () => {

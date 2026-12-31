@@ -1,6 +1,6 @@
 import { ITestApp } from './app';
 
-/** The tables whose writes name the version they were made on (`expectedUpdatedAt`). */
+/** The tables whose writes name the version they were made on. */
 const READERS = {
   project: (app: ITestApp, id: string) =>
     app.prisma.project.findUnique({ where: { id }, select: { updatedAt: true } }),
@@ -18,6 +18,8 @@ const READERS = {
     app.prisma.accountingRegulation.findUnique({ where: { id }, select: { updatedAt: true } }),
   cashSource: (app: ITestApp, id: string) =>
     app.prisma.cashSource.findUnique({ where: { id }, select: { updatedAt: true } }),
+  employee: (app: ITestApp, id: string) =>
+    app.prisma.employee.findUnique({ where: { id }, select: { updatedAt: true } }),
 } as const;
 
 /** The version whoever reads the record now would send; any instant for a record that is gone. */

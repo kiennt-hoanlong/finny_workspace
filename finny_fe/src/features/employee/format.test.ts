@@ -69,6 +69,6 @@ describe('readWarning', () => {
   });
 
   it('reads no warning from a refusal', () => {
-    expect(readWarning(apiError(409, { code: EApiErrorCode.EmployeeChanged }))).toBeNull();
+    expect(readWarning(apiError(409, { code: EApiErrorCode.EmployeeStateChanged }))).toBeNull();
   });
 });

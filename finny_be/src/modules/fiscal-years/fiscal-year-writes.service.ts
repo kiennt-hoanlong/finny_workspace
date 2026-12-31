@@ -237,15 +237,16 @@ export class FiscalYearWritesService {
         await this.writeFirstPeriod(tx, caller.companyId, firstPeriodStart);
       }
       const noticeIds = await this.recordIssueDate(tx, caller, values, null);
-      await this.auditLog.record(
-        tx,
-        context,
+      await this.auditLog.record(tx, context, [
         composeFiscalYearEntry(EAuditAction.Create, { id, companyId: caller.companyId }, null, {
           ...values,
           firstPeriodStart,
           periodCount,
         }),
-      );
+        ...(isFirstYear
+          ? [composeFirstPeriodMoveEntry(caller.companyId, null, firstPeriodStart)]
+          : []),
+      ]);
       return { id, noticeIds };
     });
     this.notices.dispatch(saved.noticeIds);
@@ -348,7 +349,12 @@ export class FiscalYearWritesService {
         { ...after, ...extras, discrepancyCount: 0 },
       );
       if (entry) {
-        await this.auditLog.record(tx, context, entry);
+        await this.auditLog.record(tx, context, [
+          entry,
+          ...(isPeriodsChanged && firstPeriodStart !== null && firstPeriodStart !== savedFirst
+            ? [composeFirstPeriodMoveEntry(caller.companyId, savedFirst, firstPeriodStart)]
+            : []),
+        ]);
       }
       return [...requested, ...ids];
     });
@@ -580,9 +586,16 @@ export class FiscalYearWritesService {
     companyId: string,
     firstPeriodStart: string | null,
   ): Promise<void> {
-    await tx.company.update({
-      where: { id: companyId },
-      data: { firstPeriodStart: fromDayOrNull(firstPeriodStart) },
+    const value = fromDayOrNull(firstPeriodStart);
+    // Left alone when it stays: a new version of the company comes with a line of its own.
+    await tx.company.updateMany({
+      where: {
+        id: companyId,
+        ...(value === null
+          ? { firstPeriodStart: { not: null } }
+          : { OR: [{ firstPeriodStart: null }, { firstPeriodStart: { not: value } }] }),
+      },
+      data: { firstPeriodStart: value },
     });
   }
 
