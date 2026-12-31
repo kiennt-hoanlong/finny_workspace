@@ -505,6 +505,18 @@ Case mới của story này, kiểm ảnh hưởng lên story và phân hệ kh�
 | E94 | Liên story | FIN-01 US-08: ở ma trận quyền tắt ô Sửa của FIN-03 cho vai trò Kế toán, rồi bật lại | Tắt: người giữ vai trò mở trang đối tác không còn nút "Thêm tệp", gửi thẳng nhận 403; bật: nút có lại; chữ giải thích của ô không đổi | PENDING | |
 | E95 | Liên story | FIN-03 US-07, US-01: gắn và sửa tệp ở một đối tác có số giấy tờ bị che; mở trang chi tiết bằng người không được xem số đầy đủ | Số vẫn che 4 chữ số cuối; thẻ "Tệp đính kèm" và dòng nhật ký của liên kết tệp không lộ số; các thẻ khác của trang không đổi | PENDING | |
 
+Case còn PENDING vì chờ story khác (chủ dự án dặn 31/12/2026: story kia xong thì báo để chạy):
+
+| Mã case | Chờ story | Chờ phần nào |
+| --- | --- | --- |
+| H42 | FIN-21 US-07 | Danh sách tệp đủ cột, số tệp ở tiêu đề phần |
+| H43 | FIN-21 US-07, US-08 | Nhãn số bản ghi (US-07); gỡ tệp (US-08) |
+| H44 | FIN-21 US-09 | Màn Kho tệp |
+| H45 | FIN-21 US-01, US-02, US-04, US-05 | Tên loại đối tượng (US-01), màn Nhật ký (US-02), Lịch sử thay đổi có mốc tệp (US-04, US-05) |
+| H46 | FIN-21 US-14 | Báo cáo ngoại lệ, mục Sổ |
+| E90 | FIN-21 US-10 | Danh sách tệp hủy được |
+| H24 (vế hiện chữ "Vĩnh viễn") | FIN-21 US-07 | Cột Hạn lưu trữ ở danh sách tệp; vế dữ liệu kiểm được ngay ở story này |
+
 Case cũ phải chạy lại ở `/release` của story này (chỉ dẫn mã, không chép, không sửa file gốc):
 
 | File TC | Mã case | Vì sao |
