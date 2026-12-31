@@ -61,6 +61,19 @@ const FINDERS: Partial<Record<EAuditObjectType, TSubjectFinder>> = {
     tx.storedFile.findUnique({ where: { id }, select: { fileName: true } }),
 };
 
+/**
+ * Whether the record of a line is still there; `null` for a kind that is not looked up, of which
+ * nothing can be said.
+ */
+export const subjectExists = async (
+  tx: Prisma.TransactionClient,
+  objectType: EAuditObjectType,
+  objectId: string,
+): Promise<boolean | null> => {
+  const finder = FINDERS[objectType];
+  return finder ? (await finder(tx, objectId)) !== null : null;
+};
+
 /** What a line says its record is, with what it needs to be named. */
 export interface ISubjectOfLine {
   action: EAuditAction;

@@ -210,3 +210,48 @@ export interface IAuditLogFilterOptions {
   /** The kinds of record the log has a line about. */
   objectTypes: string[];
 }
+
+/** A value of the comparison table: a text, a number, a yes or no, or nothing. */
+export type TAuditValue = string | number | boolean | null;
+
+/** One field of the record, before and after the operation (UC-02 step 5). */
+export interface IAuditValueRow {
+  /** The technical name of the field: the screen shows the name its locale gives it. */
+  key: string;
+  before: TAuditValue;
+  after: TAuditValue;
+  /** The row is highlighted. */
+  isChanged: boolean;
+}
+
+/** What "Mở bản ghi" does for the record of a line (UC-02 step 6, A3, A4). */
+export const EAuditRecordAccess = {
+  /** The record exists and the viewer may View its module: the button opens it. */
+  Open: 'OPEN',
+  /** A3: the viewer may not View it; the button is dimmed. */
+  Forbidden: 'FORBIDDEN',
+  /** A4: the record was deleted; no button, and a sentence says so. */
+  Deleted: 'DELETED',
+  /** The line is about no record, or about a kind that has no page: no button. */
+  None: 'NONE',
+} as const;
+
+export type EAuditRecordAccess = (typeof EAuditRecordAccess)[keyof typeof EAuditRecordAccess];
+
+/** `GET /audit-logs/:seq`: everything a line holds but its hash (UC-01, "Dữ liệu của một dòng nhật ký"). */
+export interface IAuditLogDetail extends IAuditLogRow {
+  /** Only on the lines about a user account (row 2a). */
+  relatedCompanyNames: string[];
+  ip: string | null;
+  userAgent: string | null;
+  traceId: string | null;
+  source: EAuditSource;
+  /**
+   * The comparison table; `null` when the line has neither value (a login), and when the viewer
+   * may not see them (`areValuesHidden`).
+   */
+  values: IAuditValueRow[] | null;
+  /** E5: the viewer holds no View cell of the module of the line, where the line is judged. */
+  areValuesHidden: boolean;
+  recordAccess: EAuditRecordAccess;
+}

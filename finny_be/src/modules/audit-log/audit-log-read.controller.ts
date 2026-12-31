@@ -1,10 +1,11 @@
 import {
   EAuditModule,
   EPermissionAction,
+  IAuditLogDetail,
   IAuditLogFilterOptions,
   IAuditLogRow,
 } from '@finny/shared';
-import { Controller, Get, HttpStatus, Query } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -14,6 +15,7 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AuditLogReadService } from './audit-log-read.service';
 import { AuditLogQueryDto } from './dto/audit-log-query.dto';
 import {
+  AuditLogDetailResponseDto,
   AuditLogFilterOptionsResponseDto,
   AuditLogRowResponseDto,
 } from './dto/audit-log-response.dto';
@@ -53,5 +55,17 @@ export class AuditLogReadController {
   @Get('filter-options')
   findFilterOptions(@CurrentUser() user: IAuthUser): Promise<IAuditLogFilterOptions> {
     return this.auditLogs.findFilterOptions(user);
+  }
+
+  /** After `filter-options`, which is not the number of a line. */
+  @ApiEnvelope(AuditLogDetailResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(Fin21, View)
+  @Get(':seq')
+  findOne(
+    @CurrentUser() user: IAuthUser,
+    @Param('seq', ParseIntPipe) seq: number,
+  ): Promise<IAuditLogDetail> {
+    return this.auditLogs.findOne(user, seq);
   }
 }
