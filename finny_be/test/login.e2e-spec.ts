@@ -18,6 +18,11 @@ import {
   UserStatus,
 } from '@prisma/client';
 import {
+  findBrokenAuditLine,
+  IAuditLine,
+  IJsonObject,
+} from '../src/modules/audit-log/audit-log.rules';
+import {
   createCompany,
   createEmployee,
   createUser,
@@ -340,6 +345,26 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
           Array.from({ length: 20 }, (_, index) => before + 1 + index),
         );
         expect(new Set(lines.map(({ actorId }) => actorId)).size).toBe(20);
+        // The whole chain still holds: no line was numbered or hashed out of turn.
+        const all = await app.prisma.auditLog.findMany({ orderBy: { seq: 'asc' } });
+        const chain: IAuditLine[] = all.map((line) => ({
+          ...line,
+          action: line.action as EAuditAction,
+          objectType: line.objectType as EAuditObjectType,
+          before: line.before as IJsonObject | null,
+          after: line.after as IJsonObject | null,
+        }));
+        expect(findBrokenAuditLine(chain, '')).toBeNull();
+      });
+
+      it('E04 logs out a user whose roles changed while the session stayed open', async () => {
+        const user = await userAtWork();
+        const { accessToken } = await signedIn(user);
+        const second = await createCompany(app);
+        await grantRole(app, user.id, second.id, CompanyRole.MANAGER);
+
+        expect((await logout(accessToken)).status).toBe(204);
+        expect(await logouts()).toMatchObject([{ actorId: user.id, companyId: null }]);
       });
 
       it('R01 leaves the session open when the line cannot be written', async () => {
@@ -387,10 +412,15 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
   });
 
   describe('the lines of the log (FIN-21 UC 4.1, "Luôn đúng")', () => {
-    it.each(['ADMIN', 'USER'] as const)(
-      'R19 R20 has no route that changes or removes a line, for %s',
-      async (role) => {
+    it.each([
+      ['ADMIN', CompanyRole.COMPANY_ADMIN],
+      ['USER', CompanyRole.CHIEF_ACCOUNTANT],
+      ['USER', CompanyRole.CEO],
+    ] as const)(
+      'R19 R20 has no route that changes or removes a line, for %s holding %s',
+      async (role, companyRole) => {
         const user = await userAtWork({ role });
+        await grantRole(app, user.id, user.defaultCompanyId ?? '', companyRole);
         const { accessToken: token } = tokenPairSchema.parse((await login(user.email)).data);
         const [line] = await auditLines(EAuditAction.Login);
         const path = `/audit-logs/${line?.seq ?? 0}`;

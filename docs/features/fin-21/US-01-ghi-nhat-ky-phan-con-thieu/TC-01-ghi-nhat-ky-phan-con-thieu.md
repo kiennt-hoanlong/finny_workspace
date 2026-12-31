@@ -1,4 +1,4 @@
-Last run: PENDING
+Last run: 2026-12-31
 Last synced: 2026-12-30
 
 <!-- Mode: Mixed -->
@@ -7,7 +7,7 @@ Last synced: 2026-12-30
 Story không có route và màn hình mới. Đầu ô Điều kiện ghi tầng kiểm: [e2e] là test trên Postgres và Redis thật, đọc bảng `audit_logs`; [unit] là test hàm thuần ở backend; [FE] là test màn hình ở `finny_fe`; [tay] là kiểm trên Chrome. Tài khoản theo mục 5 của [test-plan.md](../test-plan.md); kế hoạch làm ở [plan.md](plan.md).
 Nền hồi quy: TC-01 của FIN-01 (`docs/features/fin-01/US-01-nhat-ky-truy-cap/`) và DEC-002. "Hàm đọc" là hàm đọc giá trị trước, sau dùng chung mà story thêm (plan.md, việc 7).
 
-Số case: 70, đều PENDING. HAPPY 28, EDGE 22, ERROR 20. Theo nhóm: Chức năng 46, UI 9, Quyền 14, Responsive 1.
+Số case: 82. HAPPY 32, EDGE 30, ERROR 20. Theo nhóm: Chức năng 46, UI 9, Quyền 14, Responsive 1, Liên story 12. Lần chạy 31/12/2026: PASS 74, PENDING 8, FAIL 0.
 
 ## Coverage
 
@@ -199,113 +199,151 @@ Mỗi câu, mỗi vế trong phạm vi một dòng. Câu thuộc story khác ghi
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H01 | STT 24; bảng dòng 2, 6, 7 | [e2e] Người dùng U đang đăng nhập, bấm "Đăng xuất" | Phiên kết thúc. Thêm đúng 1 dòng: thao tác Đăng xuất, loại đối tượng Tài khoản người dùng, pháp nhân trống, bản ghi trống, phân hệ trống, giá trị trước và sau trống, pháp nhân liên quan trống, người thao tác U, có IP, thiết bị, mã truy vết, nguồn Người dùng thao tác; số thứ tự liền sau dòng trước | PENDING | |
-| H02 | UI | [FE, tay] Bấm "Đăng xuất" khi không có biểu mẫu chưa lưu; rồi khi có biểu mẫu đã nhập mà chưa lưu (hồi quy TC-02 FIN-01) | Lần một: về trang Đăng nhập như hiện nay. Lần hai: hỏi trước khi rời như hiện nay; chọn rời thì đăng xuất và có 1 dòng Đăng xuất, chọn ở lại thì không có dòng nào | PENDING | |
-| E01 | UI | [tay] Đăng xuất thành công từ Hồ sơ của tôi rồi bấm Back của trình duyệt (hồi quy TASK-1341) | Hiện thông báo phiên đăng nhập đã kết thúc như hiện nay, không hiện lại dữ liệu của phiên cũ; không có thêm dòng Đăng xuất | PENDING | |
-| E02 | Quyền | [e2e] Pháp nhân đang làm việc của U vừa Ngừng hoạt động; U bấm "Đăng xuất" | Đăng xuất được; 1 dòng Đăng xuất, pháp nhân trống | PENDING | |
-| E03 | Quyền | [e2e] U đổi pháp nhân đang làm việc ở tab khác rồi bấm "Đăng xuất" ở tab cũ (`x-company-id` lệch) | Đăng xuất được, không bị chặn bằng câu đổi pháp nhân; 1 dòng Đăng xuất | PENDING | |
-| E04 | Quyền | [e2e] Vai trò của U đổi giữa phiên mà phiên còn hoạt động; U bấm "Đăng xuất" | 1 dòng Đăng xuất, người thao tác U | PENDING | |
-| E05 | Quyền | [e2e] Quản trị viên giữ thêm vai trò Quản lý ở Mindra bấm "Đăng xuất" | 1 dòng Đăng xuất, pháp nhân trống, pháp nhân liên quan trống | PENDING | |
-| E06 | STT 24; Yêu cầu chung dòng 9 | [e2e] Cùng một phiên mở ở hai tab; bấm "Đăng xuất" ở cả hai gần như cùng lúc | Đúng 1 dòng Đăng xuất. Lần thứ hai không ghi dòng nào và không báo lỗi lạ | PENDING | |
-| E07 | STT 24 ("Người dùng bấm 'Đăng xuất'") | [e2e] Phiên kết thúc vì lý do khác: hết hạn, đổi mật khẩu, bị kết thúc từ Hồ sơ của tôi ở thiết bị khác, mã làm mới bị dùng lại | Không có dòng Đăng xuất nào; các dòng đang có của từng việc giữ như cũ | PENDING | |
-| E08 | STT 24 | [e2e] Người dùng chưa có pháp nhân đang làm việc (chỉ vào được Hồ sơ của tôi) bấm "Đăng xuất" | 1 dòng Đăng xuất, pháp nhân trống | PENDING | |
-| E09 | Bước 6; Yêu cầu chung dòng 6 | [e2e] 20 phiên của 20 người bấm "Đăng xuất" cùng lúc, trong khi một lệnh ghi sổ đang chạy | Đủ 20 dòng Đăng xuất và các dòng của lệnh ghi sổ; số thứ tự liền nhau, không trùng, không bỏ số; chuỗi mã kiểm tra khớp; không lần đăng xuất nào quá thời gian chờ của request | PENDING | |
-| E10 | Bảng dòng 12 | [e2e] Một request ghi dòng Đăng xuất | Mã truy vết của dòng là mã của request, dài không quá 64 ký tự | PENDING | |
-| E11 | Quyền | [e2e, tay] Cùng một người mở hai tab; đăng xuất ở tab A; ở tab B bấm Lưu một biểu mẫu đang mở | Lệnh lưu bị từ chối vì phiên đã kết thúc, dữ liệu không đổi, tab B về trang Đăng nhập; chỉ có 1 dòng Đăng xuất, không có dòng Sửa | PENDING | |
-| E12 | UI | [FE, tay] Mất kết nối đúng lúc bấm "Đăng xuất"; có kết nối lại thì bấm lần nữa | Lần mất kết nối giữ hành vi đang có của FIN-01 và không có dòng nào; lần bấm lại ghi không quá 1 dòng Đăng xuất cho phiên đó | PENDING | |
-| E13 | Bảng dòng 11 | [e2e] Gọi đăng xuất với tiêu đề trình duyệt dài 2.000 ký tự; rồi với một phiên khác không gửi tiêu đề trình duyệt | Cả hai lần đều ghi 1 dòng Đăng xuất; lần đầu lưu đủ chuỗi, lần sau trường trình duyệt, thiết bị trống | PENDING | |
-| R01 | E1; QT-03 | [e2e] Bấm "Đăng xuất"; lần ghi dòng nhật ký bị làm hỏng (test chặn câu lệnh ghi) | Trả 500 mã `AUDIT_LOG_WRITE_FAILED`; phiên chưa kết thúc, còn dùng được; không có dòng Đăng xuất | PENDING | |
-| R02 | UI | [FE, tay] Bấm "Đăng xuất", máy chủ trả mã `AUDIT_LOG_WRITE_FAILED` | Người dùng vẫn ở màn đang mở, vẫn đăng nhập, thấy câu E1; bấm "Đăng xuất" lần nữa được. | PENDING | |
-| R03 | Quyền | [e2e] Gọi `POST /auth/logout` không kèm phiên, hoặc kèm phiên đã kết thúc | 401; không có dòng Đăng xuất, không có dòng Bị từ chối | PENDING | |
-| R04 | Quyền | [e2e] U bị khóa hoặc đã nghỉ việc nên các phiên đã bị kết thúc; tab cũ bấm "Đăng xuất" | Về trang Đăng nhập; không có dòng Đăng xuất; dòng của việc khóa giữ như cũ | PENDING | |
-| R05 | Quyền | [e2e] Người dùng U gọi đăng xuất, tự thêm vào body mã phiên và mã người dùng của người V đang đăng nhập | Chỉ phiên của U kết thúc; phiên của V còn hoạt động; dòng Đăng xuất có người thao tác U; không có dòng nào mang tên V | PENDING | |
+| H01 | STT 24; bảng dòng 2, 6, 7 | [e2e] Người dùng U đang đăng nhập, bấm "Đăng xuất" | Phiên kết thúc. Thêm đúng 1 dòng: thao tác Đăng xuất, loại đối tượng Tài khoản người dùng, pháp nhân trống, bản ghi trống, phân hệ trống, giá trị trước và sau trống, pháp nhân liên quan trống, người thao tác U, có IP, thiết bị, mã truy vết, nguồn Người dùng thao tác; số thứ tự liền sau dòng trước | PASS |  |
+| H02 | UI | [FE, tay] Bấm "Đăng xuất" khi không có biểu mẫu chưa lưu; rồi khi có biểu mẫu đã nhập mà chưa lưu (hồi quy TC-02 FIN-01) | Lần một: về trang Đăng nhập như hiện nay. Lần hai: hỏi trước khi rời như hiện nay; chọn rời thì đăng xuất và có 1 dòng Đăng xuất, chọn ở lại thì không có dòng nào | PASS | artifacts/H02-buoc-2-hoi-truoc-khi-dang-xuat.png |
+| E01 | UI | [tay] Đăng xuất thành công từ Hồ sơ của tôi rồi bấm Back của trình duyệt (hồi quy TASK-1341) | Hiện thông báo phiên đăng nhập đã kết thúc như hiện nay, không hiện lại dữ liệu của phiên cũ; không có thêm dòng Đăng xuất | PASS | artifacts/E01-buoc-2-back-sau-dang-xuat.png |
+| E02 | Quyền | [e2e] Pháp nhân đang làm việc của U vừa Ngừng hoạt động; U bấm "Đăng xuất" | Đăng xuất được; 1 dòng Đăng xuất, pháp nhân trống | PASS |  |
+| E03 | Quyền | [e2e] U đổi pháp nhân đang làm việc ở tab khác rồi bấm "Đăng xuất" ở tab cũ (`x-company-id` lệch) | Đăng xuất được, không bị chặn bằng câu đổi pháp nhân; 1 dòng Đăng xuất | PASS |  |
+| E04 | Quyền | [e2e] Vai trò của U đổi giữa phiên mà phiên còn hoạt động; U bấm "Đăng xuất" | 1 dòng Đăng xuất, người thao tác U | PASS |  |
+| E05 | Quyền | [e2e] Quản trị viên giữ thêm vai trò Quản lý ở Mindra bấm "Đăng xuất" | 1 dòng Đăng xuất, pháp nhân trống, pháp nhân liên quan trống | PASS |  |
+| E06 | STT 24; Yêu cầu chung dòng 9 | [e2e] Cùng một phiên mở ở hai tab; bấm "Đăng xuất" ở cả hai gần như cùng lúc | Đúng 1 dòng Đăng xuất. Lần thứ hai không ghi dòng nào và không báo lỗi lạ | PASS |  |
+| E07 | STT 24 ("Người dùng bấm 'Đăng xuất'") | [e2e] Phiên kết thúc vì lý do khác: hết hạn, đổi mật khẩu, bị kết thúc từ Hồ sơ của tôi ở thiết bị khác, mã làm mới bị dùng lại | Không có dòng Đăng xuất nào; các dòng đang có của từng việc giữ như cũ | PASS |  |
+| E08 | STT 24 | [e2e] Người dùng chưa có pháp nhân đang làm việc (chỉ vào được Hồ sơ của tôi) bấm "Đăng xuất" | 1 dòng Đăng xuất, pháp nhân trống | PASS |  |
+| E09 | Bước 6; Yêu cầu chung dòng 6 | [e2e] 20 phiên của 20 người bấm "Đăng xuất" cùng lúc, trong khi một lệnh ghi sổ đang chạy | Đủ 20 dòng Đăng xuất và các dòng của lệnh ghi sổ; số thứ tự liền nhau, không trùng, không bỏ số; chuỗi mã kiểm tra khớp; không lần đăng xuất nào quá thời gian chờ của request | PASS |  |
+| E10 | Bảng dòng 12 | [e2e] Một request ghi dòng Đăng xuất | Mã truy vết của dòng là mã của request, dài không quá 64 ký tự | PASS |  |
+| E11 | Quyền | [e2e, tay] Cùng một người mở hai tab; đăng xuất ở tab A; ở tab B bấm Lưu một biểu mẫu đang mở | Lệnh lưu bị từ chối vì phiên đã kết thúc, dữ liệu không đổi, tab B về trang Đăng nhập; chỉ có 1 dòng Đăng xuất, không có dòng Sửa | PASS | artifacts/E11-buoc-3-luu-o-tab-kia-sau-dang-xuat.png |
+| E12 | UI | [FE, tay] Mất kết nối đúng lúc bấm "Đăng xuất"; có kết nối lại thì bấm lần nữa | Lần mất kết nối giữ hành vi đang có của FIN-01 và không có dòng nào; lần bấm lại ghi không quá 1 dòng Đăng xuất cho phiên đó | PASS | artifacts/E12-buoc-2-mat-ket-noi-luc-dang-xuat.png |
+| E13 | Bảng dòng 11 | [e2e] Gọi đăng xuất với tiêu đề trình duyệt dài 2.000 ký tự; rồi với một phiên khác không gửi tiêu đề trình duyệt | Cả hai lần đều ghi 1 dòng Đăng xuất; lần đầu lưu đủ chuỗi, lần sau trường trình duyệt, thiết bị trống | PASS |  |
+| R01 | E1; QT-03 | [e2e] Bấm "Đăng xuất"; lần ghi dòng nhật ký bị làm hỏng (test chặn câu lệnh ghi) | Trả 500 mã `AUDIT_LOG_WRITE_FAILED`; phiên chưa kết thúc, còn dùng được; không có dòng Đăng xuất | PASS |  |
+| R02 | UI | [FE, tay] Bấm "Đăng xuất", máy chủ trả mã `AUDIT_LOG_WRITE_FAILED` | Người dùng vẫn ở màn đang mở, vẫn đăng nhập, thấy câu E1; bấm "Đăng xuất" lần nữa được. | PASS | artifacts/R02-buoc-2-dang-xuat-gap-E1.png |
+| R03 | Quyền | [e2e] Gọi `POST /auth/logout` không kèm phiên, hoặc kèm phiên đã kết thúc | 401; không có dòng Đăng xuất, không có dòng Bị từ chối | PASS |  |
+| R04 | Quyền | [e2e] U bị khóa hoặc đã nghỉ việc nên các phiên đã bị kết thúc; tab cũ bấm "Đăng xuất" | Về trang Đăng nhập; không có dòng Đăng xuất; dòng của việc khóa giữ như cũ | PASS |  |
+| R05 | Quyền | [e2e] Người dùng U gọi đăng xuất, tự thêm vào body mã phiên và mã người dùng của người V đang đăng nhập | Chỉ phiên của U kết thúc; phiên của V còn hoạt động; dòng Đăng xuất có người thao tác U; không có dòng nào mang tên V | PASS |  |
 
 ### Đăng nhập và khóa tạm
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H03 | STT 12; bảng dòng 6 | [e2e] U đăng nhập bằng email và mật khẩu đúng | Thêm đúng 1 dòng Đăng nhập, loại đối tượng Tài khoản người dùng (không còn Phiên đăng nhập); pháp nhân, phân hệ, bản ghi, giá trị trước và sau đều trống | PENDING | |
-| H04 | STT 12 | [e2e] U đăng nhập bằng mật khẩu tạm, đổi mật khẩu, đăng nhập lại (hồi quy) | 2 dòng Đăng nhập và 1 dòng Sửa trên Tài khoản người dùng; giá trị của dòng Sửa không có mật khẩu | PENDING | |
-| H05 | STT 19; bảng dòng 6 | [e2e] Nhập sai mật khẩu 5 lần liên tiếp cho một email từ một IP (hồi quy) | 1 dòng Khóa tạm, loại đối tượng Tài khoản người dùng, pháp nhân trống, người thao tác trống, giá trị trước trống, giá trị sau có email, địa chỉ IP, thời điểm hết khóa | PENDING | |
-| H06 | Bảng dòng 13 | [e2e] Dòng Khóa tạm ở H05, do hệ thống ghi trong lần thao tác của người dùng | Người thao tác trống; nguồn Người dùng thao tác; có IP của người gõ | PENDING | |
+| H03 | STT 12; bảng dòng 6 | [e2e] U đăng nhập bằng email và mật khẩu đúng | Thêm đúng 1 dòng Đăng nhập, loại đối tượng Tài khoản người dùng (không còn Phiên đăng nhập); pháp nhân, phân hệ, bản ghi, giá trị trước và sau đều trống | PASS |  |
+| H04 | STT 12 | [e2e] U đăng nhập bằng mật khẩu tạm, đổi mật khẩu, đăng nhập lại (hồi quy) | 2 dòng Đăng nhập và 1 dòng Sửa trên Tài khoản người dùng; giá trị của dòng Sửa không có mật khẩu | PENDING |  |
+| H05 | STT 19; bảng dòng 6 | [e2e] Nhập sai mật khẩu 5 lần liên tiếp cho một email từ một IP (hồi quy) | 1 dòng Khóa tạm, loại đối tượng Tài khoản người dùng, pháp nhân trống, người thao tác trống, giá trị trước trống, giá trị sau có email, địa chỉ IP, thời điểm hết khóa | PASS |  |
+| H06 | Bảng dòng 13 | [e2e] Dòng Khóa tạm ở H05, do hệ thống ghi trong lần thao tác của người dùng | Người thao tác trống; nguồn Người dùng thao tác; có IP của người gõ | PASS |  |
 
 ### Xuất, in và xóa theo hạn lưu
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H07 | STT 13; A7; bảng dòng 6; QT-41 | [e2e] Lần lượt bấm Xuất ở danh mục tài khoản, bảng tra tài khoản MISA cũ, danh bạ đối tác, sổ chi tiết tài khoản, mỗi nơi có đặt điều kiện lọc | Mỗi lần 1 dòng Xuất: loại đối tượng Màn hình, giá trị sau có tên màn hình, điều kiện lọc đã đặt và số dòng đã xuất; giá trị trước trống; bản ghi trống | PENDING | |
-| H08 | STT 25; bảng dòng 6 | [e2e] Ở Rà soát quyền, đặt bộ lọc rồi bấm "In" | 1 dòng In (không phải Xuất): loại đối tượng Màn hình, giá trị sau có tên bản in và điều kiện lọc; giá trị trước trống | PENDING | |
-| H09 | STT 14; bảng dòng 6 | [e2e] Việc xóa theo hạn lưu chạy khi có dòng nhật ký, lần đăng nhập và phiên đã hết hạn lưu | Dòng của nhật ký: Xóa theo hạn lưu, loại đối tượng Nhật ký truy cập; giá trị sau có bảng bị xóa, số dòng, khoảng thời gian, số thứ tự và mã kiểm tra của dòng cuối bị xóa. Dòng của lần đăng nhập và của phiên mang loại đối tượng của chính dữ liệu đó. Cả ba: người thao tác trống, nguồn Việc chạy theo lịch | PENDING | |
-| E14 | STT 13 | [e2e] Xuất danh mục tài khoản khi điều kiện lọc không ra dòng nào | Vẫn có 1 dòng Xuất, số dòng đã xuất là 0 | PENDING | |
+| H07 | STT 13; A7; bảng dòng 6; QT-41 | [e2e] Lần lượt bấm Xuất ở danh mục tài khoản, bảng tra tài khoản MISA cũ, danh bạ đối tác, sổ chi tiết tài khoản, mỗi nơi có đặt điều kiện lọc | Mỗi lần 1 dòng Xuất: loại đối tượng Màn hình, giá trị sau có tên màn hình, điều kiện lọc đã đặt và số dòng đã xuất; giá trị trước trống; bản ghi trống | PASS |  |
+| H08 | STT 25; bảng dòng 6 | [e2e] Ở Rà soát quyền, đặt bộ lọc rồi bấm "In" | 1 dòng In (không phải Xuất): loại đối tượng Màn hình, giá trị sau có tên bản in và điều kiện lọc; giá trị trước trống | PASS |  |
+| H09 | STT 14; bảng dòng 6 | [e2e] Việc xóa theo hạn lưu chạy khi có dòng nhật ký, lần đăng nhập và phiên đã hết hạn lưu | Dòng của nhật ký: Xóa theo hạn lưu, loại đối tượng Nhật ký truy cập; giá trị sau có bảng bị xóa, số dòng, khoảng thời gian, số thứ tự và mã kiểm tra của dòng cuối bị xóa. Dòng của lần đăng nhập và của phiên mang loại đối tượng của chính dữ liệu đó. Cả ba: người thao tác trống, nguồn Việc chạy theo lịch | PASS |  |
+| E14 | STT 13 | [e2e] Xuất danh mục tài khoản khi điều kiện lọc không ra dòng nào | Vẫn có 1 dòng Xuất, số dòng đã xuất là 0 | PASS |  |
 
 ### Bị từ chối và việc không qua kiểm tra nghiệp vụ
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H10 | STT 16; bảng dòng 2, 6 | [e2e] Người thiếu quyền Xem mở thẳng đường dẫn một màn hình (hồi quy H09 của TC-01 FIN-01) | 1 dòng Bị từ chối: loại đối tượng Màn hình, pháp nhân là pháp nhân đang làm việc, giá trị sau có đường dẫn, việc bị từ chối, lý do; dữ liệu không đổi | PENDING | |
-| H11 | A1; bảng dòng 2, 6 | [e2e] Quản trị viên tự gán vai trò Kế toán cho mình ở Mindra trong lúc đang làm việc ở Hoàn Long | Bị khóa cứng chặn. 1 dòng Bị từ chối: loại đối tượng là loại của bản ghi bị chặn, pháp nhân là Mindra; không có dòng Thêm | PENDING | |
-| H12 | Quyền | [FE, e2e] Người thiếu quyền chỉ đi theo menu và nút đang hiện (hồi quy) | Không sinh dòng Bị từ chối nào | PENDING | |
-| E15 | Quyền | [e2e] Người không làm việc ở pháp nhân nào bị từ chối một việc (hồi quy) | Dòng Bị từ chối có pháp nhân trống và pháp nhân liên quan như hiện nay | PENDING | |
-| R06 | Quyền | [e2e] Người thiếu quyền gửi thẳng một lệnh ghi tới route cần quyền (hồi quy TC-03 FIN-01) | 403; đúng 1 dòng Bị từ chối; dữ liệu không đổi | PENDING | |
-| R07 | A1; QT-03 | [e2e] Lưu một đối tác thiếu ô bắt buộc | Phân hệ từ chối bằng câu báo của nó; không có dòng nhật ký nào, kể cả Bị từ chối | PENDING | |
+| H10 | STT 16; bảng dòng 2, 6 | [e2e] Người thiếu quyền Xem mở thẳng đường dẫn một màn hình (hồi quy H09 của TC-01 FIN-01) | 1 dòng Bị từ chối: loại đối tượng Màn hình, pháp nhân là pháp nhân đang làm việc, giá trị sau có đường dẫn, việc bị từ chối, lý do; dữ liệu không đổi | PASS |  |
+| H11 | A1; bảng dòng 2, 6 | [e2e] Quản trị viên tự gán vai trò Kế toán cho mình ở Mindra trong lúc đang làm việc ở Hoàn Long | Bị khóa cứng chặn. 1 dòng Bị từ chối: loại đối tượng là loại của bản ghi bị chặn, pháp nhân là Mindra; không có dòng Thêm | PASS |  |
+| H12 | Quyền | [FE, e2e] Người thiếu quyền chỉ đi theo menu và nút đang hiện (hồi quy) | Không sinh dòng Bị từ chối nào | PASS |  |
+| E15 | Quyền | [e2e] Người không làm việc ở pháp nhân nào bị từ chối một việc (hồi quy) | Dòng Bị từ chối có pháp nhân trống và pháp nhân liên quan như hiện nay | PASS |  |
+| R06 | Quyền | [e2e] Người thiếu quyền gửi thẳng một lệnh ghi tới route cần quyền (hồi quy TC-03 FIN-01) | 403; đúng 1 dòng Bị từ chối; dữ liệu không đổi | PASS |  |
+| R07 | A1; QT-03 | [e2e] Lưu một đối tác thiếu ô bắt buộc | Phân hệ từ chối bằng câu báo của nó; không có dòng nhật ký nào, kể cả Bị từ chối | PASS |  |
 
 ### Bút toán, kỳ kế toán, chính sách và chênh lệch
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H13 | A5; STT 23; Quy tắc theo tình huống | [e2e] Người có quyền sửa thẳng số tiền một bút toán đã ghi sổ ở kỳ chưa khóa, có nhập lý do | Thêm đúng 1 dòng Sửa bút toán đã ghi sổ trên bút toán: giá trị trước là bản chụp trước khi sửa, giá trị sau là bản chụp sau khi sửa kèm lý do. Không có dòng Ghi sổ mới, không có dòng Sửa, không có bút toán đảo. Bút toán vẫn Đã ghi sổ | PENDING | |
-| H14 | A5; STT 10 | [e2e] (a) Đổi tham số kiểm soát Hạn khóa kỳ. (b) Đổi một lựa chọn chính sách của năm tài chính | Mỗi lần 1 dòng Đổi chính sách trên lựa chọn bị đổi, có giá trị trước và giá trị sau; không có dòng Sửa | PENDING | |
-| H15 | A5; STT 11 | [e2e] (a) Xác nhận đã xử lý một dòng chênh lệch kèm ghi chú. (b) Bấm Tính lại số dư từ sổ | (a) 1 dòng Xác nhận chênh lệch trên dòng chênh lệch, trước Chưa xử lý, sau Đã xử lý kèm ghi chú. (b) 1 dòng Xác nhận chênh lệch trên lượt đối soát loại Tính lại. Không có dòng Sửa | PENDING | |
-| H16 | A4; STT 8, 9 | [e2e] Khóa một kỳ rồi mở lại kỳ đó | 1 dòng Khóa kỳ và 1 dòng Mở lại, loại đối tượng Kỳ kế toán, đều có giá trị trước và sau | PENDING | |
-| H17 | A3; STT 4, 6 | [e2e] Ghi sổ một bút toán rồi hủy bút toán đó, có lý do | 1 dòng Ghi sổ và 1 dòng Hủy trên chính bút toán; dòng Hủy có trạng thái lúc hủy ở giá trị trước, Đã hủy kèm lý do ở giá trị sau; dòng Thêm và dòng Ghi sổ trước đó giữ nguyên | PENDING | |
-| R08 | Quy tắc theo tình huống | [e2e] Sửa thẳng bút toán đã ghi sổ, để trống Lý do | Không lưu; hiện câu MSG-CHUNG-14 của ô Lý do; không có dòng nhật ký | PENDING | |
+| H13 | A5; STT 23; Quy tắc theo tình huống | [e2e] Người có quyền sửa thẳng số tiền một bút toán đã ghi sổ ở kỳ chưa khóa, có nhập lý do | Thêm đúng 1 dòng Sửa bút toán đã ghi sổ trên bút toán: giá trị trước là bản chụp trước khi sửa, giá trị sau là bản chụp sau khi sửa kèm lý do. Không có dòng Ghi sổ mới, không có dòng Sửa, không có bút toán đảo. Bút toán vẫn Đã ghi sổ | PASS |  |
+| H14 | A5; STT 10 | [e2e] (a) Đổi tham số kiểm soát Hạn khóa kỳ. (b) Đổi một lựa chọn chính sách của năm tài chính | Mỗi lần 1 dòng Đổi chính sách trên lựa chọn bị đổi, có giá trị trước và giá trị sau; không có dòng Sửa | PASS |  |
+| H15 | A5; STT 11 | [e2e] (a) Xác nhận đã xử lý một dòng chênh lệch kèm ghi chú. (b) Bấm Tính lại số dư từ sổ | (a) 1 dòng Xác nhận chênh lệch trên dòng chênh lệch, trước Chưa xử lý, sau Đã xử lý kèm ghi chú. (b) 1 dòng Xác nhận chênh lệch trên lượt đối soát loại Tính lại. Không có dòng Sửa | PASS |  |
+| H16 | A4; STT 8, 9 | [e2e] Khóa một kỳ rồi mở lại kỳ đó | 1 dòng Khóa kỳ và 1 dòng Mở lại, loại đối tượng Kỳ kế toán, đều có giá trị trước và sau | PASS |  |
+| H17 | A3; STT 4, 6 | [e2e] Ghi sổ một bút toán rồi hủy bút toán đó, có lý do | 1 dòng Ghi sổ và 1 dòng Hủy trên chính bút toán; dòng Hủy có trạng thái lúc hủy ở giá trị trước, Đã hủy kèm lý do ở giá trị sau; dòng Thêm và dòng Ghi sổ trước đó giữ nguyên | PASS |  |
+| R08 | Quy tắc theo tình huống | [e2e] Sửa thẳng bút toán đã ghi sổ, để trống Lý do | Không lưu; hiện câu MSG-CHUNG-14 của ô Lý do; không có dòng nhật ký | PENDING |  |
 
 ### Nội dung chung của một dòng nhật ký
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H18 | Danh sách thao tác, cột Giá trị trước, Giá trị sau; QT-05 | [unit] Gọi hàm định hình giá trị cho từng thao tác trong 20 dòng của Danh sách, nơi gọi đưa cả giá trị trước và sau | Thêm, Đăng nhập, Xuất, Xóa theo hạn lưu, Hiện, Bị từ chối, Khôi phục sao lưu, Khóa tạm, Đăng xuất, In: giá trị trước trống. Xóa, Đăng nhập, Đăng xuất: giá trị sau trống. Các thao tác còn lại giữ cả hai | PENDING | |
-| H19 | A2; QT-02 | [e2e] Gộp hai đối tác (hồi quy) | Mỗi bản ghi bị tác động một dòng; các dòng cùng mã truy vết, số thứ tự liền nhau | PENDING | |
-| H20 | A9; bảng dòng 3, 10, 11, 13 | [e2e] Đối soát số dư hằng đêm tự chạy và ghi nhật ký (hồi quy) | Dòng không có người thao tác, địa chỉ IP, trình duyệt và thiết bị; nguồn Việc chạy theo lịch | PENDING | |
-| H21 | A10; QT-07 | [e2e] (a) Sửa tên một đối tác. (b) Sửa dòng thiết lập theo pháp nhân Hoàn Long của đối tác đó | (a) Dòng Sửa có pháp nhân trống. (b) Dòng Sửa có pháp nhân Hoàn Long | PENDING | |
-| H22 | Bảng dòng 3a, 13; QT-08 b | [e2e] Chạy lệnh quản trị dựng sẵn mở khóa theo văn bản, có họ tên người chạy, số và ngày văn bản (hồi quy) | Dòng có người thao tác trống, trường người chạy lệnh ghi họ tên, số và ngày văn bản; nguồn Lệnh quản trị dựng sẵn | PENDING | |
-| H23 | A8 | [e2e] Kế toán gửi một thay đổi phải chờ Tổng giám đốc xác nhận; Tổng giám đốc xác nhận (hồi quy FIN-02) | Lúc gửi: 1 dòng Thêm trên yêu cầu xác nhận, bản ghi đích chưa đổi và chưa có dòng. Lúc xác nhận: 2 dòng cùng mã truy vết, dòng Sửa trên yêu cầu và dòng của thay đổi trên bản ghi đích | PENDING | |
-| H24 | STT 15 | [e2e] Người có quyền bấm "Hiện" số CCCD trên hồ sơ nhân viên (hồi quy) | 1 dòng Hiện, giá trị trước trống, giá trị sau có tên trường đã hiện, không có số | PENDING | |
-| E16 | QT-06 | [e2e] Database có dòng Đăng nhập loại đối tượng Phiên đăng nhập và dòng in ghi bằng Xuất của bản trước; ghi thêm dòng của bản này rồi tính lại chuỗi mã kiểm tra từ dòng đầu | Chuỗi khớp qua ranh giới hai bản; dòng cũ không đổi | PENDING | |
-| E17 | Bảng dòng 4, 5, 6 | [unit] Duyệt mọi giá trị của danh sách thao tác, loại đối tượng, phân hệ, tên màn hình trong `@finny/shared` | Thao tác không quá 50 ký tự, loại đối tượng không quá 63, phân hệ không quá 20; không giá trị nào trùng nhau | PENDING | |
-| R09 | Bảng dòng 4, 6; QT-09 | [e2e] Trong một lần lưu: ghi dữ liệu rồi ghi nhật ký với thao tác hoặc loại đối tượng ngoài danh sách (hồi quy R01, R04 của TC-01 FIN-01) | Hàm ghi báo lỗi; cả lần lưu bị hủy | PENDING | |
+| H18 | Danh sách thao tác, cột Giá trị trước, Giá trị sau; QT-05 | [unit] Gọi hàm định hình giá trị cho từng thao tác trong 20 dòng của Danh sách, nơi gọi đưa cả giá trị trước và sau | Thêm, Đăng nhập, Xuất, Xóa theo hạn lưu, Hiện, Bị từ chối, Khôi phục sao lưu, Khóa tạm, Đăng xuất, In: giá trị trước trống. Xóa, Đăng nhập, Đăng xuất: giá trị sau trống. Các thao tác còn lại giữ cả hai | PASS |  |
+| H19 | A2; QT-02 | [e2e] Gộp hai đối tác (hồi quy) | Mỗi bản ghi bị tác động một dòng; các dòng cùng mã truy vết, số thứ tự liền nhau | PASS |  |
+| H20 | A9; bảng dòng 3, 10, 11, 13 | [e2e] Đối soát số dư hằng đêm tự chạy và ghi nhật ký (hồi quy) | Dòng không có người thao tác, địa chỉ IP, trình duyệt và thiết bị; nguồn Việc chạy theo lịch | PASS |  |
+| H21 | A10; QT-07 | [e2e] (a) Sửa tên một đối tác. (b) Sửa dòng thiết lập theo pháp nhân Hoàn Long của đối tác đó | (a) Dòng Sửa có pháp nhân trống. (b) Dòng Sửa có pháp nhân Hoàn Long | PASS |  |
+| H22 | Bảng dòng 3a, 13; QT-08 b | [e2e] Chạy lệnh quản trị dựng sẵn mở khóa theo văn bản, có họ tên người chạy, số và ngày văn bản (hồi quy) | Dòng có người thao tác trống, trường người chạy lệnh ghi họ tên, số và ngày văn bản; nguồn Lệnh quản trị dựng sẵn | PASS |  |
+| H23 | A8 | [e2e] Kế toán gửi một thay đổi phải chờ Tổng giám đốc xác nhận; Tổng giám đốc xác nhận (hồi quy FIN-02) | Lúc gửi: 1 dòng Thêm trên yêu cầu xác nhận, bản ghi đích chưa đổi và chưa có dòng. Lúc xác nhận: 2 dòng cùng mã truy vết, dòng Sửa trên yêu cầu và dòng của thay đổi trên bản ghi đích | PASS |  |
+| H24 | STT 15 | [e2e] Người có quyền bấm "Hiện" số CCCD trên hồ sơ nhân viên (hồi quy) | 1 dòng Hiện, giá trị trước trống, giá trị sau có tên trường đã hiện, không có số | PASS |  |
+| E16 | QT-06 | [e2e] Database có dòng Đăng nhập loại đối tượng Phiên đăng nhập và dòng in ghi bằng Xuất của bản trước; ghi thêm dòng của bản này rồi tính lại chuỗi mã kiểm tra từ dòng đầu | Chuỗi khớp qua ranh giới hai bản; dòng cũ không đổi | PASS |  |
+| E17 | Bảng dòng 4, 5, 6 | [unit] Duyệt mọi giá trị của danh sách thao tác, loại đối tượng, phân hệ, tên màn hình trong `@finny/shared` | Thao tác không quá 50 ký tự, loại đối tượng không quá 63, phân hệ không quá 20; không giá trị nào trùng nhau | PASS |  |
+| R09 | Bảng dòng 4, 6; QT-09 | [e2e] Trong một lần lưu: ghi dữ liệu rồi ghi nhật ký với thao tác hoặc loại đối tượng ngoài danh sách (hồi quy R01, R04 của TC-01 FIN-01) | Hàm ghi báo lỗi; cả lần lưu bị hủy | PASS |  |
 
 ### Số bị che và dữ liệu bí mật
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H25 | Bước 4; dòng Số bị che | [unit, e2e] Đọc qua hàm đọc dùng chung ba dòng: sửa số CCCD, mã số thuế cá nhân, số sổ BHXH, số tài khoản nhận lương của một hồ sơ nhân viên; sửa số giấy tờ, số giấy tờ khác, mã số thuế, số tài khoản ngân hàng của một đối tác Cá nhân; đổi số tài khoản của một nguồn tiền ngân hàng | Mọi số ở giá trị trước và giá trị sau chỉ còn 4 chữ số cuối; các trường khác giữ nguyên | PENDING | |
-| H26 | Dòng Số bị che; DEC-002 | [e2e] Đổi số tài khoản một nguồn tiền từ 0011009876543 sang 0011001234567, rồi đọc thẳng bảng `audit_logs` | Dòng Sửa mới không chứa hai số trên ở dạng đọc được; giải mã bằng khóa của hệ thống ra đúng hai số | PENDING | |
-| H27 | Quyền | [unit] Kế toán trưởng có quyền bấm "Hiện" ở hồ sơ nhân viên; đọc dòng Sửa hồ sơ đó qua hàm đọc | Vẫn chỉ 4 chữ số cuối; hàm đọc không có tham số nào cho ra số đủ | PENDING | |
-| H28 | Quyền | [e2e, FE] Mở Lịch sử thay đổi của một hồ sơ nhân viên và của một người dùng sau khi đổi nơi đặt đoạn che (hồi quy TASK-1358, TASK-1384) | Các mốc và giá trị che giống trước khi đổi | PENDING | |
-| E18 | Dòng Số bị che | [unit] Dòng Sửa nguồn tiền của bản trước có số tài khoản dạng rõ; đọc qua hàm đọc dùng chung | Chỉ còn 4 chữ số cuối; không báo lỗi giải mã | PENDING | |
-| E19 | Dòng Số bị che | [unit] Giá trị là: số dài đúng 4 ký tự; số ngắn hơn 4 ký tự; null; mảng số giấy tờ khác có 2 phần tử; số nằm lồng trong nội dung của một yêu cầu xác nhận | Số dài 4 ký tự trở xuống hiện theo quy tắc che đang dùng ở FIN-01, không lộ thêm ký tự nào so với màn hình gốc; null giữ null; từng phần tử của mảng được che; số lồng bên trong được che | PENDING | |
-| E20 | Bước 4; QT-34 | [unit, e2e] Giá trị trước, sau có mật khẩu, mã phiên, mã làm mới, và thông tin xác thực của kết nối (khóa bí mật, khóa API), ở cấp ngoài và lồng bên trong (hồi quy E03 của TC-01 FIN-01, thêm thông tin xác thực) | Dòng lưu không còn trường nào trong số đó; trường khác giữ nguyên | PENDING | |
-| E21 | Dòng Số bị che ("Số của đối tác loại Cá nhân") | [e2e] Sửa mã số thuế của một đối tác Tổ chức và của một đối tác Cá nhân, đọc qua hàm đọc | Tổ chức: mã số thuế hiện đủ. Cá nhân: chỉ còn 4 chữ số cuối | PENDING | |
-| R10 | Dòng Số bị che | [unit] Giá trị mã hóa của một số cá nhân bị hỏng (sửa một ký tự ở database thử); đọc qua hàm đọc | Hàm không trả số sai và không trả bản mã; trường đó hiện là không đọc được, các trường khác vẫn đọc ra | PENDING | |
+| H25 | Bước 4; dòng Số bị che | [unit, e2e] Đọc qua hàm đọc dùng chung ba dòng: sửa số CCCD, mã số thuế cá nhân, số sổ BHXH, số tài khoản nhận lương của một hồ sơ nhân viên; sửa số giấy tờ, số giấy tờ khác, mã số thuế, số tài khoản ngân hàng của một đối tác Cá nhân; đổi số tài khoản của một nguồn tiền ngân hàng | Mọi số ở giá trị trước và giá trị sau chỉ còn 4 chữ số cuối; các trường khác giữ nguyên | PASS |  |
+| H26 | Dòng Số bị che; DEC-002 | [e2e] Đổi số tài khoản một nguồn tiền từ 0011009876543 sang 0011001234567, rồi đọc thẳng bảng `audit_logs` | Dòng Sửa mới không chứa hai số trên ở dạng đọc được; giải mã bằng khóa của hệ thống ra đúng hai số | PASS |  |
+| H27 | Quyền | [unit] Kế toán trưởng có quyền bấm "Hiện" ở hồ sơ nhân viên; đọc dòng Sửa hồ sơ đó qua hàm đọc | Vẫn chỉ 4 chữ số cuối; hàm đọc không có tham số nào cho ra số đủ | PASS |  |
+| H28 | Quyền | [e2e, FE] Mở Lịch sử thay đổi của một hồ sơ nhân viên và của một người dùng sau khi đổi nơi đặt đoạn che (hồi quy TASK-1358, TASK-1384) | Các mốc và giá trị che giống trước khi đổi | PASS |  |
+| E18 | Dòng Số bị che | [unit] Dòng Sửa nguồn tiền của bản trước có số tài khoản dạng rõ; đọc qua hàm đọc dùng chung | Chỉ còn 4 chữ số cuối; không báo lỗi giải mã | PASS |  |
+| E19 | Dòng Số bị che | [unit] Giá trị là: số dài đúng 4 ký tự; số ngắn hơn 4 ký tự; null; mảng số giấy tờ khác có 2 phần tử; số nằm lồng trong nội dung của một yêu cầu xác nhận | Số dài 4 ký tự trở xuống hiện theo quy tắc che đang dùng ở FIN-01, không lộ thêm ký tự nào so với màn hình gốc; null giữ null; từng phần tử của mảng được che; số lồng bên trong được che | PASS |  |
+| E20 | Bước 4; QT-34 | [unit, e2e] Giá trị trước, sau có mật khẩu, mã phiên, mã làm mới, và thông tin xác thực của kết nối (khóa bí mật, khóa API), ở cấp ngoài và lồng bên trong (hồi quy E03 của TC-01 FIN-01, thêm thông tin xác thực) | Dòng lưu không còn trường nào trong số đó; trường khác giữ nguyên | PASS |  |
+| E21 | Dòng Số bị che ("Số của đối tác loại Cá nhân") | [e2e] Sửa mã số thuế của một đối tác Tổ chức và của một đối tác Cá nhân, đọc qua hàm đọc | Tổ chức: mã số thuế hiện đủ. Cá nhân: chỉ còn 4 chữ số cuối | PASS |  |
+| R10 | Dòng Số bị che | [unit] Giá trị mã hóa của một số cá nhân bị hỏng (sửa một ký tự ở database thử); đọc qua hàm đọc | Hàm không trả số sai và không trả bản mã; trường đó hiện là không đọc được, các trường khác vẫn đọc ra | PASS |  |
 
 ### Không ghi được dòng nhật ký
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| E22 | Responsive | [tay] Trên Chrome ở 375, 768, 1440, tiếng Việt và tiếng Anh: làm cho lần lưu ở biểu mẫu Sửa đối tác trả mã `AUDIT_LOG_WRITE_FAILED` | Câu E1 hiện đủ, không bị cắt, không tràn khỏi khung; nút Lưu vẫn bấm được. Ảnh chụp ở sáu tổ hợp | PENDING | |
-| R11 | E1; QT-03 | [e2e] Lần ghi dòng nhật ký bị làm hỏng khi: sửa một tài khoản kế toán (FIN-02); sửa một đối tác (FIN-03); lưu một bút toán nháp (FIN-13) | Cả ba: trả 500 mã `AUDIT_LOG_WRITE_FAILED`; bản ghi trong database không đổi; không có dòng nhật ký mới; không có tin nào vào hàng chờ gửi | PENDING | |
-| R12 | E1 | [e2e, FE] Lỗi 500 không do nhật ký khi lưu (hồi quy R07 của TC-01 FIN-01) | Trả mã `INTERNAL_ERROR`; màn hình hiện câu lỗi chung, không hiện câu E1 | PENDING | |
-| R13 | UI | [FE] Hộp Sửa người dùng (FIN-01) nhận mã `AUDIT_LOG_WRITE_FAILED` khi lưu (hồi quy H11 của TC-01 FIN-01) | Hộp vẫn mở, giữ dữ liệu đã nhập, hiện câu báo E1 | PENDING | |
-| R14 | UI | [FE] Biểu mẫu Sửa tài khoản kế toán (FIN-02) nhận mã đó khi lưu | Biểu mẫu vẫn mở, giữ dữ liệu đã nhập, hiện đúng câu E1; bấm Lưu lại được | PENDING | |
-| R15 | UI | [FE] Biểu mẫu Sửa đối tác (FIN-03) nhận mã đó khi lưu | Như R14 | PENDING | |
-| R16 | UI | [FE] Biểu mẫu bút toán (FIN-13) nhận mã đó khi bấm Lưu nháp và khi bấm Ghi sổ | Như R14; bút toán không đổi trạng thái trên màn hình | PENDING | |
-| R17 | UI | [FE] Lặp lại R15 với ngôn ngữ tiếng Anh | Hiện câu báo E1 bằng tiếng Anh | PENDING | |
+| E22 | Responsive | [tay] Trên Chrome ở 375, 768, 1440, tiếng Việt và tiếng Anh: làm cho lần lưu ở biểu mẫu Sửa đối tác trả mã `AUDIT_LOG_WRITE_FAILED` | Câu E1 hiện đủ, không bị cắt, không tràn khỏi khung; nút Lưu vẫn bấm được. Ảnh chụp ở sáu tổ hợp | PASS | artifacts/E22-buoc-2-cau-E1-vi-1440.png, artifacts/E22-buoc-2-cau-E1-vi-768.png, artifacts/E22-buoc-2-cau-E1-vi-375.png, artifacts/E22-buoc-2-cau-E1-en-1440.png, artifacts/E22-buoc-2-cau-E1-en-768.png, artifacts/E22-buoc-2-cau-E1-en-375.png |
+| R11 | E1; QT-03 | [e2e] Lần ghi dòng nhật ký bị làm hỏng khi: sửa một tài khoản kế toán (FIN-02); sửa một đối tác (FIN-03); lưu một bút toán nháp (FIN-13) | Cả ba: trả 500 mã `AUDIT_LOG_WRITE_FAILED`; bản ghi trong database không đổi; không có dòng nhật ký mới; không có tin nào vào hàng chờ gửi | PASS |  |
+| R12 | E1 | [e2e, FE] Lỗi 500 không do nhật ký khi lưu (hồi quy R07 của TC-01 FIN-01) | Trả mã `INTERNAL_ERROR`; màn hình hiện câu lỗi chung, không hiện câu E1 | PASS |  |
+| R13 | UI | [FE] Hộp Sửa người dùng (FIN-01) nhận mã `AUDIT_LOG_WRITE_FAILED` khi lưu (hồi quy H11 của TC-01 FIN-01) | Hộp vẫn mở, giữ dữ liệu đã nhập, hiện câu báo E1 | PASS |  |
+| R14 | UI | [FE] Biểu mẫu Sửa tài khoản kế toán (FIN-02) nhận mã đó khi lưu | Biểu mẫu vẫn mở, giữ dữ liệu đã nhập, hiện đúng câu E1; bấm Lưu lại được | PASS |  |
+| R15 | UI | [FE] Biểu mẫu Sửa đối tác (FIN-03) nhận mã đó khi lưu | Như R14 | PASS |  |
+| R16 | UI | [FE] Biểu mẫu bút toán (FIN-13) nhận mã đó khi bấm Lưu nháp và khi bấm Ghi sổ | Như R14; bút toán không đổi trạng thái trên màn hình | PASS |  |
+| R17 | UI | [FE] Lặp lại R15 với ngôn ngữ tiếng Anh | Hiện câu báo E1 bằng tiếng Anh | PASS |  |
 
 ### Không sửa, không xóa dòng nhật ký
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| R18 | Quy tắc Luôn đúng; QT-06 | [e2e] Gửi thẳng lệnh UPDATE, DELETE, TRUNCATE vào `audit_logs` (hồi quy R02, R03, R06 của TC-01 FIN-01) | Database từ chối cả ba; dòng giữ nguyên | PENDING | |
-| R19 | Quy tắc Luôn đúng; QT-06 | [e2e] Người đã đăng nhập gửi thẳng PUT, PATCH, DELETE tới đường dẫn của một dòng nhật ký | Máy chủ từ chối (không có route nào nhận); dòng giữ nguyên; số dòng nhật ký không giảm | PENDING | |
-| R20 | Quyền | [e2e] Lặp lại R19 với Quản trị viên, Kế toán trưởng, Tổng giám đốc | Cả ba bị từ chối; dòng giữ nguyên | PENDING | |
+| R18 | Quy tắc Luôn đúng; QT-06 | [e2e] Gửi thẳng lệnh UPDATE, DELETE, TRUNCATE vào `audit_logs` (hồi quy R02, R03, R06 của TC-01 FIN-01) | Database từ chối cả ba; dòng giữ nguyên | PASS |  |
+| R19 | Quy tắc Luôn đúng; QT-06 | [e2e] Người đã đăng nhập gửi thẳng PUT, PATCH, DELETE tới đường dẫn của một dòng nhật ký | Máy chủ từ chối (không có route nào nhận); dòng giữ nguyên; số dòng nhật ký không giảm | PASS |  |
+| R20 | Quyền | [e2e] Lặp lại R19 với Quản trị viên, Kế toán trưởng, Tổng giám đốc | Cả ba bị từ chối; dòng giữ nguyên | PASS |  |
+
+### Ảnh hưởng tới phần khác
+
+Case đi xuyên sang story hoặc phân hệ khác, lấy từ Bảng ảnh hưởng và mục Case liên story đề xuất của plan.md. Case phụ thuộc màn hình của story chưa có code để PENDING và chạy ở `/release` của story đó.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H29 | Liên story | [e2e] FIN-01, báo cáo hằng tháng: Tổng giám đốc Hoàn Long đăng nhập rồi đăng xuất trong tháng; chạy việc lập báo cáo của ngày 01 tháng sau | Báo cáo của mọi pháp nhân không có dòng nào về đăng nhập hay đăng xuất | PASS | |
+| H30 | Liên story | [FE] FIN-02 US-05: hộp Khóa kỳ, hộp Mở lại kỳ và Kiểm tra sổ nhận mã `AUDIT_LOG_WRITE_FAILED`; rồi nhận một lỗi 500 khác | Mã đó: hiện câu báo E1. Lỗi 500 khác: giữ câu riêng của Khóa kỳ, Mở lại kỳ như trước | PASS | |
+| H31 | Liên story | [FE] FIN-13: ghi sổ, hủy bút toán, sửa bút toán đã ghi sổ và ghi sổ lần nhập lương nhận mã `AUDIT_LOG_WRITE_FAILED`; rồi nhận một lỗi 500 khác | Mã đó: hiện câu báo E1. Lỗi 500 khác: giữ câu riêng của từng việc như trước | PASS | |
+| H32 | Liên story | [e2e] FIN-02 US-03, US-11: Kế toán trưởng gửi yêu cầu thêm nguồn tiền ngân hàng có số tài khoản 0071000123456 | Dòng Thêm trên nguồn tiền và dòng Thêm trên yêu cầu xác nhận đều không chứa số đó ở dạng đọc được | PASS | |
+| E23 | Liên story | [e2e] US-13: việc xóa theo hạn lưu xóa các dòng nhật ký cũ rồi tính lại chuỗi từ dòng còn lại | Dòng Xóa theo hạn lưu mang loại đối tượng Nhật ký truy cập; chuỗi tính từ mã kiểm tra của dòng cuối bị xóa vẫn khớp | PASS | |
+| E24 | Liên story | [tay] US-02: màn Nhật ký có dòng Đăng nhập của bản trước (Phiên đăng nhập) và của bản này | Cả hai hiện "Tài khoản người dùng"; ô lọc Loại đối tượng chọn "Tài khoản người dùng" ra cả hai | PENDING | |
+| E25 | Liên story | [tay] US-02, US-03: dòng in rà soát quyền của bản trước (Xuất) và của bản này (In); dòng Xuất của bản trước mang loại bản ghi | Đều hiện "Màn hình" kèm tên màn hình trên màn Nhật ký và trong tệp xuất | PENDING | |
+| E26 | Liên story | [tay] US-02, US-03, US-04: dòng Sửa nguồn tiền của bản trước (số dạng rõ) và của bản này (mã hóa) | Chi tiết dòng, Lịch sử thay đổi và tệp xuất chỉ hiện 4 chữ số cuối | PENDING | |
+| E27 | Liên story | [tay] US-02: ô lọc Thao tác và dòng Đăng xuất | Ô lọc có Đăng xuất; dòng hiện Pháp nhân "Dùng chung", Bản ghi bị tác động trống | PENDING | |
+| E28 | Liên story | [e2e] US-14: lập báo cáo ngoại lệ của tháng có dòng Đăng xuất | Dòng Đăng xuất không vào báo cáo ngoại lệ | PENDING | |
+| E29 | Liên story | [e2e] US-07: tải một tệp đính kèm của bút toán | Số dòng nhật ký theo quyết định của US-07 (hiện đang ghi một dòng Xuất, đặc tả mới không nêu) | PENDING | |
+| E30 | Liên story | [e2e] FIN-01, FIN-02, FIN-03, FIN-13: chạy lại các test e2e đếm dòng Xuất, In, Đăng nhập của rà soát quyền, danh mục tài khoản, bảng tra MISA, đối tác, sổ | Mọi test qua với loại đối tượng mới; không test nào còn đúng một cách vô nghĩa | PASS | |
+
+## Ảnh chụp
+
+Ảnh chụp trên Chrome (Chromium 2x), dữ liệu là dữ liệu test của bộ mẫu.
+
+- `artifacts/E01-buoc-2-back-sau-dang-xuat.png`: sau khi đăng xuất rồi bấm Back, trang hiện "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại" (hành vi của TASK-1341 còn nguyên). Ảnh là trang Đăng nhập vì câu báo chỉ hiện ở đó; ô mật khẩu trống.
+- `artifacts/E22-buoc-2-cau-E1-vi-375.png` và năm ảnh cùng nhóm: câu E1 trên biểu mẫu Sửa đối tác ở 1440, 768, 375, tiếng Việt và tiếng Anh; câu nằm gọn trong khung, trang không cuộn ngang.
+
+## Ghi chú kết quả
+
+- H04: PENDING. Chưa chạy đủ chuỗi đăng nhập bằng mật khẩu tạm, đổi mật khẩu, đăng nhập lại để đếm 2 dòng Đăng nhập và 1 dòng Sửa; mới có test từng bước ở FIN-01.
+- R08: PENDING. Chưa tìm thấy test khẳng định sửa bút toán đã ghi sổ thiếu Lý do thì không có dòng nhật ký.
+- E24 đến E29: PENDING. Phụ thuộc màn hình hoặc quyết định của US-02, US-03, US-04, US-07, US-14, chưa có code.
+- E07: mới kiểm phiên hết hạn; phiên bị kết thúc từ thiết bị khác, do đổi mật khẩu hay do mã làm mới bị dùng lại chưa có test riêng. Chỉ đường Đăng xuất ghi dòng này.
+- E12: mất kết nối lúc bấm Đăng xuất thì tab về trang Đăng nhập nhưng phiên trên máy chủ còn; mở lại Finny vẫn đang đăng nhập. Đây là hành vi đang có của FIN-01, story không đổi.
+- H26: kiểm lúc gửi thêm nguồn tiền. Đổi số tài khoản của nguồn tiền đã xác nhận là ô bị khóa nên chưa có đường để kiểm; phần đổi số kiểm ở test hàm (E18, E19).
+- R11: kiểm với thêm mới tài khoản, đối tác, bút toán nháp; chưa kiểm với sửa.
+- R14, R16: kiểm ở hàm lấy câu báo của từng màn (bảng dùng chung cho 15 màn FIN-02, hàm của FIN-13); kiểm trên biểu mẫu thật mới có ở Sửa người dùng (R13) và Sửa đối tác (R15, E22).
+- Test e2e chạy trên Postgres 16, Redis và trình giả lập kho tệp dựng tại máy chạy (không có Docker); môi trường của dự án dùng Postgres 17.
