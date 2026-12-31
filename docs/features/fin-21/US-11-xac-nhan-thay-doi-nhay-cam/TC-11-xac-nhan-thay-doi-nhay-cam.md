@@ -322,6 +322,17 @@ Case cũ được thay (kết quả của đợt `/release` này lấy theo case
 
 Kiểm ảnh hưởng của story này lên story và phân hệ khác. Case cần màn của story FIN-21 chưa làm thì chạy ở `/release` của story đó; cột Nhánh ghi story bị chạm.
 
+Case chờ story khác (chạy khi session của story đó báo đã có code; chủ dự án dặn ngày 31/12/2026):
+
+| Case | Chờ story | Cần gì ở story đó |
+| --- | --- | --- |
+| H22 | FIN-21 US-02 | Màn Nhật ký: lọc thao tác Bị từ chối, mở chi tiết dòng |
+| H23 | FIN-21 US-14, US-15 | Việc lập báo cáo ngoại lệ và màn Báo cáo ngoại lệ |
+| H24 | FIN-21 US-04, US-05 | Phần Lịch sử thay đổi của tham số, kỳ, năm tài chính (tham số còn tùy trả lời issue #130) |
+| E28, phần ba màn | FIN-21 US-12, US-15 | Màn Sự cố sửa dữ liệu và màn Báo cáo ngoại lệ cho Tổng giám đốc thay |
+
+Các case liên story còn lại (H25, H26, R19, E24 đến E27, và phần hộp xác nhận của E28) không chờ story nào. E17, E18, E22, E23 chờ trả lời BA, không chờ story.
+
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
 | H22 | Liên story, FIN-21 US-02 | Sau R12 (KT gửi thẳng lệnh xác nhận bị từ chối); người có quyền Xem FIN-21 mở màn Nhật ký, lọc thao tác Bị từ chối | Có đúng một dòng của lần gửi đó: người làm KT, pháp nhân của yêu cầu, loại đối tượng yêu cầu xác nhận; mở được chi tiết dòng | PENDING | |
