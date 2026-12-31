@@ -162,8 +162,9 @@ export class PeriodHistoryService {
         composePeriodEntry(
           EAuditAction.LedgerMismatch,
           period,
-          { ledgerHash: period.ledgerHash },
-          { ledgerHash: hash },
+          // Nothing before (FIN-21, row 27 of the logged actions): both hashes are what was found.
+          null,
+          { ledgerHash: hash, lockedLedgerHash: period.ledgerHash },
         ),
       );
       return ids;

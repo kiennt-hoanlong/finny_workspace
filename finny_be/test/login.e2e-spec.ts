@@ -772,6 +772,8 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
         source: EAuditSource.User,
         objectId: user.id,
         ip: IP1,
+        // FIN-21, table 4.1 row 5 (v2.51): a temporary lock names no module.
+        module: null,
       });
       expect(line?.after).toEqual({
         email: user.email,

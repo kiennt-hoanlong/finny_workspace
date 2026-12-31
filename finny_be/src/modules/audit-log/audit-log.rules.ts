@@ -54,6 +54,7 @@ const AFTER_ONLY: ReadonlySet<EAuditAction> = new Set([
   EAuditAction.BackupRestore,
   EAuditAction.TempLock,
   EAuditAction.JobFailed,
+  EAuditAction.LedgerMismatch,
 ]);
 
 /** A login and a logout are about no record: there is nothing before and nothing after. */
