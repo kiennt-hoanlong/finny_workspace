@@ -205,7 +205,7 @@ Câu 5 đã thành issue #137 ở finny-tai-lieu-ba (chủ dự án duyệt 30/1
 - Khung Figma của FIN-21 trong tệp `7PUbmoUj7hNky7AcbRKt8d` ghi "đã chuyển sang file Finny R0 23/12, không sửa"; chưa có mã của tệp mới.
 - Đặc tả và Figma hiện mã phân hệ (FIN-13, FIN-01-HR); chủ dự án chốt hiện tên phân hệ (D14).
 - Figma ghi "Công ty" ở ô lọc, cột và chi tiết của màn Nhật ký; đặc tả ghi "Pháp nhân"; làm theo đặc tả (D15).
-- Figma vẽ cột Thời điểm của danh sách dạng dd/mm/yyyy hh:mm, chi tiết có giây; bảng Dữ liệu của một dòng nhật ký ghi dd/mm/yyyy hh:mm:ss. Case H03 đang theo đặc tả (có giây ở danh sách); chưa chốt.
+- Figma vẽ cột Thời điểm của danh sách dạng dd/mm/yyyy hh:mm, chi tiết có giây; bảng Dữ liệu của một dòng nhật ký ghi dd/mm/yyyy hh:mm:ss. Chủ dự án chốt theo đặc tả (31/12/2026): danh sách hiện cả giây, case H03.
 
 ## Chỗ story cần sửa (session này không sửa)
 
