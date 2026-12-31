@@ -45,8 +45,8 @@ describe('getVisibleModules', () => {
     },
   );
 
-  it('keeps the system module from View on FIN-21 alone: none of its screens exists yet', () => {
-    expect(idsFor([view(EAuditModule.Fin21)])).toEqual(['overview']);
+  it('shows the system module for View on FIN-21 alone, which opens "Nhật ký" (FIN-21 UC-02)', () => {
+    expect(idsFor([view(EAuditModule.Fin21)])).toContain('system');
   });
 
   it('keeps the entries that need no permission for a user who holds none', () => {
@@ -119,6 +119,7 @@ describe('getVisibleSystemSections', () => {
           ['sessions', '/system/sessions'],
         ],
       ],
+      ['audit', [['auditLogs', '/system/audit-logs']]],
     ]);
   });
 
@@ -131,7 +132,7 @@ describe('getVisibleSystemSections', () => {
       'sessions',
     ]);
     expect(tileIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments', 'employees']);
-    expect(tileIds([view(EAuditModule.Fin21)])).toEqual([]);
+    expect(tileIds([view(EAuditModule.Fin21)])).toEqual(['auditLogs']);
     expect(tileIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
       [],
     );

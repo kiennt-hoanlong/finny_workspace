@@ -199,7 +199,8 @@
     "open": "Mở",
     "openTile": "Mở {{title}}",
     "section": {
-      "access": "Người dùng và phân quyền"
+      "access": "Người dùng và phân quyền",
+      "audit": "Nhật ký và kiểm toán"
     },
     "tile": {
       "users": {
@@ -229,6 +230,10 @@
       "sessions": {
         "title": "Phiên đăng nhập",
         "description": "Các phiên đang mở và các lượt đăng nhập, kết thúc phiên đáng ngờ"
+      },
+      "auditLogs": {
+        "title": "Nhật ký",
+        "description": "Ai đã làm gì, lúc nào, trên bản ghi nào; giá trị trước và sau"
       }
     }
   },
@@ -243,7 +248,8 @@
       "roles": "Vai trò và quyền",
       "accessReview": "Rà soát quyền",
       "sessions": "Phiên đăng nhập",
-      "ceoApprovals": "Xác nhận của Tổng giám đốc"
+      "ceoApprovals": "Xác nhận của Tổng giám đốc",
+      "auditLogs": "Nhật ký"
     }
   },
   "input": {

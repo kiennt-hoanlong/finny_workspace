@@ -364,12 +364,12 @@ describe('the overview of "Hệ thống" (FIN-21 UC 4.9 bước 4)', () => {
     expect(checks).toHaveLength(1);
   });
 
-  it('has no entry in the menu for View on FIN-21 alone, which opens none of its screens', async () => {
+  it('has an entry in the menu for View on FIN-21 alone, which opens "Nhật ký" (FIN-21 UC-02)', async () => {
     beSignedIn({ ...sessionUserFixture, permissions: [view(Fin21)] });
     renderApp(APP_PATHS.overview);
 
     const menu = await screen.findByRole('navigation', { name: 'Menu chính' });
-    expect(within(menu).queryByRole('link', { name: 'Hệ thống' })).not.toBeInTheDocument();
+    expect(await within(menu).findByRole('link', { name: 'Hệ thống' })).toBeInTheDocument();
   });
 });
 
