@@ -5,8 +5,9 @@ import {
   ENoticeStatus,
   ESortOrder,
   NOTICE_LIST_PAGE_SIZE,
+  NOTICE_LIST_PAGE_SIZES,
 } from '@finny/shared';
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { parseAsInteger, parseAsNumberLiteral, parseAsString, parseAsStringLiteral } from 'nuqs';
 
 import { parseAsIsoDay } from '@/lib';
 
@@ -20,6 +21,7 @@ import type { inferParserType } from 'nuqs';
 export const noticeListSearchParams = {
   q: parseAsString.withDefault(''),
   page: parseAsInteger.withDefault(1),
+  limit: parseAsNumberLiteral(NOTICE_LIST_PAGE_SIZES).withDefault(NOTICE_LIST_PAGE_SIZE),
   recipientId: parseAsString,
   companyId: parseAsString,
   group: parseAsStringLiteral(Object.values(ENoticeGroup)),
@@ -69,7 +71,7 @@ export const toNoticeListQuery = (params: TNoticeListParams): INoticeListQuery =
   const isInverted = isRangeInverted(params);
   return {
     page: params.page,
-    limit: NOTICE_LIST_PAGE_SIZE,
+    limit: params.limit,
     q: params.q,
     recipientId: params.recipientId ?? undefined,
     companyId: params.companyId ?? undefined,

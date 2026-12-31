@@ -58,6 +58,7 @@ export const noticeDetailSchema = z.object({
 export const noticeFiltersSchema = z.object({
   recipients: z.array(z.object({ id: z.string(), name: z.string() })),
   companies: z.array(z.object({ id: z.string(), code: z.string(), name: z.string() })),
+  canResend: z.boolean(),
   warning: z.object({ count: z.number(), since: z.string() }).nullable(),
 }) satisfies z.ZodType<INoticeFilters>;
 

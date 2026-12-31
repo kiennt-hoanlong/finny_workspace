@@ -78,6 +78,7 @@ export const noticeDetailFixture: INoticeDetail = {
 export const noticeFiltersFixture: INoticeFilters = {
   recipients: [{ id: 'user-kt', name: 'Kế toán trưởng' }],
   companies: [{ id: 'company-hl', code: 'HL', name: 'Hoàn Long' }],
+  canResend: true,
   warning: null,
 };
 

@@ -136,6 +136,29 @@ describe('sent notices page (FIN-04 UC-02)', () => {
     expect(screen.getByRole('button', { name: 'Gửi lại các dòng đã chọn' })).toBeDisabled();
   });
 
+  it('has no mark, no "Gửi lại" and no button for many rows for who may only look', async () => {
+    renderApp('/system/notices', {
+      items: noticePageFixture.items.map((notice) => ({ ...notice, canResend: false })),
+      filters: { ...noticeFiltersFixture, canResend: false },
+    });
+
+    await findRow('Kế toán trưởng');
+    await waitFor(() => expect(screen.getAllByRole('columnheader')).toHaveLength(8));
+    expect(screen.queryByRole('button', { name: /^Gửi lại/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('changes how many rows a page has, from its first page on', async () => {
+    renderApp('/system/notices?page=2');
+    await findRow('Kế toán trưởng');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Số dòng mỗi trang: 50' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: '20' }));
+
+    await waitFor(() => expect(lastQuery().get('limit')).toBe('20'));
+    expect(lastQuery().get('page')).toBe('1');
+  });
+
   it('shows no data to a user without View of FIN-04 (E3)', async () => {
     renderApp('/system/notices', { permissions: [] });
 

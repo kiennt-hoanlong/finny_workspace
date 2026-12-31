@@ -145,7 +145,6 @@ export class SentNoticesService {
     const [recipients, companies, warning] = await Promise.all([
       this.prisma.user.findMany({
         where: { notices: { some: reach.where } },
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
         select: { id: true, name: true },
       }),
       this.prisma.company.findMany({
@@ -155,8 +154,13 @@ export class SentNoticesService {
       this.warnings.findFailedAlerts(reach),
     ]);
     return {
-      recipients,
+      // Here and not in the query: the database compares names by bytes, not as Vietnamese does.
+      recipients: recipients.sort(
+        (left, right) =>
+          left.name.localeCompare(right.name, 'vi') || left.id.localeCompare(right.id),
+      ),
       companies: companies.sort((left, right) => compareCompanyCodes(left.code, right.code)),
+      canResend: reach.resendableIds.size > 0,
       warning,
     };
   }

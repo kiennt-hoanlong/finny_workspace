@@ -122,6 +122,9 @@ export class NoticeFiltersResponseDto implements INoticeFilters {
   @ApiProperty({ type: [NoticeFilterCompanyDto] })
   companies!: NoticeFilterCompanyDto[];
 
+  @ApiProperty()
+  canResend!: boolean;
+
   @ApiProperty({ type: NoticeWarningDto, nullable: true })
   warning!: NoticeWarningDto | null;
 }

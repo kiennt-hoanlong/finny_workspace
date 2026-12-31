@@ -36,13 +36,21 @@ interface INoticeTableProps extends INoticeRowActions {
   selection: INoticeSelection;
   /** At least one row of the page can be marked. */
   hasSelectable: boolean;
+  /** Without it the table has no column for the marks and none for "Gửi lại". */
+  canResend: boolean;
 }
 
 /**
  * Columns of FIN-04 UC-02, "Danh sách thông báo". A header pressed sorts ascending, pressed again
  * descending; the column of the group and the title sorts by the group first.
  */
-export const NoticeTable = ({ notices, selection, hasSelectable, ...row }: INoticeTableProps) => {
+export const NoticeTable = ({
+  notices,
+  selection,
+  hasSelectable,
+  canResend,
+  ...row
+}: INoticeTableProps) => {
   const { t } = useTranslation('notice');
   const [{ sort, order }, setParams] = useNoticeListParams();
 
@@ -60,16 +68,15 @@ export const NoticeTable = ({ notices, selection, hasSelectable, ...row }: INoti
       <DataGrid className={styles.table}>
         <GridHead>
           <GridRow>
-            {hasSelectable ? (
+            {canResend && hasSelectable ? (
               <GridCheckboxHeaderCell
                 checked={selection.allState === 'all'}
                 indeterminate={selection.allState === 'some'}
                 label={t('list.selectAll')}
                 onChange={selection.toggleAll}
               />
-            ) : (
-              <GridHeaderCell type="checkbox" />
-            )}
+            ) : null}
+            {canResend && !hasSelectable ? <GridHeaderCell type="checkbox" /> : null}
             {COLUMNS.map((column) => (
               <GridSortHeaderCell
                 key={column}
@@ -79,12 +86,18 @@ export const NoticeTable = ({ notices, selection, hasSelectable, ...row }: INoti
                 {t(`column.${column}`)}
               </GridSortHeaderCell>
             ))}
-            <GridHeaderCell aria-label={t('column.actions')} />
+            {canResend ? <GridHeaderCell aria-label={t('column.actions')} /> : null}
           </GridRow>
         </GridHead>
         <GridBody>
           {notices.map((notice) => (
-            <NoticeRow key={notice.id} notice={notice} selection={selection} {...row} />
+            <NoticeRow
+              key={notice.id}
+              hasResendCells={canResend}
+              notice={notice}
+              selection={selection}
+              {...row}
+            />
           ))}
         </GridBody>
       </DataGrid>

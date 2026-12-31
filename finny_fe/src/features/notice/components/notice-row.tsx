@@ -13,6 +13,8 @@ import type { INoticeRowActions, INoticeSelection } from '../types';
 interface INoticeRowProps extends INoticeRowActions {
   notice: INoticeListItem;
   selection: INoticeSelection;
+  /** The table has the columns of the marks and of "Gửi lại". */
+  hasResendCells: boolean;
 }
 
 /**
@@ -20,7 +22,14 @@ interface INoticeRowProps extends INoticeRowActions {
  * Only a failed notice the viewer may send again has a checkbox and "Gửi lại"; both are dimmed
  * while a send of it is under way (A2).
  */
-export const NoticeRow = ({ notice, selection, openId, onOpen, onResend }: INoticeRowProps) => {
+export const NoticeRow = ({
+  notice,
+  selection,
+  hasResendCells,
+  openId,
+  onOpen,
+  onResend,
+}: INoticeRowProps) => {
   const { t } = useTranslation('notice');
   const createdAt = formatNoticeTime(notice.createdAt, t);
   const named = { recipient: notice.recipientName, time: createdAt };
@@ -34,9 +43,8 @@ export const NoticeRow = ({ notice, selection, openId, onOpen, onResend }: INoti
           label={t('list.select', named)}
           onChange={() => selection.toggle(notice.id)}
         />
-      ) : (
-        <GridCell type="checkbox" />
-      )}
+      ) : null}
+      {hasResendCells && !notice.canResend ? <GridCell type="checkbox" /> : null}
       <GridCell className={styles.moment}>
         <button
           aria-label={t('list.open', named)}
@@ -58,22 +66,24 @@ export const NoticeRow = ({ notice, selection, openId, onOpen, onResend }: INoti
       <GridCell>{notice.reason ? t(`reason.${notice.reason}`) : t('none')}</GridCell>
       <GridCell className={styles.moment}>{formatNoticeTime(notice.sentAt, t)}</GridCell>
       <GridCell className={styles.moment}>{formatNoticeTime(notice.readAt, t)}</GridCell>
-      <GridCell type="actions">
-        {notice.canResend ? (
-          <button
-            aria-label={t('list.resendOf', named)}
-            className={cn(styles.resend, 'mindra-text-sm-medium')}
-            disabled={notice.isBeingSent}
-            type="button"
-            onClick={() => {
-              onOpen(notice.id);
-              onResend(notice);
-            }}
-          >
-            {t('list.resend')}
-          </button>
-        ) : null}
-      </GridCell>
+      {hasResendCells ? (
+        <GridCell type="actions">
+          {notice.canResend ? (
+            <button
+              aria-label={t('list.resendOf', named)}
+              className={cn(styles.resend, 'mindra-text-sm-medium')}
+              disabled={notice.isBeingSent}
+              type="button"
+              onClick={() => {
+                onOpen(notice.id);
+                onResend(notice);
+              }}
+            >
+              {t('list.resend')}
+            </button>
+          ) : null}
+        </GridCell>
+      ) : null}
     </GridRow>
   );
 };

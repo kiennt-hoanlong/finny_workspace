@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { ENoticeSort, ESortOrder, NOTICE_LIST_PAGE_SIZE } from '@finny/shared';
+import { ENoticeSort, ESortOrder, NOTICE_LIST_PAGE_SIZES } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -14,7 +14,7 @@ import {
 } from '@mindra-ui';
 
 import { countResendDoubts } from '../format';
-import { useNoticeListParams } from '../hooks';
+import { useNoticeFiltersQuery, useNoticeListParams } from '../hooks';
 import { hasNoticeFilters } from '../search-params';
 import { useResendBatch } from '../use-resend-batch';
 import { NoticeTable } from './notice-table';
@@ -25,10 +25,7 @@ import type { INoticeListItem } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
-const PAGE_SIZES = [NOTICE_LIST_PAGE_SIZE];
-
-/** The list always has 50 rows a page: the size select offers nothing else. */
-const keepPageSize = (): void => {};
+const PAGE_SIZES = [...NOTICE_LIST_PAGE_SIZES];
 
 interface INoticeListCardProps {
   page: IPaginatedResponse<INoticeListItem>;
@@ -39,7 +36,8 @@ interface INoticeListCardProps {
 /**
  * "Danh sách thông báo": the rows of a page, the marks for "Gửi lại các dòng đã chọn" (UC-02 A2)
  * and the pages. Only failed rows the viewer may send again, and that nobody is sending, can be
- * marked: at most the fifty of the page.
+ * marked: at most the fifty of the page. Someone who may send nothing again, at any company, has
+ * neither the button nor the marks.
  */
 export const NoticeListCard = ({
   page: { items, meta },
@@ -48,13 +46,15 @@ export const NoticeListCard = ({
 }: INoticeListCardProps) => {
   const { t } = useTranslation('notice');
   const [params, setParams] = useNoticeListParams();
-  const selectable = items.filter(({ canResend, isBeingSent }) => canResend && !isBeingSent);
+  const { data: filters } = useNoticeFiltersQuery();
+  const canResend = filters?.canResend ?? items.some((notice) => notice.canResend);
+  const selectable = items.filter((notice) => notice.canResend && !notice.isBeingSent);
   const selection = useRowSelection(selectable.map(({ id }) => id));
   const [isAsking, setIsAsking] = useState(false);
   const batch = useResendBatch(selection.clear);
   const marked = selectable.filter(({ id }) => selection.isSelected(id));
   const doubts = countResendDoubts(marked);
-  const { from, to } = getPageRange(meta.page, NOTICE_LIST_PAGE_SIZE, meta.total);
+  const { from, to } = getPageRange(meta.page, meta.limit, meta.total);
   const isNewestFirst =
     params.sort === null ||
     (params.sort === ENoticeSort.CreatedAt && params.order === ESortOrder.Desc);
@@ -63,14 +63,16 @@ export const NoticeListCard = ({
     <Card aria-busy={isFetching} className={styles.listCard}>
       <header className={styles.cardHeader}>
         <h2 className={cn(styles.cardTitle, 'mindra-text-base-semibold')}>{t('list.title')}</h2>
-        <Button
-          className={styles.cardAction}
-          disabled={marked.length === 0 || batch.isStarting}
-          onClick={() => setIsAsking(true)}
-          variant={marked.length === 0 ? 'outline' : 'default'}
-        >
-          {t('list.resendSelected')}
-        </Button>
+        {canResend ? (
+          <Button
+            className={styles.cardAction}
+            disabled={marked.length === 0 || batch.isStarting}
+            onClick={() => setIsAsking(true)}
+            variant={marked.length === 0 ? 'outline' : 'default'}
+          >
+            {t('list.resendSelected')}
+          </Button>
+        ) : null}
         {isNewestFirst ? (
           <span className={cn(styles.cardNote, 'mindra-text-xs-regular')}>
             {t('list.newestFirst')}
@@ -79,6 +81,7 @@ export const NoticeListCard = ({
       </header>
       {items.length > 0 ? (
         <NoticeTable
+          canResend={canResend}
           hasSelectable={selectable.length > 0}
           notices={items}
           onResend={onResend}
@@ -95,10 +98,9 @@ export const NoticeListCard = ({
       )}
       <Pagination
         className={styles.pagination}
-        onPageSizeChange={keepPageSize}
         page={meta.page}
         pageCount={Math.max(1, meta.totalPages)}
-        pageSize={NOTICE_LIST_PAGE_SIZE}
+        pageSize={params.limit}
         pageSizeOptions={PAGE_SIZES}
         rangeText={`${formatVnNumber(from, 0)} – ${formatVnNumber(to, 0)}`}
         totalText={t('list.total', { total: formatVnNumber(meta.total, 0) })}
@@ -111,6 +113,10 @@ export const NoticeListCard = ({
         }}
         onPageChange={(next) => {
           void setParams({ page: next });
+        }}
+        onPageSizeChange={(size) => {
+          const limit = NOTICE_LIST_PAGE_SIZES.find((offered) => offered === size);
+          void setParams({ limit, page: null });
         }}
       />
       <ResendQuestionDialog

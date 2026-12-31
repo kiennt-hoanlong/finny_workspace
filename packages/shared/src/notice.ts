@@ -91,6 +91,11 @@ export const composeLarkOpenPath = (noticeId: string): string =>
   `${LARK_OPEN_PATH}/${encodeURIComponent(noticeId)}`;
 
 export const NOTICE_LIST_PAGE_SIZE = 50;
+/**
+ * The sizes "Số dòng mỗi trang" offers. No more than `NOTICE_RESEND_MAX`: every failed row of a page
+ * can be marked and sent again at once.
+ */
+export const NOTICE_LIST_PAGE_SIZES = [20, NOTICE_LIST_PAGE_SIZE] as const;
 export const NOTICE_SEARCH_MAX_LENGTH = 100;
 /** "Số dòng gửi lại một lần". */
 export const NOTICE_RESEND_MAX = 50;
@@ -192,6 +197,8 @@ export interface INoticeWarning {
 export interface INoticeFilters {
   recipients: INoticeFilterRecipient[];
   companies: INoticeFilterCompany[];
+  /** The viewer may send notices again at one company at least. */
+  canResend: boolean;
   /** `null`: nothing to warn of, or the viewer may not send again. */
   warning: INoticeWarning | null;
 }

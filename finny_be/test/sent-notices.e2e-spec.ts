@@ -237,6 +237,51 @@ describe('FIN-04 the notices sent ("Thông báo đã gửi")', () => {
       expect(await titles(admin, '?sort=group&order=desc')).toEqual(['b', 'a', 'm', 'z']);
     });
 
+    it('sorts names and titles as Vietnamese does, not by the bytes of the letters', async () => {
+      const names = ['Dũng', 'Đỗ Hà', 'Em', 'Trưởng bộ phận chiến lược', 'Trưởng bộ phận QC'];
+      for (const name of [...names].reverse()) {
+        await seed({ recipientName: name, title: name });
+      }
+      const recipients = async (order: string) =>
+        (await list(admin, `?sort=recipient&order=${order}`)).map((row) => row.recipientName);
+
+      expect(await recipients('asc')).toEqual(names);
+      expect(await recipients('desc')).toEqual([...names].reverse());
+      expect(await titles(admin, '?sort=group&order=asc')).toEqual(names);
+    });
+
+    it('still finds a piece of a title, whatever the case, in the Vietnamese collation', async () => {
+      await seed({ title: 'Đối tác ĐỔI MÃ' });
+
+      expect(await titles(admin, `?q=${encodeURIComponent('đổi mã')}`)).toContain('Đối tác ĐỔI MÃ');
+    });
+
+    it('shows as many rows a page as asked for, never more than 50', async () => {
+      for (let index = 0; index < 21; index += 1) await seed();
+
+      expect(await list(admin, '?limit=20')).toHaveLength(20);
+      expect(await list(admin, '?limit=20&page=2')).toHaveLength(1);
+      const reply = await app.api.get('/notices?limit=51', { token: admin.token });
+      expect(reply.status).toBe(400);
+    });
+
+    it('offers the recipients in the order of Vietnamese names', async () => {
+      const { qcHead, chiefAccountant } = group.people;
+      const rename = async (id: string, name: string) =>
+        app.prisma.user.update({ where: { id }, data: { name } });
+      await rename(qcHead.id, 'Đỗ Hà');
+      await rename(chiefAccountant.id, 'Em');
+      await seed({ recipientUserId: chiefAccountant.id });
+      await seed({ recipientUserId: qcHead.id });
+
+      const reply = await app.api.get('/notices/filters', { token: admin.token });
+
+      expect(noticeFiltersSchema.parse(reply.data).recipients.map(({ name }) => name)).toEqual([
+        'Đỗ Hà',
+        'Em',
+      ]);
+    });
+
     it('shows every field of a notice when a row is opened', async () => {
       const notice = await failed({
         sentByRole: CompanyRole.CHIEF_ACCOUNTANT,
@@ -284,6 +329,7 @@ describe('FIN-04 the notices sent ("Thông báo đã gửi")', () => {
       );
       expect(filters.companies.map(({ code }) => code)).toEqual(['HL', 'MDR']);
       expect(filters.warning).toBeNull();
+      expect(filters.canResend).toBe(true);
     });
   });
 
@@ -325,7 +371,10 @@ describe('FIN-04 the notices sent ("Thông báo đã gửi")', () => {
         companyId: ceo.companyId,
       });
 
+      const filters = await app.api.get('/notices/filters', { token: ceo.token });
+
       expect(row?.canResend).toBe(false);
+      expect(noticeFiltersSchema.parse(filters.data).canResend).toBe(false);
       expect([reply.status, reply.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
       expect(app.lark.sendCalls).toBe(0);
     });

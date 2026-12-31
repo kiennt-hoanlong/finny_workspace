@@ -41,6 +41,7 @@ export const noticeDetailSchema = noticeListItemSchema.extend({
 export const noticeFiltersSchema = z.strictObject({
   recipients: z.array(z.strictObject({ id: z.uuid(), name: z.string() })),
   companies: z.array(z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() })),
+  canResend: z.boolean(),
   warning: z.strictObject({ count: z.number().int(), since: moment }).nullable(),
 });
 

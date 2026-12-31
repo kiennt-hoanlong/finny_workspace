@@ -787,6 +787,7 @@ model Notice {
   recipientUserId   String
   recipient         User      @relation("NoticeRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
   /// The name when the notice was written: a later rename does not change the list.
+  /// Sorted as Vietnamese does, like `title`: the migration gives both columns that collation.
   recipientName     String
   /// The role the notice was sent to; empty when it names the person.
   sentByRole        String?   @db.VarChar(30)
