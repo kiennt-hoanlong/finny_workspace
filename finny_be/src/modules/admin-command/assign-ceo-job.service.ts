@@ -30,6 +30,6 @@ export class AssignCeoJobService {
       companies,
       given: ECompanyRole.Ceo,
     });
-    return { account, ...changed, clearedEmails: [], password: null };
+    return { account, ...changed, password: null };
   }
 }

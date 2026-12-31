@@ -92,7 +92,6 @@ export class UnlockJobService {
       account,
       auditEntries: [entry],
       noticeIds: [],
-      clearedEmails: [account.email],
       password,
     };
   }

@@ -73,7 +73,6 @@ export class ReissuePasswordJobService {
       account,
       auditEntries: [entry],
       noticeIds: [],
-      clearedEmails: [account.email],
       password,
     };
   }

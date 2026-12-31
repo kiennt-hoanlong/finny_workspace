@@ -11,7 +11,6 @@ import {
 } from '@finny/shared';
 import { CompanyRole, EmployeeStatus, Prisma, User } from '@prisma/client';
 import * as argon2 from 'argon2';
-import { LoginFailureWindowService } from '../../src/modules/auth/login-failure-window.service';
 import { InitialSetupService } from '../../src/modules/setup/initial-setup.service';
 import { TPersonKey, TSetupData } from '../../src/modules/setup/setup-data.schema';
 import { IReply } from './api';
@@ -204,11 +203,6 @@ export const setUpGroup = async (app: ITestApp): Promise<IGroup> => {
   });
   await app.prisma.notificationOutbox.deleteMany();
   app.outbox.length = 0;
-  // The eight addresses are the same for every test, and Redis is not emptied between tests: the
-  // wrong passwords an earlier test typed would count against the accounts of this one.
-  await app
-    .get(LoginFailureWindowService)
-    .forget(Object.values(SETUP_SAMPLE.people).map(({ email }) => email));
   const companyOf = async (code: string): Promise<IWorkingCompany> => {
     const { status, ...company } = await app.prisma.company.findUniqueOrThrow({
       where: { code },

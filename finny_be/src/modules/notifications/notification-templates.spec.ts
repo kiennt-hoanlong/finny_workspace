@@ -56,21 +56,11 @@ describe('notification templates', () => {
     });
   });
 
-  it.each([
-    [5, 2],
-    [7, 3],
-    [5, 1],
-  ])(
-    'words the mail about %i wrong passwords from %i addresses as Bảng 3.3d does, with no link',
-    (failures, addresses) => {
-      expect(
-        composeStoredMail(ENotificationKind.RepeatedWrongPasswords, { failures, addresses }),
-      ).toEqual({
-        subject: 'Finny: nhiều lần nhập sai mật khẩu',
-        text: `Email đăng nhập của bạn bị nhập sai mật khẩu ${failures} lần trong 1 giờ qua, từ ${addresses} địa chỉ IP. Tài khoản không bị khóa. Nếu không phải bạn nhập, hãy báo ngay Tổng giám đốc`,
-      });
-    },
-  );
+  it('E118 refuses a notice of the kind an earlier release left behind (FIN-01 QT-05b)', () => {
+    expect(() =>
+      composeStoredMail('REPEATED_WRONG_PASSWORDS', { failures: 5, addresses: 1 }),
+    ).toThrow('A notice of kind "REPEATED_WRONG_PASSWORDS" cannot be sent');
+  });
 
   it('words the notices of a code change request as FIN-03 QT-24.4 and UC 4.10 4c do', () => {
     const notice = {

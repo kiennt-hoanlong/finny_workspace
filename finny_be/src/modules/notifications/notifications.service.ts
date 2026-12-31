@@ -149,19 +149,15 @@ export class NotificationsService implements OnModuleDestroy {
     return false;
   }
 
-  /** Whether the user was sent, or is waiting for, a notice of one of these kinds since `since`. */
+  /** Whether the user was sent, or is waiting for, a notice of this kind since `since`. */
   async hasRecent(
     tx: Prisma.TransactionClient,
-    kinds: readonly TNotificationKind[],
+    kind: TNotificationKind,
     userId: string,
     since: Date,
   ): Promise<boolean> {
     const recent = await tx.notificationOutbox.count({
-      where: {
-        kind: { in: [...kinds] },
-        recipientUserIds: { has: userId },
-        createdAt: { gt: since },
-      },
+      where: { kind, recipientUserIds: { has: userId }, createdAt: { gt: since } },
     });
     return recent > 0;
   }

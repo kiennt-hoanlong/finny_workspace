@@ -310,17 +310,21 @@ describe('NotificationsService', () => {
     );
   });
 
-  it('looks for a recent notice among all the kinds that share a quota', async () => {
+  it('looks for a recent notice of the kind asked for only', async () => {
     prisma.notificationOutbox.count.mockResolvedValue(1);
-    const kinds = [ENotificationKind.TemporaryLock, ENotificationKind.RepeatedWrongPasswords];
 
     await expect(
-      service.hasRecent(prisma as unknown as Prisma.TransactionClient, kinds, 'user-1', NOW),
+      service.hasRecent(
+        prisma as unknown as Prisma.TransactionClient,
+        ENotificationKind.TemporaryLock,
+        'user-1',
+        NOW,
+      ),
     ).resolves.toBe(true);
 
     expect(prisma.notificationOutbox.count).toHaveBeenCalledWith({
       where: {
-        kind: { in: ['TEMP_LOCK', 'REPEATED_WRONG_PASSWORDS'] },
+        kind: 'TEMP_LOCK',
         recipientUserIds: { has: 'user-1' },
         createdAt: { gt: NOW },
       },

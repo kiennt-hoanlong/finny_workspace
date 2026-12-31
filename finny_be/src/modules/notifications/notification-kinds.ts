@@ -10,8 +10,6 @@ import type { TAdminCommandJob } from '../../common/rules/admin-command-job';
 export const ENotificationKind = {
   TemporaryPassword: 'TEMP_PASSWORD',
   TemporaryLock: 'TEMP_LOCK',
-  /** FIN-01 QT-05b: many wrong passwords at login within an hour, over every IP address. */
-  RepeatedWrongPasswords: 'REPEATED_WRONG_PASSWORDS',
   TemporaryPasswordReissued: 'CONTROL_TEMP_PASSWORD_REISSUED',
   PasswordChanged: 'PASSWORD_CHANGED',
   AccountCreated: 'CONTROL_ACCOUNT_CREATED',
@@ -151,12 +149,6 @@ export interface ITemporaryLockNotice {
   maxAttempts: number;
   lockedAt: string;
   lockedUntil: string;
-}
-
-export interface IRepeatedWrongPasswordsNotice {
-  /** Wrong passwords of the last hour, and the IP addresses they came from, as the notice is made. */
-  failures: number;
-  addresses: number;
 }
 
 /** A control notice: who acted, and when. */
@@ -635,7 +627,6 @@ export interface ICustodianIneligibleNotice {
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
   [ENotificationKind.TemporaryLock]: ITemporaryLockNotice;
-  [ENotificationKind.RepeatedWrongPasswords]: IRepeatedWrongPasswordsNotice;
   [ENotificationKind.TemporaryPasswordReissued]: IAccountChangeNotice;
   [ENotificationKind.PasswordChanged]: IPasswordChangedNotice;
   [ENotificationKind.AccountCreated]: IAccountCreatedNotice;

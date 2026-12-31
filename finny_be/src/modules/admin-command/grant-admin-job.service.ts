@@ -19,7 +19,7 @@ import { INamedCompany } from './admin-command.rules';
 import { RoleChangeService } from './role-change.service';
 import { findOtherAdministrators } from './role-job.rules';
 
-type TSavedPart = Pick<IAdminCommandResult, 'auditEntries' | 'noticeIds' | 'clearedEmails'>;
+type TSavedPart = Pick<IAdminCommandResult, 'auditEntries' | 'noticeIds'>;
 
 /**
  * Makes someone the administrator of the companies of the document (FIN-01 QT-48b e f, Bảng 3.4
@@ -83,7 +83,6 @@ export class GrantAdminJobService {
         ...changed.auditEntries,
       ],
       noticeIds: [...locked.noticeIds, ...changed.noticeIds],
-      clearedEmails: [...(added ? [person.email] : []), ...locked.clearedEmails],
       password: added ? password : null,
     };
   }
@@ -177,6 +176,6 @@ export class GrantAdminJobService {
         }),
       );
     }
-    return { auditEntries, noticeIds, clearedEmails: former.map(({ email }) => email) };
+    return { auditEntries, noticeIds };
   }
 }

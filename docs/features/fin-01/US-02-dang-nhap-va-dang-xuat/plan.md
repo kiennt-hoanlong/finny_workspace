@@ -404,3 +404,45 @@ BA bỏ mốc này ở issue #126 (25/12/2026); đặc tả cập nhật ở lư
 - Bản backend trước chạy lại (rollback) thì đọc cùng cột `expiresAt` và tự rút hạn về 30 phút ở yêu cầu kế tiếp.
 - Chỉ trong lúc chuyển bản: phiên đã hết hạn theo mốc 30 phút của bản trước mà vai trò đổi khi chưa đủ 12 giờ từ lúc đăng nhập thì nhận câu đổi vai trò thay cho câu chung. Phiên không sống lại, và ca này tự hết sau 12 giờ.
 - Người dùng không thao tác tới 12 giờ vẫn vào được phiên: BA đã cân nhắc điểm này ở issue #126.
+
+## TASK-1373: gỡ QT-05b (cộng lần sai trong 1 giờ, chờ thêm 5 giây, email "nhiều lần nhập sai mật khẩu") (plan ngày 28/12/2026, làm ngày 31/12/2026 cùng bug TASK-1574)
+
+Căn cứ: bình luận cập nhật của BA ngày 2026-12-25 trên issue #99 và #101 của `finny-tai-lieu-ba`: Release 0 bỏ hẳn QT-05b, giữ QT-05 và QT-05a; bình luận thay mọi trả lời trước ở issue #99 đến #103. `docs/r0-fin-01.md` v3.34 (commit fe308564) đã bỏ QT-05b, mục 4.1 ca kiểm 3 là ví dụ của bug TASK-1574. Loại nguyên nhân: tài liệu thay đổi. Mô tả task ghi "đã làm ở PR #161" là nói PR đã thêm QT-05b (merge `8fe7086c`, TASK-1284); toàn bộ phần đó còn trong `develop`. Chỉ backend đổi. Không revert nguyên PR #161: xem mục "Phần của PR #161 phải giữ".
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Test e2e mới cho hành vi sau khi gỡ, viết trước và phải đỏ: ví dụ của BA, 20 lần từ 5 địa chỉ IP, có và không có tài khoản giống nhau, hai ca đồng thời, QT-05 e, QT-05 h, tin cũ trong hàng chờ, khóa cũ trong Redis, máy chủ thư lỗi, giới hạn số yêu cầu, tài khoản Đã khóa. "Ngay" kiểm bằng cận trên 4 giây; file này không đặt biến chờ nào | H69 đến H71, E111 đến E119, E122, R69, R70, R72 | `finny_be/test/login-wrong-passwords.e2e-spec.ts` mới |
+| 2 | `AuthService.login`: gộp `check` trở lại `login` và ném lỗi trực tiếp như trước `8fe7086c`; bỏ `TLoginOutcome`, `wrongTry`, hai tham số `failureWindow`, `loginAlert` của constructor. Giữ mọi thay đổi sau PR #161 ở file này (`git diff 8fe7086c HEAD -- finny_be/src/modules/auth/auth.service.ts`). Unit test: bỏ khối QT-05b, thêm ca "không còn bộ hẹn giờ nào khi `login` trả về" | H69, H70, E122, E111, E112, R72 | `modules/auth/auth.service.ts` (+ spec) |
+| 3 | Xóa hai service của QT-05b và chỗ đăng ký, export | H69 (Redis không có khóa mới) | xóa `modules/auth/login-failure-window.service.ts`, `login-alert.service.ts` và hai spec; `modules/auth/auth.module.ts` |
+| 4 | Chín chỗ của QT-05 h (chỗ thứ chín là lệnh quản trị, vào repo sau khi lập plan; bỏ luôn `clearedEmails` của kết quả job) bỏ lời gọi `failureWindow.forget`, tham số constructor và import; `ILockOutcome` bỏ trường `email`, `removeTemporaryLock` trả lại `noticeIds`; sửa doc của `clear`, `removeLocks`. Ở `user-locks.service.ts` chỉ xóa đúng các dòng này (PR #176 đang sửa cùng file) | E116; bộ e2e `user-locks`, `users`, `user-edits`, `profile`, `setup` chạy lại | `modules/users/user-accounts.service.ts`, `user-edits.service.ts`, `user-locks.service.ts`, `modules/setup/initial-setup.service.ts`, `modules/admin-command/*`, `modules/auth/login-attempts.service.ts` |
+| 5 | Hạn mức email khóa tạm chỉ tính loại khóa tạm: `hasRecent` nhận lại một loại; `TemporaryLockService` dùng lại hằng số riêng `NOTICE_INTERVAL_MS`; xóa `WRONG_PASSWORD_NOTICES`, `WRONG_PASSWORD_NOTICE_INTERVAL_MS` và import `ENotificationKind` ở `auth.rules.ts` | H71, E113, E114, E117; E06, E23 chạy lại | `modules/auth/temporary-lock.service.ts`, `auth.rules.ts`, `modules/notifications/notifications.service.ts` (+ spec) |
+| 6 | Xóa loại thông báo `RepeatedWrongPasswords`, `IRepeatedWrongPasswordsNotice`, mẫu và schema của nó. Unit test: `composeStoredMail('REPEATED_WRONG_PASSWORDS', …)` ném lỗi "cannot be sent from what is stored" | E118 | `modules/notifications/notification-kinds.ts`, `notification-templates.ts` (+ spec) |
+| 7 | Bỏ ba biến `LOGIN_ALERT_*`. Unit test: cấu hình còn đặt ba biến (kể cả `LOGIN_ALERT_DELAY_MS=0` và giá trị không phải số) vẫn hợp lệ và kết quả không có ba khóa đó | E120 | `config/env.schema.ts` (+ spec), `.env.example`, `test/support/env.ts` |
+| 8 | Bộ test: xóa `login-alert.e2e-spec.ts`; `setUpGroup` bỏ bước `forget`. Giữ `ITestApp.redis` (`session-check.e2e-spec.ts` dòng 431 và E119 dùng) | Case cũ chạy lại (bảng ở file TC) | xóa `finny_be/test/login-alert.e2e-spec.ts`; `test/support/actors.ts` |
+| 9 | Tài liệu: README backend bỏ mục "Một email bị sai nhiều lần trong 1 giờ", sửa dòng yêu cầu Redis và dòng hạn mức ("tính chung với tin ở mục dưới") | — | `finny_be/README.md` |
+| 10 | Chạy cả bộ e2e của backend (sửa auth và users); kiểm tay H72 trên Chrome, R71 và E121 trên stack dev | H72, R71, E121 | — |
+
+### Phần của PR #161 phải giữ, và phần có từ trước PR #161
+
+Đọc từ `git diff 8fe7086c^1 8fe7086c`:
+
+| Thứ | Có từ | Xử lý |
+| --- | --- | --- |
+| Hạn mức một email khóa tạm mỗi giờ (QT-05 b) | Trước PR #161: `temporary-lock.service.ts` đã có `NOTICE_INTERVAL_MS` và `hasRecent(tx, ENotificationKind.TemporaryLock, …)`; PR #161 chỉ nới thành danh sách hai loại | Giữ quy tắc, thu về một loại (việc 5) |
+| Xếp email khóa tạm an toàn khi gửi cùng lúc | Trước PR #161: `TemporaryLockService.start` chạy `lock` trong `prisma.serializable`, PR #161 không đổi | Giữ nguyên; E113, E114 kiểm |
+| Đếm theo cặp email và IP, khóa 15 phút, `begin` giữ chỗ trước khi kiểm mật khẩu | Trước PR #161 (`LoginAttemptsService`, bảng `login_failure_counters`); PR #161 chỉ sửa hai đoạn doc | Giữ code, sửa lại doc (việc 4) |
+| Thời gian như nhau cho email không có tài khoản (một lần argon2 với hash giả) | Trước PR #161 (`dummyHash` trong `AuthService`) | Giữ nguyên; khi gộp `check` vào `login` giữ thứ tự: `begin`, tìm tài khoản, khóa tạm, argon2, trạng thái tài khoản |
+| `ITestApp.redis` ở `test/support/app.ts` | PR #161 | Giữ: `session-check.e2e-spec.ts` (thêm sau) đang dùng |
+| Ghi chú "nobody is told on the strength of it" ở nhánh `openSession` trả `null` | PR #161 | Trả về câu chú thích trước đó; nhánh vẫn ghi lượt `WRONG_PASSWORD` và trả câu 3a |
+| Lời gọi Redis có thời gian chờ 1 giây | PR #161, chỉ trong `LoginFailureWindowService` | Mất cùng service. Client Redis dùng chung vẫn chưa có thời gian chờ từng lệnh (tình trạng có từ trước, đã ghi ở mục 5 của TASK-1284) |
+
+### Quyết định kỹ thuật
+
+- **Không migration, không đổi schema.** PR #161 không có migration nào. Cột `notification_outbox.kind` là `String` (`schema.prisma` dòng 728), không phải enum của Postgres; số lần sai trong 1 giờ chỉ nằm ở Redis. Không có bảng, cột hay giá trị enum nào chỉ phục vụ bộ đếm 1 giờ, nên không có gì để đề nghị xóa.
+- **Tin `REPEATED_WRONG_PASSWORDS` còn trong hàng chờ.** Hệ thống không có tiến trình quét hàng chờ (doc của `NotificationsService`: "There is no background worker"); tin chỉ được gửi bởi tiến trình đã xếp nó, qua bộ hẹn giờ trong bộ nhớ. Tin chưa gửi lúc deploy vì vậy nằm yên ở trạng thái chờ hoặc gửi lỗi, như mọi loại tin khi tiến trình dừng. Nếu có ai gọi gửi lại, `composeStoredMail` ném lỗi cho loại không biết, `sendStored` bắt lỗi và trả `canRetry: false`: tin sang gửi lỗi kèm lý do, không hẹn lại, không ném ra ngoài (E118). Không màn hình nào đọc `notification_outbox` (chỉ `notifications.service.ts` dùng bảng này; frontend không có chuỗi loại thông báo). Không giữ lại mẫu email để gửi nốt tin cũ: BA đã bỏ email này.
+- **Tin cũ không tính vào hạn mức email khóa tạm.** Trong 1 giờ đầu sau deploy, người vừa nhận email "nhiều lần nhập sai" của bản trước mà bị khóa tạm thì nhận thêm email khóa tạm. Đúng QT-05 b (hạn mức là của email khóa tạm) và tự hết sau 1 giờ; không giữ hằng số loại cũ chỉ để phục vụ 1 giờ đó.
+- **Khóa cũ trong Redis tự hết hạn.** Script ghi của bản trước đặt `PEXPIRE` bằng cửa sổ (60 phút) ở mỗi lần ghi (`RECORD_SCRIPT`; case E53 cũ đã kiểm). Sau deploy không ai đọc hay ghi các khóa `login-failures:*`; chậm nhất 1 giờ sau lần sai cuối của bản trước thì hết. Không viết lệnh dọn.
+- **Biến môi trường cũ.** `envShape` là `z.object` không `strict`, khóa lạ bị bỏ khi đọc, nên môi trường còn đặt `LOGIN_ALERT_*` vẫn khởi động được (cùng cách với `SESSION_IDLE_MINUTES` ở TASK-1378). Các tệp compose, `infra/` và workflow không truyền ba biến này cho container backend (không tệp nào nhắc tới `LOGIN_ALERT`), nên dev và production đang chạy bằng giá trị mặc định; không có gì phải gỡ ở hạ tầng hay GitHub Environment.
+- **Bản backend trước chạy lại được.** Rollback: bản trước đọc cùng schema, tự ghi lại kho đếm trong Redis và dùng mặc định của ba biến (E121).
+- **Frontend không đổi.** PR #161 không sửa `finny_fe`. `BACKEND_TIMEOUT_MS` (15 giây) và `REQUEST_TIMEOUT_MS` (20 giây) là giới hạn chung, không đặt riêng cho bước chờ; không có chữ hay trạng thái màn hình nào dành cho bước chờ.
+- **Test e2e ở file riêng**, không thêm vào `login.e2e-spec.ts` (791 dòng). "Ngay" kiểm bằng cận trên 4 giây thay cho việc theo dõi `holdBack` (hàm này bị xóa): nếu bước chờ còn sót với mặc định 5000 ms thì test đỏ.
