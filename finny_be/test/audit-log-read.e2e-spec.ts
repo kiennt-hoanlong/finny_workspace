@@ -563,8 +563,9 @@ describe('FIN-21 UC-02: the list of the audit log', () => {
         recordAccess: 'OPEN',
       });
       expect(detail.values).toEqual([
-        { key: 'name', before: 'A', after: 'B', isChanged: true },
+        // In the order the database stores the keys of a line.
         { key: 'code', before: 'HL', after: 'HL', isChanged: false },
+        { key: 'name', before: 'A', after: 'B', isChanged: true },
       ]);
     });
 
@@ -603,14 +604,17 @@ describe('FIN-21 UC-02: the list of the audit log', () => {
     });
 
     it('hides the values of a module the viewer may not View, and shows the rest (R26)', async () => {
-      // The CEO holds no View cell of FIN-01 in the seeded matrix.
+      // The chief accountant holds no View cell of FIN-01 (quy-tac.md, QT-11 a, the example).
+      const chief = await openSession(app, group.people.chiefAccountant.email, {
+        companyId: group.hoanLong.id,
+      });
       const seq = await record({
         module: EAuditModule.Fin01,
         before: { name: 'A' },
         after: { name: 'B' },
       });
 
-      const detail = await detailOf(ceo, seq);
+      const detail = await detailOf(chief, seq);
 
       expect(detail).toMatchObject({
         values: null,
@@ -618,6 +622,7 @@ describe('FIN-21 UC-02: the list of the audit log', () => {
         recordAccess: 'FORBIDDEN',
       });
       expect(detail.actorName).toBe(group.people.chiefAccountant.name);
+      expect((await detailOf(ceo, seq)).areValuesHidden).toBe(false);
     });
 
     it('answers a line of another company like a line that does not exist (R32, R47)', async () => {
