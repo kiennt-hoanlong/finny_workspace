@@ -1,4 +1,5 @@
 import { EAuditAction, EAuditObjectType, EUserRole, IAuditLogQuery } from '@finny/shared';
+import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
@@ -47,7 +48,7 @@ const serviceOver = (
   const permissions = {
     findCompaniesWithCell: () => Promise.resolve(new Map([[USER.id, new Set(['company-hl'])]])),
   } as unknown as PermissionsService;
-  return new AuditLogReadService(prisma, permissions);
+  return new AuditLogReadService(prisma, permissions, {} as PiiCipherService);
 };
 
 describe('AuditLogReadService.findPage (FIN-21 UC-02 step 2)', () => {

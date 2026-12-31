@@ -4,13 +4,17 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditRecordAccess,
   EPermissionAction,
+  hasPermission,
+  IAuditLogDetail,
   IAuditLogFilterOptions,
   IAuditLogQuery,
   IAuditLogRow,
 } from '@finny/shared';
-import { Injectable } from '@nestjs/common';
-import { UserStatus } from '@prisma/client';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, UserStatus } from '@prisma/client';
+import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
@@ -21,7 +25,8 @@ import {
   composeAuditLogConditions,
   composeAuditLogOrder,
 } from './audit-log-query.rules';
-import { findSubjectLabel } from './audit-subject.lookup';
+import { findSubjectLabel, subjectExists } from './audit-subject.lookup';
+import { composeAuditValueRows } from './audit-values.rules';
 
 /** A line as the list query reads it. */
 export interface IAuditLogDbRow {
@@ -42,6 +47,36 @@ export interface IAuditLogDbRow {
 
 type TPagedQuery = IAuditLogQuery & { page: number; limit: number };
 
+/** Every column of a line but its hash, with the names of its actor and its company. */
+const DETAIL_SELECT = {
+  seq: true,
+  occurredAt: true,
+  companyId: true,
+  relatedCompanyIds: true,
+  actorId: true,
+  runBy: true,
+  action: true,
+  module: true,
+  objectType: true,
+  objectId: true,
+  objectLabel: true,
+  before: true,
+  after: true,
+  ip: true,
+  userAgent: true,
+  traceId: true,
+  source: true,
+  actor: { select: { name: true } },
+  company: { select: { name: true, shortName: true } },
+} satisfies Prisma.AuditLogSelect;
+
+/** `audit_logs.seq` is a 32-bit integer from 1 up: any other number is the number of no line. */
+const isLineNumber = (seq: number): boolean =>
+  Number.isInteger(seq) && seq >= 1 && seq <= 2_147_483_647;
+
+const valuesOf = (stored: Prisma.JsonValue | null): Record<string, unknown> | null =>
+  typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? stored : null;
+
 const VIEW_FIN21 = composePermissionCode(EAuditModule.Fin21, EPermissionAction.View);
 const OBJECT_TYPES: ReadonlySet<string> = new Set(Object.values(EAuditObjectType));
 
@@ -55,6 +90,7 @@ export class AuditLogReadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
+    private readonly cipher: PiiCipherService,
   ) {}
 
   async findPage(user: IAuthUser, query: TPagedQuery): Promise<PaginatedResult<IAuditLogRow>> {
@@ -115,6 +151,81 @@ export class AuditLogReadService {
       })),
       objectTypes: kinds.map(({ objectType }) => objectType),
     };
+  }
+
+  /**
+   * One line with everything it holds but its hash (UC-02 step 5). A line of a company the viewer
+   * may not see answers like a line that does not exist (A1). The values before and after are for
+   * whoever may View the module of the line, at the company of the line or, for a shared line, at
+   * the working company (E5, QT-11 a); a line that names no module shows them to every reader of
+   * the log (issue #135, choice A, until the BA answers).
+   */
+  async findOne(user: IAuthUser, seq: number): Promise<IAuditLogDetail> {
+    const line = isLineNumber(seq)
+      ? await this.prisma.auditLog.findUnique({ where: { seq }, select: DETAIL_SELECT })
+      : null;
+    const viewedCompanyIds = await this.findViewedCompanyIds(user.id);
+    if (!line || (line.companyId !== null && !viewedCompanyIds.includes(line.companyId))) {
+      throw new NotFoundException('No such line');
+    }
+    const maySeeModule =
+      line.module === null ||
+      hasPermission(
+        await this.permissions.findHeld(user.id, line.companyId ?? user.activeCompanyId),
+        line.module as EAuditModule,
+        EPermissionAction.View,
+      );
+    const related = await this.prisma.company.findMany({
+      where: { id: { in: line.relatedCompanyIds } },
+      orderBy: { code: 'asc' },
+      select: { name: true, shortName: true },
+    });
+    const { actor, company, before, after, ...fields } = line;
+    return {
+      ...(await this.toRow({
+        ...fields,
+        companyName: company?.name ?? null,
+        companyShortName: company?.shortName ?? null,
+        actorName: actor?.name ?? null,
+      })),
+      relatedCompanyNames: related.map(displayCompanyName),
+      ip: line.ip,
+      userAgent: line.userAgent,
+      traceId: line.traceId,
+      source: line.source,
+      values: maySeeModule
+        ? composeAuditValueRows(valuesOf(before), valuesOf(after), (stored) =>
+            this.cipher.decrypt(stored),
+          )
+        : null,
+      areValuesHidden: !maySeeModule,
+      recordAccess: await this.findRecordAccess(line, maySeeModule),
+    };
+  }
+
+  /** What "Mở bản ghi" does (UC-02 step 6, A3, A4). */
+  private async findRecordAccess(
+    {
+      action,
+      objectType,
+      objectId,
+    }: { action: string; objectType: string; objectId: string | null },
+    maySeeModule: boolean,
+  ): Promise<EAuditRecordAccess> {
+    if (!objectId || !OBJECT_TYPES.has(objectType)) {
+      return EAuditRecordAccess.None;
+    }
+    if (action === EAuditAction.Delete) {
+      return EAuditRecordAccess.Deleted;
+    }
+    const exists = await subjectExists(this.prisma, objectType as EAuditObjectType, objectId);
+    if (exists === null) {
+      return EAuditRecordAccess.None;
+    }
+    if (!exists) {
+      return EAuditRecordAccess.Deleted;
+    }
+    return maySeeModule ? EAuditRecordAccess.Open : EAuditRecordAccess.Forbidden;
   }
 
   /** The companies where a role of the viewer gives the View cell of FIN-21, as of this request. */

@@ -5,7 +5,9 @@ import { resetDatabase } from './support/database';
 import { answerOf, deactivate, PROFILE_ONLY, resign } from './support/resigned';
 
 const WEEK = 'from=2027-01-06&to=2027-01-12';
-const READS = [`/audit-logs?${WEEK}`, '/audit-logs/filter-options'];
+const LISTS = [`/audit-logs?${WEEK}`, '/audit-logs/filter-options'];
+/** With one line by its number: refused before the line is looked for. */
+const READS = [...LISTS, '/audit-logs/1'];
 
 describe('FIN-21 UC-02: who may read the audit log', () => {
   let app: ITestApp;
@@ -40,7 +42,7 @@ describe('FIN-21 UC-02: who may read the audit log', () => {
     const before = await lineCount();
 
     for (const session of sessions) {
-      for (const path of READS) {
+      for (const path of LISTS) {
         const reply = await app.api.get(path, { token: session.token });
         expect(reply.status).toBe(200);
       }
@@ -82,7 +84,7 @@ describe('FIN-21 UC-02: who may read the audit log', () => {
     const ceo = await openSession(app, group.people.ceoHoanLong.email);
     await deactivate(app, group.hoanLong);
 
-    for (const path of READS) {
+    for (const path of LISTS) {
       expect((await app.api.get(path, { token: ceo.token })).status).toBe(200);
     }
   });
