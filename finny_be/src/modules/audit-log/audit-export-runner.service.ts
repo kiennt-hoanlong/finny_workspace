@@ -105,28 +105,34 @@ export class AuditExportRunnerService implements OnApplicationBootstrap {
    */
   wake(): void {
     this.working ??= this.drain()
-      .catch((error: unknown) => {
-        this.logger.error(
-          `audit-export.drain ${error instanceof Error ? error.name : typeof error}`,
-        );
-      })
-      .finally(() => {
-        this.working = null;
+      .then(
         // An export asked for while the last look found none would wait for the next press.
-        void this.wakeIfWaiting();
+        () => this.wakeIfWaiting(),
+        // Not looked for again at once: a database that cannot be written to would be asked
+        // without a pause. The next export asked for, or the next start, wakes the writer.
+        (error: unknown) => {
+          this.logger.error(
+            `audit-export.drain ${error instanceof Error ? error.name : typeof error}`,
+          );
+          return false;
+        },
+      )
+      .then((isWaiting) => {
+        this.working = null;
+        if (isWaiting) {
+          this.wake();
+        }
       });
   }
 
-  private async wakeIfWaiting(): Promise<void> {
+  private async wakeIfWaiting(): Promise<boolean> {
     try {
       const waiting = await this.prisma.auditExport.count({
         where: { status: AuditExportStatus.PENDING },
       });
-      if (waiting > 0) {
-        this.wake();
-      }
+      return waiting > 0;
     } catch {
-      // The database is not answering: the next export asked for wakes the writer.
+      return false;
     }
   }
 
@@ -179,6 +185,8 @@ export class AuditExportRunnerService implements OnApplicationBootstrap {
       await this.keep(claimed.id, { storageKey: key, heartbeatAt: new Date() });
       const query = claimed.filter as IAuditLogQuery;
       const rowCount = await this.writeSheet(claimed, query, writer);
+      // The store may take a while over the last bytes: the beat is fresh when that starts.
+      await this.keep(claimed.id, { heartbeatAt: new Date() });
       await writer.finish();
       await this.keep(claimed.id, {
         status: AuditExportStatus.READY,

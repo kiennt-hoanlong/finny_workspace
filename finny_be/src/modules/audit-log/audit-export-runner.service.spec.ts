@@ -65,4 +65,15 @@ describe('AuditExportRunnerService', () => {
     );
     expect(written).toContain('FAILED');
   });
+
+  it('does not keep asking a database that cannot be written to', async () => {
+    const findFirst = jest.fn().mockResolvedValue(CLAIMED);
+    const updateMany = jest.fn().mockRejectedValue(new Error('read-only'));
+    const { runner } = composeRunner({ findFirst, updateMany });
+
+    runner.wake();
+    await runner.idle();
+
+    expect(findFirst).toHaveBeenCalledTimes(1);
+  });
 });
