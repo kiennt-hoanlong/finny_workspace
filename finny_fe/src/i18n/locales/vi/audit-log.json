@@ -94,7 +94,8 @@
     "BACKUP_RESTORE": "Khôi phục sao lưu",
     "EMERGENCY_LOCK": "Khóa khẩn",
     "TEMP_LOCK": "Khóa tạm",
-    "JOB_FAILED": "Việc chạy hỏng"
+    "JOB_FAILED": "Việc chạy hỏng",
+    "LOGOUT": "Đăng xuất"
   },
   "objectType": {
     "USER": "Tài khoản người dùng",
@@ -147,7 +148,9 @@
     "SCREEN": "Màn hình",
     "SCHEDULED_JOB": "Việc chạy theo lịch",
     "STORED_FILE": "Tệp đính kèm",
-    "LOGIN_ATTEMPT": "Lượt đăng nhập"
+    "LOGIN_ATTEMPT": "Lượt đăng nhập",
+    "AUDIT_LOG": "Nhật ký truy cập",
+    "FILE_LINK": "Liên kết tệp"
   },
   "source": {
     "USER": "Người dùng thao tác",

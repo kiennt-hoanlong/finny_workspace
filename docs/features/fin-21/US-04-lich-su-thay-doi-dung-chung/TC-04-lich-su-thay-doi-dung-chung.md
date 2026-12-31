@@ -257,6 +257,8 @@ Case của nhóm này kiểm phần story sửa có làm hỏng nơi khác khôn
 
 ## Case chờ story khác
 
+Cập nhật 31/12/2026: US-02 đã có màn (nhánh `feature/TASK-1536/fin-21-us-02-man-nhat-ky`, `164ceded`) và code đó đã có trên nhánh của story này, nên các case chờ US-02 trong bảng dưới chạy được ở `/release`. Phần còn chờ: tên trường tiếng Việt ở bảng so sánh của loại bản ghi chưa có bảng trường (bảng nhãn của US-02, issue #131); H19 còn chờ US-01 và US-02 cùng vào một nhánh chạy được trên trình duyệt.
+
 Các case dưới đây chỉ chạy được khi story ghi ở cột giữa đã có code (đã push sau `/work`, hoặc đã vào `develop`). Case không có trong bảng thì không chờ story nào. Khi nhận tin story đó xong, chạy các case này và ghi kết quả ở bảng case phía trên.
 
 | Case | Chờ story | Cần gì ở story đó |

@@ -94,7 +94,8 @@
     "BACKUP_RESTORE": "Backup restore",
     "EMERGENCY_LOCK": "Emergency lock",
     "TEMP_LOCK": "Temporary lock",
-    "JOB_FAILED": "Job failed"
+    "JOB_FAILED": "Job failed",
+    "LOGOUT": "Log out"
   },
   "objectType": {
     "USER": "User account",
@@ -147,7 +148,9 @@
     "SCREEN": "Screen",
     "SCHEDULED_JOB": "Scheduled job",
     "STORED_FILE": "Attached file",
-    "LOGIN_ATTEMPT": "Login attempt"
+    "LOGIN_ATTEMPT": "Login attempt",
+    "AUDIT_LOG": "Access log",
+    "FILE_LINK": "File link"
   },
   "source": {
     "USER": "User action",

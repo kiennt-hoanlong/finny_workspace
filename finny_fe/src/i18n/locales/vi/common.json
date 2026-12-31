@@ -322,7 +322,9 @@
       "EMERGENCY_LOCK": "Khóa khẩn",
       "TEMP_LOCK": "Khóa tạm",
       "JOB_FAILED": "Việc chạy hỏng"
-    }
+    },
+    "yes": "Có",
+    "no": "Không"
   },
   "catalog": {
     "group": {

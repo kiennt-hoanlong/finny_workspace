@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { renderWithProviders, retypeDay, server } from '@/test-utils';
+import { renderWithProviders, retypeDay, server, stubModalDialogs } from '@/test-utils';
 
 import { AuditLogScreen } from './audit-log-screen';
 
@@ -506,5 +506,106 @@ describe('AuditLogScreen: one line (step 5, A2 to A4, E5)', () => {
 
     await screen.findByRole('region', { name: 'Chi tiết dòng nhật ký' });
     expect(row).toHaveAttribute('aria-selected', 'true');
+  });
+  describe('"Xem lịch sử bản ghi" (UC-02 step 6, FIN-21 US-04)', () => {
+    const serveHistory = (isDeleted = false): string[] => {
+      const asked: string[] = [];
+      server.use(
+        http.get('*/api/backend/audit-record-history', ({ request }) => {
+          asked.push(new URL(request.url).search);
+          return HttpResponse.json({
+            success: true,
+            data: {
+              objectType: detail.objectType,
+              objectId: detail.objectId,
+              objectLabel: 'DT00125 Công ty Minh An Phát',
+              isDeleted,
+              items: [
+                {
+                  id: '10245',
+                  occurredAt: detail.occurredAt,
+                  actorName: 'Nguyễn Văn A',
+                  action: EAuditAction.Update,
+                  changes: [
+                    {
+                      change: 'UPDATED',
+                      field: null,
+                      before: null,
+                      after: null,
+                      parentName: null,
+                      followedCode: null,
+                      companyName: null,
+                      permissionCode: null,
+                    },
+                  ],
+                  comparison: null,
+                  isValueHidden: false,
+                },
+              ],
+              meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+            },
+          });
+        }),
+      );
+      return asked;
+    };
+    const HISTORY = 'Xem lịch sử bản ghi';
+
+    beforeEach(() => {
+      stubModalDialogs();
+    });
+
+    it('H12, H13: opens the history of the record of the line in a frame, and "Đóng" gives the line back', async () => {
+      const asked = serveHistory();
+      renderScreen([edit]);
+      const region = await openLine();
+
+      await userEvent.click(region.getByRole('button', { name: HISTORY }));
+
+      const frame = within(await screen.findByRole('dialog'));
+      expect(
+        await frame.findByRole('heading', {
+          name: 'Lịch sử thay đổi: DT00125 Công ty Minh An Phát',
+        }),
+      ).toBeInTheDocument();
+      expect(await frame.findByRole('cell', { name: 'Sửa' })).toBeInTheDocument();
+      expect(asked[0]).toContain(`objectType=${detail.objectType}`);
+      expect(asked[0]).toContain(`objectId=${String(detail.objectId)}`);
+
+      await userEvent.click(frame.getByRole('button', { name: 'Đóng' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // The line stays open under the frame that was closed.
+      expect(region.getByText('10245')).toBeInTheDocument();
+    });
+
+    it('H15: a deleted record still opens its history, which says it was deleted (A4, UC-03 A3)', async () => {
+      serveHistory(true);
+      renderScreen([edit], { line: { ...detail, recordAccess: EAuditRecordAccess.Deleted } });
+      const region = await openLine();
+
+      await userEvent.click(region.getByRole('button', { name: HISTORY }));
+
+      expect(
+        await within(await screen.findByRole('dialog')).findByText(
+          'Bản ghi đã bị xóa nên không còn trang chi tiết. Lịch sử chỉ mở được từ nhật ký truy cập',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('R18: a line about no record has no history to open', async () => {
+      renderScreen([edit], {
+        line: {
+          ...detail,
+          objectId: null,
+          objectLabel: null,
+          recordAccess: EAuditRecordAccess.None,
+        },
+      });
+      const region = await openLine();
+
+      expect(region.getByText('10245')).toBeInTheDocument();
+      expect(region.queryByRole('button', { name: HISTORY })).not.toBeInTheDocument();
+    });
   });
 });

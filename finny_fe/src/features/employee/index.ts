@@ -7,3 +7,4 @@ export * from './use-add-employee';
 export * from './use-payroll-approval';
 export * from './use-payroll-requests';
 export type * from './types';
+export * from './history-format';

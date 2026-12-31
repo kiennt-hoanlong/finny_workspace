@@ -1,13 +1,17 @@
+import { useState } from 'react';
+
 import { EAuditRecordAccess } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
+import { AuditRecordHistoryDialog } from '@/features/record-history';
 import { formatVnDateTimeSeconds, useKeptRead } from '@/lib';
 import { Button, Callout, Card, cn, Tooltip } from '@mindra-ui';
 
 import { useAuditLogQuery } from '../hooks';
 import { getRecordPath } from '../record-paths';
 import { useAuditLabels } from '../use-audit-labels';
+import { useRecordHistoryFormat } from '../use-record-history-format';
 import styles from './audit-log.module.css';
 import { AuditValueTable } from './audit-value-table';
 
@@ -43,6 +47,33 @@ const OpenRecord = ({ line }: { line: IAuditLogDetail }) => {
     </Button>
   );
 };
+
+/**
+ * "Xem lịch sử bản ghi" (UC-02 step 6): every change of the record of the line, in a frame at the
+ * right of the screen. A deleted record still has it (A4); a line about no record has none.
+ */
+const RecordHistory = ({ line }: { line: IAuditLogDetail & { objectId: string } }) => {
+  const { t } = useTranslation('common');
+  const [isShown, setIsShown] = useState(false);
+  const formatEntry = useRecordHistoryFormat(line.objectType);
+
+  return (
+    <>
+      <Button onClick={() => setIsShown(true)} variant="outline">
+        {t('history.open')}
+      </Button>
+      <AuditRecordHistoryDialog
+        formatEntry={formatEntry}
+        label={line.objectLabel}
+        onClose={() => setIsShown(false)}
+        target={isShown ? { objectType: line.objectType, objectId: line.objectId } : null}
+      />
+    </>
+  );
+};
+
+const hasRecord = (line: IAuditLogDetail): line is IAuditLogDetail & { objectId: string } =>
+  line.objectId !== null;
 
 /**
  * The details of one line, under the list (UC-02 step 5; Figma 1667:211141): everything the line
@@ -97,6 +128,7 @@ export const AuditLogDetail = ({ seq, loading, renderError }: IAuditLogDetailPro
           <p className={cn(styles.muted, 'mindra-text-sm-regular')}>{t('detail.recordDeleted')}</p>
         ) : null}
         <div className={styles.detailActions}>
+          {hasRecord(line) ? <RecordHistory line={line} /> : null}
           <OpenRecord line={line} />
         </div>
       </Card>

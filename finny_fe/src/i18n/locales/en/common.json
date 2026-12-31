@@ -322,7 +322,9 @@
       "EMERGENCY_LOCK": "Emergency lock",
       "TEMP_LOCK": "Temporary lock",
       "JOB_FAILED": "Job failed"
-    }
+    },
+    "yes": "Yes",
+    "no": "No"
   },
   "catalog": {
     "group": {
