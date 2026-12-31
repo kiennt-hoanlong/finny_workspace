@@ -457,14 +457,7 @@ describe('Scheduled jobs (e2e)', () => {
     const ceo = await openSession(app, SETUP_SAMPLE.people.ceoHoanLong.email);
     expect((await app.api.post('/auth/logout', { token: ceo.token })).status).toBe(204);
     expect(await app.prisma.auditLog.count({ where: { action: EAuditAction.Logout } })).toBe(1);
-    // The first day of the month after this one, in Viet Nam: the run that reports this month.
-    const [year, month] = new Date(Date.now() + 7 * 60 * 60 * 1000)
-      .toISOString()
-      .split('-')
-      .map(Number) as [number, number];
-    const firstOfNextMonth = new Date(Date.UTC(year, month, 1, 0, 30) - 7 * 60 * 60 * 1000);
-
-    await app.get(MonthlyReportJobService).run(firstOfNextMonth);
+    await app.get(MonthlyReportJobService).run(nextMonth());
 
     const reports = await app.prisma.notificationOutbox.findMany({
       where: { kind: 'MONTHLY_REPORT' },
