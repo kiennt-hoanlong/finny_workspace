@@ -6,6 +6,7 @@ import { AppHeaderAvatar, ArrowLeftIcon, MenuItem, UsersIcon } from '@mindra-ui'
 import { isKeptToProfile, PROFILE_PATH } from '../config';
 import { useSessionQuery } from '../hooks';
 import { useLogoutQuestion } from '../use-logout-question';
+import { LogoutFailureDialog } from './logout-failure-dialog';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 
 import type { ReactNode } from 'react';
@@ -63,6 +64,7 @@ export const UserMenu = ({ children, badge }: IUserMenuProps) => {
         </MenuItem>
       </AppHeaderAvatar>
       <UnsavedChangesDialog {...dialog} />
+      <LogoutFailureDialog />
     </>
   );
 };

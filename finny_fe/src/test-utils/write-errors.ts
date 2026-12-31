@@ -33,6 +33,11 @@ export const WRITE_ERROR_CASES: [name: string, error: Error, sentence: string][]
   ],
   ['the same, once it is known which', movedCompany(), OTHER_COMPANY],
   [
+    'the audit line not written (FIN-21 UC 4.1, E1)',
+    refusal(500, EApiErrorCode.AuditLogWriteFailed),
+    'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+  ],
+  [
     'an unexpected failure (2.3 dòng 12)',
     refusal(400, EApiErrorCode.BadRequest),
     `Hệ thống gặp lỗi, mã tra cứu ${REQUEST_ID}. Hãy thử lại hoặc gửi mã này cho quản trị viên`,

@@ -3,6 +3,7 @@ import {
   composeReportLines,
   findInactiveAccounts,
   IReportedLine,
+  NOT_REPORTED_ACTIONS,
   reportedMonthOf,
 } from './monthly-report.rules';
 
@@ -14,6 +15,10 @@ describe('monthly exception report (QT-46.2, QT-46.3, QT-46.6)', () => {
       from: new Date('2026-12-31T17:00:00.000Z'),
       to: new Date('2027-01-31T17:00:00.000Z'),
     });
+  });
+
+  it('leaves out logins and logouts (FIN-21, rows 12 and 24 of the logged actions)', () => {
+    expect([...NOT_REPORTED_ACTIONS].sort()).toEqual([EAuditAction.Login, EAuditAction.Logout]);
   });
 
   const line = (overrides: Partial<IReportedLine>): IReportedLine => ({

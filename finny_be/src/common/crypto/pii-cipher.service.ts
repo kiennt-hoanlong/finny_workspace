@@ -36,6 +36,15 @@ export class PiiCipherService {
       .join(':');
   }
 
+  /**
+   * Whether a value has the stored form, without reading it: an audit line written before a field
+   * was encrypted holds the number as it was typed.
+   */
+  isEncrypted(stored: string): boolean {
+    const parts = stored.split(':');
+    return parts.length === 4 && parts[0] === KEY_VERSION;
+  }
+
   /** Throws when the value is not in the stored form, was changed, or belongs to another key. */
   decrypt(stored: string): string {
     const [version, iv, tag, ciphertext, ...rest] = stored.split(':');

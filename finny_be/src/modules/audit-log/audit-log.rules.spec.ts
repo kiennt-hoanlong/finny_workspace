@@ -1,8 +1,15 @@
-import { EAuditAction, EAuditObjectType, EAuditSource } from '@finny/shared';
+import {
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EAuditScreen,
+  EAuditSource,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import {
   computeAuditHash,
   findBrokenAuditLine,
+  maskAuditValues,
   IAuditLine,
   IAuditLineContent,
   prepareAuditValues,
@@ -46,16 +53,31 @@ const chain = (length: number, previousHash = ''): IAuditLine[] => {
 };
 
 describe('shapeAuditValues: which of before and after a line keeps (FIN-21 QT-05)', () => {
+  // One row per action of "Danh sách thao tác được ghi nhật ký" (FIN-21), then those only the code has.
   it.each([
     [EAuditAction.Create, null, after],
-    [EAuditAction.Delete, before, null],
     [EAuditAction.Update, before, after],
-    [EAuditAction.EmergencyLock, before, after],
+    [EAuditAction.Delete, before, null],
+    [EAuditAction.Post, before, after],
+    [EAuditAction.Cancel, before, after],
+    [EAuditAction.LockPeriod, before, after],
+    [EAuditAction.Reopen, before, after],
+    [EAuditAction.ChangePolicy, before, after],
+    [EAuditAction.ConfirmDifference, before, after],
     [EAuditAction.Login, null, null],
-    [EAuditAction.Rejected, null, after],
-    [EAuditAction.Reveal, null, after],
     [EAuditAction.Export, null, after],
+    [EAuditAction.RetentionPurge, null, after],
+    [EAuditAction.Reveal, null, after],
+    [EAuditAction.Rejected, null, after],
+    [EAuditAction.BackupRestore, null, after],
+    [EAuditAction.EmergencyLock, before, after],
     [EAuditAction.TempLock, null, after],
+    [EAuditAction.AmendPosted, before, after],
+    [EAuditAction.Logout, null, null],
+    [EAuditAction.Print, null, after],
+    [EAuditAction.Approve, before, after],
+    [EAuditAction.Reverse, before, after],
+    [EAuditAction.JobFailed, null, after],
   ])('%s', (action, expectedBefore, expectedAfter) => {
     expect(shapeAuditValues(action, before, after)).toEqual({
       before: expectedBefore,
@@ -68,6 +90,137 @@ describe('shapeAuditValues: which of before and after a line keeps (FIN-21 QT-05
       before: null,
       after,
     });
+  });
+});
+
+describe('the values a line stores under a fixed length (FIN-21, table 4.1 rows 4, 5, 6)', () => {
+  it.each([
+    ['action', EAuditAction, 50],
+    ['object type', EAuditObjectType, 63],
+    ['module', EAuditModule, 20],
+    ['screen', EAuditScreen, 63],
+  ])('every %s fits its column and is listed once', (_name, values, length) => {
+    const listed = Object.values(values);
+    expect(listed.filter((value) => value.length > length)).toEqual([]);
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+});
+
+describe('maskAuditValues: personal numbers read from a line (FIN-21 "Số bị che")', () => {
+  const cipher = {
+    isEncrypted: (stored: string): boolean => stored.startsWith('v1:'),
+    decrypt: (stored: string): string => {
+      if (!stored.endsWith(':ok')) {
+        throw new Error('This is not an encrypted value');
+      }
+      return stored.slice('v1:'.length, -':ok'.length);
+    },
+  };
+  const stored = (plain: string): string => `v1:${plain}:ok`;
+
+  it('shows the last four digits of every number of an employee, a person and a cash source', () => {
+    expect(
+      maskAuditValues(
+        {
+          fullName: 'Ada',
+          citizenId: stored('012345678901'),
+          personalTaxCode: stored('8765432109'),
+          socialInsuranceNo: stored('7912345678'),
+          bankAccountNo: stored('0011009876543'),
+          identityNo: stored('079200001234'),
+          accountNo: stored('1903456789012'),
+          accountNumber: stored('0011001234567'),
+        },
+        cipher,
+      ),
+    ).toEqual({
+      fullName: 'Ada',
+      citizenId: '********8901',
+      personalTaxCode: '******2109',
+      socialInsuranceNo: '******5678',
+      bankAccountNo: '*********6543',
+      identityNo: '********1234',
+      accountNo: '*********9012',
+      accountNumber: '*********4567',
+    });
+  });
+
+  it('masks a number an older line stored as it was typed', () => {
+    expect(maskAuditValues({ accountNumber: '0011009876543' }, cipher)).toEqual({
+      accountNumber: '*********6543',
+    });
+  });
+
+  it('masks each number of a list, stored as one value or as a list', () => {
+    expect(
+      maskAuditValues(
+        {
+          otherIdentityNos: stored('["B1234567","C7654321"]'),
+          nested: { otherIdentityNos: ['B1234567'] },
+        },
+        cipher,
+      ),
+    ).toEqual({
+      otherIdentityNos: ['****4567', '****4321'],
+      nested: { otherIdentityNos: ['****4567'] },
+    });
+  });
+
+  it('masks numbers at any depth and inside lists of records', () => {
+    expect(
+      maskAuditValues(
+        {
+          payload: { after: { accountNumber: stored('0011001234567'), name: 'VCB' } },
+          rows: [{ accountNo: stored('12345678') }],
+        },
+        cipher,
+      ),
+    ).toEqual({
+      payload: { after: { accountNumber: '*********4567', name: 'VCB' } },
+      rows: [{ accountNo: '****5678' }],
+    });
+  });
+
+  it('hides a number of four characters or fewer whole, and keeps an empty one empty', () => {
+    expect(
+      maskAuditValues(
+        { citizenId: stored('1234'), accountNo: stored('12'), bankAccountNo: null },
+        cipher,
+      ),
+    ).toEqual({ citizenId: '****', accountNo: '**', bankAccountNo: null });
+  });
+
+  it('gives nothing for a number that no longer decrypts, and still reads the rest', () => {
+    expect(
+      maskAuditValues({ citizenId: 'v1:012345678901:broken', fullName: 'Ada' }, cipher),
+    ).toEqual({ citizenId: null, fullName: 'Ada' });
+  });
+
+  it('masks a number told as a change of a field, the way a request to the CEO lists it', () => {
+    expect(
+      maskAuditValues(
+        {
+          changes: [
+            { field: 'name', before: null, after: 'VCB' },
+            { field: 'accountNumber', before: '0011009876543', after: stored('0011001234567') },
+          ],
+        },
+        cipher,
+      ),
+    ).toEqual({
+      changes: [
+        { field: 'name', before: null, after: 'VCB' },
+        { field: 'accountNumber', before: '*********6543', after: '*********4567' },
+      ],
+    });
+  });
+
+  it('leaves the tax code of an organization as it is', () => {
+    expect(maskAuditValues({ taxCode: '0312345678' }, cipher)).toEqual({ taxCode: '0312345678' });
+  });
+
+  it('gives back nothing for a line without values', () => {
+    expect(maskAuditValues(null, cipher)).toBeNull();
   });
 });
 
@@ -203,6 +356,27 @@ describe('prepareAuditValues', () => {
         newAccountNo: 'enc(444455556666)',
         reason: 'New bank',
       },
+    });
+  });
+
+  it('encrypts a personal number told as a change of a field (`field`, `before`, `after`)', () => {
+    expect(
+      prepareAuditValues(
+        {
+          changes: [
+            { field: 'name', before: null, after: 'VCB' },
+            { field: 'accountNumber', before: null, after: '0071000123456' },
+            { field: 'AccountNumber', before: '0071000123456', after: '0071000999999' },
+          ],
+        },
+        encrypt,
+      ),
+    ).toEqual({
+      changes: [
+        { field: 'name', before: null, after: 'VCB' },
+        { field: 'accountNumber', before: null, after: 'enc(0071000123456)' },
+        { field: 'AccountNumber', before: 'enc(0071000123456)', after: 'enc(0071000999999)' },
+      ],
     });
   });
 

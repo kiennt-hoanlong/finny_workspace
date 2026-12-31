@@ -21,6 +21,8 @@ export const EAuditAction = {
   ChangePolicy: 'CHANGE_POLICY',
   ConfirmDifference: 'CONFIRM_DIFFERENCE',
   Login: 'LOGIN',
+  /** FIN-21, row 24: the user pressed "Đăng xuất". A session that ends any other way has no such line. */
+  Logout: 'LOGOUT',
   Export: 'EXPORT',
   Print: 'PRINT',
   RetentionPurge: 'RETENTION_PURGE',
@@ -137,10 +139,28 @@ export const EAuditObjectType = {
   /** A run of a scheduled job (00:00, 02:00, the monthly report). */
   ScheduledJob: 'SCHEDULED_JOB',
   StoredFile: 'STORED_FILE',
+  /** FIN-21: lines of the audit log itself, when the retention job removes them. */
+  AuditLog: 'AUDIT_LOG',
   LoginAttempt: 'LOGIN_ATTEMPT',
 } as const;
 
 export type EAuditObjectType = (typeof EAuditObjectType)[keyof typeof EAuditObjectType];
+
+/**
+ * The screen or report an export or a print line is about (FIN-21, table 4.1 row 6): such a line
+ * has the object type `SCREEN` and one of these under `screen` in its after value.
+ */
+export const EAuditScreen = {
+  AccessReview: 'ACCESS_REVIEW',
+  Accounts: 'ACCOUNTS',
+  MisaAccounts: 'MISA_ACCOUNTS',
+  Partners: 'PARTNERS',
+  AccountLedger: 'ACCOUNT_LEDGER',
+  TrialBalance: 'TRIAL_BALANCE',
+  PartyBalances: 'PARTY_BALANCES',
+} as const;
+
+export type EAuditScreen = (typeof EAuditScreen)[keyof typeof EAuditScreen];
 
 /** Why an attempt was refused and logged as such (FIN-01 QT-34 h). */
 export const EAuditRejectionReason = {
@@ -184,4 +204,6 @@ export const PERSONAL_DATA_FIELDS: readonly string[] = [
   'identityNo',
   'otherIdentityNos',
   'accountNo',
+  // FIN-02: the account number of a bank cash source (FIN-21, "Số bị che").
+  'accountNumber',
 ];

@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditScreen,
   ECatalogStatus,
   ECompanyRole,
   ECompanyStatus,
@@ -94,7 +95,11 @@ describe('FIN-02 UC 4.6: the lookup of old MISA accounts', () => {
     (await readLookupRow(app, code)).finnyAccount?.code ?? null;
   const countExports = () =>
     app.prisma.auditLog.count({
-      where: { action: EAuditAction.Export, objectType: EAuditObjectType.MisaAccount },
+      where: {
+        action: EAuditAction.Export,
+        objectType: EAuditObjectType.Screen,
+        after: { path: ['screen'], equals: EAuditScreen.MisaAccounts },
+      },
     });
 
   beforeAll(async () => {
@@ -428,9 +433,20 @@ describe('FIN-02 UC 4.6: the lookup of old MISA accounts', () => {
 
       expect(done.status).toBe(204);
       const line = await app.prisma.auditLog.findFirstOrThrow({
-        where: { action: EAuditAction.Export, objectType: EAuditObjectType.MisaAccount },
+        where: {
+          action: EAuditAction.Export,
+          after: { path: ['screen'], equals: EAuditScreen.MisaAccounts },
+        },
+        orderBy: { seq: 'desc' },
       });
-      expect(line).toMatchObject({ companyId: group.hoanLong.id, module: Fin02 });
+      expect(line).toMatchObject({
+        companyId: group.hoanLong.id,
+        module: Fin02,
+        objectType: EAuditObjectType.Screen,
+        objectId: null,
+        before: null,
+      });
+      expect(line.after).toMatchObject({ screen: EAuditScreen.MisaAccounts });
       expect(line.after).toMatchObject({ count: ROWS });
     });
 

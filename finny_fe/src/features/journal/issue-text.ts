@@ -221,6 +221,9 @@ export const formatJournalErrorCode = (
       return t('errors.PERIOD_LOCKING');
     case EApiErrorCode.JournalEntryInPayrollImport:
       return t('errors.JOURNAL_ENTRY_IN_PAYROLL_IMPORT');
+    // Not a rule of the journal, but no write of it may give it another sentence (FIN-21 E1).
+    case EApiErrorCode.AuditLogWriteFailed:
+      return t('error.auditLogWriteFailed', { ns: 'common' });
     default:
       return null;
   }

@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditScreen,
   EPartnerCodeChangeStatus,
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
@@ -28,6 +29,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { composeScreenEntry } from '../audit-log/screen-entry';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
@@ -399,7 +401,10 @@ export class PartnersService {
       await this.audit.record(
         tx,
         context,
-        partnerAuditEntry(EAuditAction.Export, EAuditObjectType.Partner, null, {
+        // The directory is shared by every company: the line names none.
+        composeScreenEntry(EAuditAction.Export, EAuditScreen.Partners, {
+          module: EAuditModule.Fin03,
+          companyId: null,
           after: { filters: { ...query }, rowCount: partners.length },
         }),
       );

@@ -391,6 +391,25 @@ describe('ChangePasswordForm', () => {
       expect(logouts.sent).toBe(1);
     });
 
+    it('stays on the form and says why when the logout could not be logged (FIN-21 E1)', async () => {
+      server.use(
+        http.post('*/api/auth/logout', () =>
+          HttpResponse.json({ code: EApiErrorCode.AuditLogWriteFailed }, { status: 500 }),
+        ),
+      );
+      const { router } = await renderForm();
+      const path = router.state.location.pathname;
+
+      await askToLogOut();
+
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+        }),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
+    });
+
     it('asks first once something is typed: "Ở lại" keeps it, "Vẫn đăng xuất" leaves (E09)', async () => {
       const logouts = countLogouts();
       const { router } = await renderForm();

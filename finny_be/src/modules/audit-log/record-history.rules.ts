@@ -4,10 +4,10 @@ import {
   ERecordHistoryChange,
   ERecordHistoryField,
   IRecordHistoryEntry,
-  maskPersonalNumber,
   TRecordHistoryValue,
 } from '@finny/shared';
 import { formatOwnershipRatio } from '../../common/rules/ownership-ratio';
+import { maskStoredNumber } from './audit-log.rules';
 
 /**
  * The kinds of record a history value can point to. A company is `code · name` for a parent
@@ -165,7 +165,9 @@ export const composeFieldDrafts = (
     }
     const show = (value: unknown): TRecordHistoryValue => {
       if (isPersonal) {
-        return typeof value === 'string' ? maskPersonalNumber(decrypt(value)) : null;
+        // These fields were encrypted from their first line on: none holds a number as typed.
+        const masked = maskStoredNumber(value, { isEncrypted: () => true, decrypt });
+        return typeof masked === 'string' ? masked : null;
       }
       return isRatio ? formatHistoryRatio(value) : toValue(value);
     };
