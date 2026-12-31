@@ -17,7 +17,7 @@ name: _Deploy
 #               optional MAIL_HOST, MAIL_USER, MAIL_PASS, RESEND_API_KEY (with MAIL_PROVIDER resend)
 #   variables   IMAGE_PREFIX (ends with "/"), optional DEPLOY_PATH (default: app), LOG_LEVEL,
 #               MAIL_PROVIDER (smtp or resend), MAIL_PORT, MAIL_SECURE, MAIL_FROM, TRUST_PROXY (see the compose file),
-#               WEB_APP_URL (the address users open, e.g. https://finny-dev.duckdns.org: links in notices),
+#               WEB_APP_URL (the address users open, e.g. https://finny-dev.hoanlong.tech: links in notices),
 #               optional LARK_APP_ID with the secret LARK_APP_SECRET (the Finny app on Lark; both or neither),
 #               LARK_BASE_URL, LARK_ACCOUNTS_URL, LARK_APPLINK_URL (only for Feishu),
 #               GCS_BUCKET (required: the service account of the VM needs Storage Object User on it
