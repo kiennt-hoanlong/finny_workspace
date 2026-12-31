@@ -1090,6 +1090,20 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
       // FIN-01 QT-03b: a wrong one counts like a wrong login, under the pair of email and IP.
       expect(counted._sum.attempts).toBe(1);
       expect(right.status).toBe(200);
+      // FIN-21 UC 4.1, A4: its own action, on the period, with what it was and what it became.
+      const reopened = await app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.Reopen },
+        select: { objectType: true, before: true, after: true },
+      });
+      expect(reopened).toHaveLength(1);
+      expect(reopened[0]?.objectType).toBe(EAuditObjectType.AccountingPeriod);
+      expect(reopened[0]?.before).not.toBeNull();
+      expect(reopened[0]?.after).not.toBeNull();
+      expect(
+        await app.prisma.auditLog.count({
+          where: { action: EAuditAction.Update, objectType: EAuditObjectType.AccountingPeriod },
+        }),
+      ).toBe(0);
     });
 
     it('4a: a request to the CEO asks no password', async () => {

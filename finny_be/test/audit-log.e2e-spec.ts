@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditScreen,
   EAuditRejectionReason,
   EAuditSource,
 } from '@finny/shared';
@@ -405,6 +406,72 @@ describe('audit log', () => {
   });
 
   describe('the numbering and the chain', () => {
+    it('FIN-21 US-01 E16 chains the lines of the release before with those written now', async () => {
+      // As the release before wrote them: a login about the session, a print logged as an export,
+      // an export about the record, a cash source with its account number as typed.
+      await saveProduct(
+        'a',
+        entry({ action: EAuditAction.Login, objectType: EAuditObjectType.Session }),
+      );
+      await saveProduct(
+        'b',
+        entry({
+          action: EAuditAction.Export,
+          objectType: EAuditObjectType.Screen,
+          objectId: null,
+          after: { screen: 'access-review' },
+        }),
+      );
+      await saveProduct(
+        'c',
+        entry({
+          action: EAuditAction.Export,
+          objectType: EAuditObjectType.Account,
+          objectId: null,
+        }),
+      );
+      // As this release writes them.
+      await saveProduct(
+        'd',
+        entry({ action: EAuditAction.Login, objectType: EAuditObjectType.User }),
+      );
+      await saveProduct(
+        'e',
+        entry({ action: EAuditAction.Logout, objectType: EAuditObjectType.User }),
+      );
+      await saveProduct(
+        'f',
+        entry({
+          action: EAuditAction.Print,
+          objectType: EAuditObjectType.Screen,
+          objectId: null,
+          after: { screen: EAuditScreen.AccessReview },
+        }),
+      );
+      await saveProduct(
+        'g',
+        entry({
+          objectType: EAuditObjectType.CashSource,
+          before: { accountNumber: '0011009876543' },
+          after: { accountNumber: '0011001234567' },
+        }),
+      );
+
+      const written = await chain();
+      expect(written.map((line) => [line.action, line.objectType])).toEqual([
+        [EAuditAction.Login, EAuditObjectType.Session],
+        [EAuditAction.Export, EAuditObjectType.Screen],
+        [EAuditAction.Export, EAuditObjectType.Account],
+        [EAuditAction.Login, EAuditObjectType.User],
+        [EAuditAction.Logout, EAuditObjectType.User],
+        [EAuditAction.Print, EAuditObjectType.Screen],
+        [EAuditAction.Update, EAuditObjectType.CashSource],
+      ]);
+      expect(findBrokenAuditLine(written, '')).toBeNull();
+      // The last line holds neither number in a readable form.
+      expect(JSON.stringify(written.at(-1))).not.toMatch(/0011009876543|0011001234567/);
+    });
+
     it('chains every line to the one before it, encrypted values included', async () => {
       for (const name of ['a', 'b', 'c', 'd']) {
         await saveProduct(name);
