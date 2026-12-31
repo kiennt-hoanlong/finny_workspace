@@ -32,7 +32,8 @@ File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 195 cas
 | 2 (31/12/2026) | Việc 6, phần chính: `GET /audit-logs/:seq` | Xong phần code và unit test: mọi trường trừ mã kiểm tra, bảng so sánh (Thêm, Xóa, Đăng nhập theo A2), che 4 chữ số cuối cho số cá nhân và số tài khoản nguồn tiền (cả dòng cũ lưu mã hóa), ẩn giá trị theo quyền ở phân hệ của dòng (E5; dòng không có phân hệ theo lựa chọn A của issue #135), trạng thái của nút "Mở bản ghi" (A3, A4), dòng ngoài phạm vi trả 404. Bộ kiểm backend xanh (3.381 unit test) |
 | e2e (31/12/2026) | Chạy trên Postgres 16 và Redis dựng tại máy của session (không có Docker; trình giả lập Cloud Storage thay bằng một máy chủ giả chỉ đủ cho bước tạo bucket) | Migration áp được lên database trống, `prisma migrate diff` không lệch. Hai tệp e2e của story: 42/42 xanh. Chạy lại `audit-log.e2e-spec.ts`, `access.e2e-spec.ts` và một tệp của đối tác: 92/92 xanh. Cả bộ e2e: đang chạy, kết quả ghi ở báo cáo; các test tải tệp lên không tin được trên máy chủ giả |
 | Còn lại của backend | Tên của bản ghi được dẫn tới trong bảng so sánh (E36), che dòng lương của bút toán (E31), nhãn cho bản ghi con và cho vai trò (H08, H57), test tải lớn (E07, việc 8) | Chưa làm |
-| 3 | Việc 9 đến 16 (frontend) | Chưa làm |
+| 3 (31/12/2026) | Việc 9 đến 16 (frontend) | Xong phần chính: mục menu, ô tổng quan, thẻ của thanh Quản trị, route `/system/audit-logs`, mười ô lọc, danh sách có sắp xếp và phân trang, vùng chi tiết và bảng "Giá trị trước, giá trị sau" dưới danh sách, màn thiếu quyền (dẫn về Trang chủ kèm hộp báo; quản trị viên có đường dẫn "Về trang Người dùng"), chữ xám cho quản trị viên ở trang Hệ thống (H62), test so khớp tên sắp xếp của backend với file ngôn ngữ. Lint, prettier, type-check, `i18n:check`, build: xanh. `pnpm test:ci`: 7.091 test qua, 3 test hỏng có từ trước và không thuộc story (xem dưới). |
+| Còn lại của frontend | Danh mục tên trường cho bảng so sánh (D5; hiện đang hiện khóa kỹ thuật), test proxy của server Hono (L-007), rà responsive và trợ năng | Chưa làm |
 
 Khác so với bảng việc ở trên, sau session 1:
 
@@ -41,6 +42,19 @@ Khác so với bảng việc ở trên, sau session 1:
 - Sắp theo cột có nhãn (D4): câu truy vấn sắp bằng vị trí của mã trong danh sách đã xếp theo tên tiếng Việt (`AUDIT_*_SORT_NAMES` ở `@finny/shared`), trên tập dòng đã lọc; chưa đọc theo từng nhóm bằng chỉ mục như D4 mô tả. Case tải lớn E07 sẽ cho biết có cần đổi không.
 - Tên tiếng Việt của thao tác, phân hệ và loại đối tượng dùng để sắp xếp nằm ở `packages/shared/src/audit-log-api.ts`; tên loại đối tượng là bản tạm trong lúc chờ issue #131. Session 3 thêm test frontend giữ các tên này khớp tệp locale.
 - Hai mã lỗi mới: `AUDIT_LOG_RANGE_INVALID` (E2, E3 khi gửi thẳng), `AUDIT_LOG_FILTER_TOO_LONG` (MSG-CHUNG-21, kèm tên ô và giới hạn).
+
+### Test hỏng không do story này (31/12/2026)
+
+Đã kiểm từng nhóm, không nhóm nào do thay đổi của US-02:
+
+| Nơi | Test hỏng | Nguyên nhân | Cách kiểm |
+| --- | --- | --- | --- |
+| Frontend | `pages/payroll-import-page.test.tsx`, `pages/payroll-imports-page.test.tsx`, `features/reconciliation/components/evidence-files.test.tsx` (mỗi tệp một test về lưu file) | Máy của session chạy Node 22, repo yêu cầu Node 24 trở lên; `Blob` của bản 22 không trả nội dung như test chờ | Hỏng y như vậy khi cất hết thay đổi của story (`git stash`) |
+| Backend e2e | Các bộ có tải file lên, nhập bảng lương, xuất MISA, và những ca dùng kết quả của chúng (xóa hồ sơ nhân viên, nguồn tiền) | Không có Docker nên kho file là một máy chủ giả chỉ đủ cho bước tạo bucket; thư viện Cloud Storage báo `FILE_NO_UPLOAD` (nội dung tải lên không khớp), route trả 500 | Bật log lỗi của máy chủ khi chạy lại `payroll-imports.e2e-spec.ts` |
+| Backend e2e | `scheduled-jobs.e2e-spec.ts`: hai ca báo cáo tháng | Test tính "một ngày của tháng sau" bằng hôm nay cộng 32 ngày; chạy đúng ngày 31/12 thì rơi vào 01/02, báo cáo lấy nhầm tháng. Lỗi của test, có từ trước | Đọc test; chạy riêng vẫn hỏng hai ca này, 78 ca còn lại qua |
+| Backend e2e | `access-review.e2e-spec.ts`: hai ca thứ tự in | Chỉ hỏng trong lần chạy cả bộ; chạy riêng thì qua | Chạy riêng: qua |
+
+Việc còn phải làm ở `/release`: chạy cả bộ e2e trên stack Docker thật (`docker-compose.test.yml`) và Node 24, vì máy của session không dựng được.
 
 ### Hàm che số: gộp với US-01 khi rebase
 
@@ -119,7 +133,7 @@ Dòng có chữ "cần duyệt" là chỗ chủ dự án quyết trước `/work
 - D5 (chủ dự án đã duyệt phương án đầy đủ, 30/12/2026). Bảng so sánh cần tên trường và tên của bản ghi được dẫn tới (giá trị đang lưu là mã định danh) cho khoảng 55 loại đối tượng; code mới có danh mục cho sáu loại (`record-history.rules.ts`). Đề xuất: US-02 lập danh mục cho mọi loại đang có trong `EAuditObjectType`, US-04 và US-05 dùng lại. Khóa chưa có tên thì hiện khóa kỹ thuật và ghi cảnh báo ở máy chủ. Đây là phần nặng nhất của story. Phương án khác: US-02 chỉ làm các loại đặc tả nêu tên, phần còn lại chuyển US-05; khi đó màn Nhật ký có dòng hiện khóa kỹ thuật cho tới khi US-05 xong.
 - D6 (chủ dự án đã chốt ở US-01, 30/12/2026, theo session điều phối). Giữ cách lưu của DEC-002 (số cá nhân lưu mã hóa); phần đọc giải mã rồi chỉ trả 4 chữ số cuối, dòng đã lưu ở dạng che thì trả nguyên. Dùng các hàm che đang có (`maskPersonalNumber`, `maskPartnerNumber`, `maskAccountNumber`, `maskPayrollLines`), gom vào một hàm đọc giá trị của nhật ký. Hàm đọc dùng chung do story vào `develop` trước thêm, story sau dùng lại.
 - D7 (chủ dự án đã chốt, 30/12/2026). Ngưỡng của case tải lớn (E07): 1.000.000 dòng, trang đầu dưới 1 giây, mỗi lần lọc hoặc sắp xếp dưới 2 giây, tổng số dòng đếm chính xác. Test tải lớn chạy riêng, không nằm trong bộ e2e chạy ở mỗi PR; bộ e2e thường chỉ kiểm kế hoạch truy vấn không quét cả bảng.
-- D8. Bộ lọc không nằm trên địa chỉ, trừ `seq` (để nút "Mở dòng nhật ký" của US-12 dẫn tới). Tải lại trang về mặc định của bước 1.
+- D8 (đổi ở session 3 của /work). Bộ lọc, cách sắp, trang và dòng đang mở nằm trên địa chỉ bằng `nuqs`, như các màn danh sách khác của repo (`features/audit-log/search-params.ts`). Tải lại trang hoặc gửi đường dẫn cho người khác thì giữ nguyên bộ lọc; mở màn từ menu thì về mặc định của bước 1. Bản đầu của plan ghi "không nằm trên địa chỉ, trừ `seq`": bỏ, vì trái quy ước của repo và làm mất bộ lọc khi tải lại. `seq` vẫn là tham số để nút "Mở dòng nhật ký" của US-12 dẫn tới.
 - D9. Ô Mã truy vết nhận chữ, số và dấu gạch: mã đang được ghi là chuỗi 36 ký tự có dấu "-". Đặc tả ghi "Chữ và số"; báo lại ở mục "Đặc tả khác hành vi đang có".
 - D10. E1 giữ cách của FIN-01 US-16 cho tới khi BA trả lời câu hỏi 1: `PermissionGate` với câu riêng, về Trang chủ, hộp thông báo; hộp của quản trị viên có thêm liên kết "Về trang Người dùng". Xem mục "Hành vi E1".
 - D11 (chủ dự án đã chốt, 30/12/2026). Ô Người thao tác chỉ liệt kê tài khoản thuộc pháp nhân mà người xem có ô Xem FIN-21: tài khoản đang giữ vai trò ở các pháp nhân đó, cộng tài khoản từng thao tác trên dữ liệu của các pháp nhân đó (để người đã bị gỡ vai trò hoặc đã khóa vẫn lọc được), và mục "Hệ thống". Hệ quả: dòng Dùng chung của người chỉ thuộc pháp nhân khác (ví dụ dòng Đăng nhập) vẫn hiện tên ở cột Người thao tác nhưng không chọn được ở ô lọc. Ô Loại đối tượng liệt kê mọi loại đã có trong nhật ký, không thu hẹp theo người xem.

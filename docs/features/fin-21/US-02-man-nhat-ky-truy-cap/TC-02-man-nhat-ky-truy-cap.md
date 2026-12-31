@@ -418,7 +418,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H73 | UI | [Chrome] Đọc cây truy cập của màn và của khung chi tiết | Mỗi ô lọc có nhãn; bảng có tiêu đề cột; tiêu đề cột sắp xếp là nút có tên; vùng chi tiết và bảng so sánh có tiêu đề; dòng đang chọn được báo là đang chọn; câu lỗi gắn với ô; nhãn cảnh báo có chữ, không chỉ có màu | PENDING | |
 | H74 | UI | [Chrome] Bấm Tab từ đầu vùng bộ lọc | Tiêu điểm đi theo thứ tự ô 1 đến 10 của bảng Điều kiện lọc nhật ký, rồi "Xóa lọc", rồi bảng | PENDING | |
 | H75 | UI | [Chrome] KTT mở thẳng địa chỉ màn Nhật ký; mở ở tab mới | Màn mở như bước 1 | PENDING | |
-| H76 | UI | [Chrome] Đã lọc theo Phân hệ rồi tải lại trang | Màn về mặc định của bước 1 (bộ lọc không nằm trên địa chỉ, trừ seq) | PENDING | |
+| H76 | UI | [Chrome] Đã lọc theo Phân hệ rồi tải lại trang | Bộ lọc, cách sắp, trang và dòng đang mở còn nguyên vì nằm trên địa chỉ (quy ước của repo); mở màn từ menu thì về mặc định của bước 1 | PENDING | |
 | H77 | UI | [Chrome] Từ chi tiết bấm "Mở bản ghi", rồi bấm Back; rồi Forward | Back về màn Nhật ký, dữ liệu được đọc lại; Forward tới lại trang bản ghi; phiên được kiểm lại ở mỗi lần | PENDING | |
 | H78 | Responsive | [Chrome] 1440: danh sách | Khớp Figma; bảng không cuộn ngang | PENDING | |
 | H79 | Responsive | [Chrome] 768: danh sách, bộ lọc | Không vỡ: trang không cuộn ngang, bảng cuộn ngang trong khung của nó, mười ô lọc và "Xóa lọc" bấm được | PENDING | |
