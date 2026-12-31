@@ -204,9 +204,13 @@ export interface INamedFile {
 /**
  * A file the backend writes on request, such as an Excel export: its bytes, and the name its
  * `Content-Disposition` header gives it. Same session refresh as `apiClient`. A refusal rejects
- * with the ApiError of its JSON body, a file without a name with an ApiContractError.
+ * with the ApiError of its JSON body, a file without a name with an ApiContractError. A file that
+ * takes long to arrive names its own `timeoutMs`.
  */
-export const apiNamedFileClient = async (path: string, init?: RequestInit): Promise<INamedFile> => {
+export const apiNamedFileClient = async (
+  path: string,
+  init?: IApiRequestInit,
+): Promise<INamedFile> => {
   const response = await sendToBackend(path, init);
   if (!response.ok) await readResponse(response).catch(announceRefusal);
   const fileName = readFileName(response);

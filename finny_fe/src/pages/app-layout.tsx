@@ -6,6 +6,7 @@ import { Outlet, useLocation } from 'react-router';
 import { AppSidebar, LocaleSwitcher, ReloadFailureNotice } from '@/components/common';
 import { APP_NAME } from '@/constants';
 import { useSidebarModules } from '@/features/access';
+import { AuditExportNotices } from '@/features/audit-export';
 import {
   CompanySwitcher,
   LoginNotice,
@@ -53,6 +54,8 @@ export const AppLayout = () => {
 
   return (
     <div className={styles.frame}>
+      {/* Above the pages: an export goes on, and tells its outcome, whatever page is open. */}
+      <AuditExportNotices />
       {isTablet ? (
         <AppSidebar
           className={styles.sidebar}

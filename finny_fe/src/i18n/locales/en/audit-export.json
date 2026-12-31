@@ -1,0 +1,16 @@
+{
+  "button": "Export to Excel",
+  "confirm": {
+    "title": "Export to Excel",
+    "question": "Rows to export: {{count}}. Export the filtered audit log rows to an Excel file?",
+    "no": "No",
+    "yes": "Export",
+    "close": "Close"
+  },
+  "done": "Exported {{count}} audit log rows to an Excel file",
+  "errors": {
+    "empty": "There are no audit log rows to export. Change the filters",
+    "tooLarge": "There are more than 1,000,000 rows. Narrow the filters and export again",
+    "failed": "The audit log export failed. Try again"
+  }
+}

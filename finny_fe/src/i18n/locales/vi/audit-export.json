@@ -1,0 +1,16 @@
+{
+  "button": "Xuất Excel",
+  "confirm": {
+    "title": "Xuất Excel",
+    "question": "Số dòng sẽ xuất: {{count}}. Xuất các dòng nhật ký đang lọc ra tệp Excel?",
+    "no": "Không",
+    "yes": "Xuất",
+    "close": "Đóng"
+  },
+  "done": "Đã xuất {{count}} dòng nhật ký ra tệp Excel",
+  "errors": {
+    "empty": "Không có dòng nhật ký nào để xuất. Hãy đổi điều kiện lọc",
+    "tooLarge": "Có hơn 1.000.000 dòng. Hãy thu hẹp bộ lọc rồi xuất lại",
+    "failed": "Xuất nhật ký không thành công. Hãy thử lại"
+  }
+}
