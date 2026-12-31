@@ -14,6 +14,8 @@ export interface INewSession {
   activeCompanyId: string | null;
   ip: string;
   userAgent: string | null;
+  /** FIN-04: the Lark account that had Finny open; left out for a session opened in a browser. */
+  larkOpenId?: string | null;
 }
 
 export interface ISessionForRefresh {
@@ -188,6 +190,17 @@ export class SessionsService {
     return ended === 1;
   }
 
+  /**
+   * FIN-04: the session goes on inside Lark, open as this Lark account. Nothing changes for a
+   * session that has ended.
+   */
+  async setLarkOpener(id: string, larkOpenId: string): Promise<void> {
+    await this.prisma.session.updateMany({
+      where: { id, endedAt: null },
+      data: { larkOpenId },
+    });
+  }
+
   /** Ends one session in place. Not an error when it has already ended. */
   async end(id: string, end: ISessionEnd): Promise<void> {
     await this.endWhere(this.prisma, { id }, end);
@@ -203,6 +216,25 @@ export class SessionsService {
     client: Prisma.TransactionClient = this.prisma,
   ): Promise<number> {
     return this.endWhere(client, { userId }, end);
+  }
+
+  /**
+   * FIN-04 "Phiên mở qua tài khoản Lark cũ": ends the sessions of a user that were opened with
+   * this Lark account as the one that had Finny open, however the person signed in. The session
+   * that is making the change stays. A session opened in a browser has no Lark account and stays.
+   */
+  async endOpenedThroughLark(
+    client: Prisma.TransactionClient,
+    userId: string,
+    larkOpenId: string,
+    keptSessionId: string | null,
+    end: ISessionEnd,
+  ): Promise<number> {
+    return this.endWhere(
+      client,
+      { userId, larkOpenId, ...(keptSessionId === null ? {} : { id: { not: keptSessionId } }) },
+      end,
+    );
   }
 
   /**
@@ -320,6 +352,24 @@ export class SessionsService {
       return false;
     }
     return session.endedAt.getTime() < session.createdAt.getTime() + this.maxSeconds * 1000;
+  }
+
+  /**
+   * Whether session `id` is the first one its user opened after `moment`: FIN-04 "Đăng nhập lần kế
+   * tiếp sau khi tự liên kết" tells of a link at that login alone.
+   */
+  async isFirstOpenedSince(id: string, userId: string, moment: Date): Promise<boolean> {
+    const session = await this.prisma.session.findFirst({
+      where: { id, userId, createdAt: { gt: moment } },
+      select: { createdAt: true },
+    });
+    if (!session) {
+      return false;
+    }
+    const earlier = await this.prisma.session.count({
+      where: { userId, createdAt: { gt: moment, lt: session.createdAt } },
+    });
+    return earlier === 0;
   }
 
   /** Whose session it is: the owner of a session, live or not. */

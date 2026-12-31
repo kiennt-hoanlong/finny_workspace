@@ -1,0 +1,183 @@
+{
+  "admin": "Quản trị",
+  "breadcrumb": "Đường dẫn",
+  "section": "Kết nối",
+  "title": "Thông báo đã gửi",
+  "none": "—",
+  "list": {
+    "title": "Danh sách thông báo",
+    "newestFirst": "Mới nhất ở trên",
+    "search": "Tiêu đề, nội dung, bản ghi liên quan",
+    "searchField": "Ô tìm",
+    "noData": "Chưa có dữ liệu",
+    "noMatch": "Không tìm thấy kết quả phù hợp",
+    "total": "Tổng số: {{total}}",
+    "resendSelected": "Gửi lại các dòng đã chọn",
+    "resend": "Gửi lại",
+    "resendOf": "Gửi lại thông báo gửi {{recipient}} lúc {{time}}",
+    "select": "Chọn thông báo gửi {{recipient}} lúc {{time}}",
+    "selectAll": "Chọn tất cả dòng Gửi lỗi trên trang",
+    "open": "Xem chi tiết thông báo gửi {{recipient}} lúc {{time}}",
+    "groupTitle": "{{group}} · {{title}}",
+    "pagination": {
+      "first": "Trang đầu",
+      "previous": "Trang trước",
+      "next": "Trang sau",
+      "last": "Trang cuối",
+      "pageSize": "Số dòng mỗi trang"
+    }
+  },
+  "filter": {
+    "recipient": "Người nhận",
+    "company": "Pháp nhân",
+    "sharedCompany": "Dùng chung",
+    "group": "Nhóm thông báo",
+    "status": "Trạng thái gửi",
+    "reason": "Lý do gửi lỗi",
+    "value": "{{filter}}: {{value}}",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "pickDate": "Chọn ngày",
+    "more": "Bộ lọc khác",
+    "clear": "Xóa bộ lọc",
+    "rangeInverted": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"
+  },
+  "column": {
+    "createdAt": "Thời điểm tạo",
+    "recipient": "Người nhận",
+    "company": "Pháp nhân",
+    "group": "Nhóm thông báo, tiêu đề",
+    "status": "Trạng thái gửi",
+    "reason": "Lý do gửi lỗi",
+    "sentAt": "Giờ gửi",
+    "readAt": "Thời điểm đã đọc",
+    "actions": "Thao tác"
+  },
+  "group": {
+    "CONTROL": "Kiểm soát",
+    "APPROVAL": "Duyệt",
+    "TASK": "Việc cần xử lý",
+    "INFO": "Thông tin"
+  },
+  "status": {
+    "WAITING": "Chờ gửi",
+    "RETRYING": "Đang tự gửi lại",
+    "SENT": "Đã gửi",
+    "FAILED": "Gửi lỗi",
+    "STOPPED": "Không gửi nữa"
+  },
+  "reason": {
+    "RECIPIENT_NOT_FOUND": "Không tìm thấy tài khoản Lark của người nhận",
+    "RECIPIENT_OUT_OF_SCOPE": "Người nhận ngoài phạm vi dùng ứng dụng Finny trên Lark",
+    "MESSAGING_REFUSED": "Lark không cho nhắn tới người nhận",
+    "INVALID_CONTENT": "Nội dung thông báo không hợp lệ hoặc quá dài",
+    "REJECTED": "Lark từ chối gửi",
+    "LINKED_TO_OTHER_USER": "Tài khoản Lark của người nhận đang liên kết với người dùng khác",
+    "DELIVERY_UNKNOWN": "Chưa rõ tin đã tới chưa",
+    "WAITED_TOO_LONG": "Chờ gửi quá 24 giờ",
+    "LARK_SILENT": "Lark không phản hồi",
+    "LARK_BAD_CREDENTIALS": "Khóa truy cập Lark không đúng",
+    "LARK_MISSING_PERMISSION": "Ứng dụng Finny trên Lark thiếu quyền gửi tin",
+    "LARK_NOT_CONFIGURED": "Chưa có kết nối Lark",
+    "LARK_UNREACHABLE": "Không kết nối được Lark",
+    "RECIPIENT_LOCKED": "Người nhận đang Đã khóa",
+    "RECIPIENT_GONE": "Người nhận đã nghỉ việc hoặc Đã khóa quá 14 ngày"
+  },
+  "todo": {
+    "RECIPIENT_NOT_FOUND": "Nhờ người nhận vào menu tài khoản › Liên kết tài khoản Lark. Hoặc quản trị viên sửa email của người nhận ở Quản trị › Người dùng cho khớp email Lark, trừ người giữ vai trò Tổng giám đốc, Kế toán trưởng, Kế toán, Thủ quỹ, Nhân sự, Xem báo cáo",
+    "RECIPIENT_OUT_OF_SCOPE": "Nhờ người quản trị tổ chức Lark thêm người này vào phạm vi dùng ứng dụng Finny, rồi bấm \"Gửi lại\"",
+    "MESSAGING_REFUSED": "Nhờ người nhận mở ứng dụng Finny trên Lark. Vẫn lỗi thì nhờ người quản trị tổ chức Lark kiểm tra",
+    "INVALID_CONTENT": "Báo đội phát triển Finny. Gửi lại nguyên nội dung vẫn sẽ lỗi",
+    "REJECTED": "Kiểm tra Lark hoạt động. Nếu vẫn lỗi thì báo đội phát triển Finny",
+    "LINKED_TO_OTHER_USER": "Nhờ người nhận vào menu tài khoản › Liên kết tài khoản Lark để liên kết tài khoản của mình. Finny báo tài khoản đã liên kết với người khác thì nhờ người đó đổi hoặc gỡ, hoặc nhờ quản trị viên gỡ",
+    "DELIVERY_UNKNOWN": "Hỏi người nhận đã có tin chưa. Chưa có thì bấm \"Gửi lại\"",
+    "WAITED_TOO_LONG": "Kiểm tra Lark hoạt động rồi bấm \"Gửi lại\""
+  },
+  "detail": {
+    "title": "Chi tiết thông báo",
+    "recipientAt": "{{recipient}} · {{company}}",
+    "recipient": "Người nhận",
+    "sentByRole": "Gửi theo vai trò",
+    "company": "Pháp nhân",
+    "group": "Nhóm thông báo",
+    "eventKey": "Mã sự kiện",
+    "noticeTitle": "Tiêu đề",
+    "body": "Nội dung",
+    "record": "Bản ghi liên quan",
+    "channel": "Kênh gửi",
+    "channelLark": "Lark",
+    "status": "Trạng thái gửi",
+    "autoRetries": "Số lần tự gửi lại",
+    "firstSilentAt": "Lần đầu không có trả lời",
+    "sentAt": "Giờ gửi",
+    "messageId": "Mã tin nhắn",
+    "reason": "Lý do gửi lỗi",
+    "readAt": "Thời điểm đã đọc",
+    "createdAt": "Thời điểm tạo",
+    "larkAccount": "Tài khoản Lark nhận",
+    "todo": "Việc cần làm",
+    "openInFinny": "Mở trong Finny"
+  },
+  "resend": {
+    "askOne": "Gửi lại thông báo này?",
+    "askMany": "Gửi lại {{count}} thông báo?",
+    "no": "Không",
+    "confirm": "Gửi lại",
+    "sending": "Đang gửi…",
+    "close": "Đóng",
+    "lostRole": "Người nhận không còn giữ vai trò {{role}}",
+    "lostRoleMany": "Người nhận của {{count}} thông báo không còn giữ vai trò đã gửi",
+    "maybeReceived": "Người nhận có thể đã nhận tin này. Hãy hỏi người nhận trước khi gửi lại",
+    "maybeReceivedMany": "Người nhận có thể đã nhận {{count}} thông báo trong số này. Hãy hỏi người nhận trước khi gửi lại",
+    "done": "Đã gửi lại thông báo",
+    "failed": "Gửi lại không thành công: {{reason}}",
+    "failedAction": "Hãy xử lý nguyên nhân rồi gửi lại",
+    "unknownAction": "Hãy hỏi người nhận trước khi gửi lại",
+    "paused": "Finny đang tạm dừng gửi qua Lark",
+    "unreachable": "Chưa kết nối được Lark",
+    "waitAction": "Hãy chờ, thông báo sẽ tự gửi khi gửi được",
+    "stopped": "Người nhận đã nghỉ việc hoặc Đã khóa quá 14 ngày nên thông báo không gửi nữa",
+    "stoppedAction": "Hãy báo trực tiếp người đang làm việc này nếu cần",
+    "locked": "Người nhận đang Đã khóa nên chưa gửi lại được",
+    "lockedAction": "Hãy gửi lại sau khi tài khoản được mở khóa",
+    "taken": "Việc này vừa được người khác làm",
+    "takenAction": "Hãy tải lại trang",
+    "running": "Đang gửi lại {{count}} thông báo",
+    "summary": {
+      "sent": "Đã gửi lại {{count}} thông báo",
+      "failed": "{{count}} thông báo vẫn lỗi",
+      "waiting": "{{count}} thông báo đang chờ Lark",
+      "stopped": "{{count}} thông báo không gửi nữa",
+      "locked": "{{count}} thông báo chưa gửi lại được vì người nhận đang Đã khóa",
+      "skipped": "bỏ qua {{count}} thông báo đã được người khác gửi lại"
+    }
+  },
+  "warning": {
+    "title": "Có {{count}} thông báo không gửi được qua Lark từ {{since}}",
+    "action": "Hãy xử lý nguyên nhân rồi gửi lại"
+  },
+  "opening": {
+    "crumb": "Mở trong Finny",
+    "forbidden": "Bạn không có quyền làm việc này",
+    "forbiddenAction": "Hãy liên hệ quản trị viên. Bạn mở nội dung này từ tin nhắn Lark",
+    "gone": "Không tìm thấy {{record}}",
+    "goneAction": "Hãy quay về danh sách rồi chọn lại. Bạn mở nội dung này từ tin nhắn Lark",
+    "home": "Về Trang chủ",
+    "switched": "Đã chuyển sang {{company}} để mở nội dung này"
+  },
+  "pause": {
+    "title": "Finny không gửi được tin qua Lark từ {{since}} vì {{reason}}, {{count}} thông báo đang chờ.",
+    "reason": {
+      "LARK_SILENT": "Lark không phản hồi",
+      "LARK_BAD_CREDENTIALS": "khóa truy cập Lark không đúng",
+      "LARK_MISSING_PERMISSION": "ứng dụng Finny trên Lark thiếu quyền gửi tin",
+      "LARK_NOT_CONFIGURED": "chưa có kết nối Lark"
+    },
+    "action": {
+      "LARK_SILENT": "Hãy kiểm tra Lark; tin sẽ tự gửi khi Lark hoạt động lại",
+      "LARK_BAD_CREDENTIALS": "Hãy báo đội phát triển Finny khai lại khóa truy cập",
+      "LARK_MISSING_PERMISSION": "Hãy nhờ người quản trị tổ chức Lark cấp quyền gửi tin cho ứng dụng Finny",
+      "LARK_NOT_CONFIGURED": "Hãy báo đội phát triển Finny chạy lại lệnh cài đặt phần Lark"
+    }
+  }
+}

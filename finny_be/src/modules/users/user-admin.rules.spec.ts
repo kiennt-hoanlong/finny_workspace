@@ -27,6 +27,7 @@ const NONE = {
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
+  canRemoveLarkLink: false,
 };
 
 const input = (over: Partial<IUserActionsInput>): IUserActionsInput => ({
@@ -39,6 +40,7 @@ const input = (over: Partial<IUserActionsInput>): IUserActionsInput => ({
   isTargetAdministrator: false,
   holdsEmailProtectedRole: false,
   isEmergencyLocked: false,
+  hasLarkLink: false,
   ...over,
 });
 
@@ -230,6 +232,32 @@ describe('user administration rules', () => {
     expect(
       hasValidTemporaryPassword({ mustChangePassword: true, tempPasswordUntil: null }, now),
     ).toBe(false);
+  });
+
+  describe('"Gỡ liên kết Lark" (FIN-01 UC 4.5, Luồng gỡ liên kết Lark)', () => {
+    // A cell counts with View of its module, as everywhere.
+    const REMOVE = [EPermissionAction.View, EPermissionAction.Delete].map((action) =>
+      composePermissionCode(EAuditModule.Fin04, action),
+    );
+    const offered = (over: Partial<IUserActionsInput>): boolean =>
+      computeUserActions(input({ held: REMOVE, hasLarkLink: true, ...over })).canRemoveLarkLink;
+
+    it('is offered on a linked account the caller administers with Delete of FIN-04', () => {
+      expect(offered({})).toBe(true);
+    });
+
+    it('is offered whatever the state of the account and of the company (QT-16.3 b)', () => {
+      expect(offered({ status: EUserAccountStatus.Locked, isCompanyInactive: true })).toBe(true);
+    });
+
+    it.each([
+      ['there is no link', { hasLarkLink: false }],
+      ['the account is the caller’s own', { isSelf: true }],
+      ['the account is out of the caller’s scope', { isInScope: false }],
+      ['the caller holds Delete of FIN-01 alone', { held: cells(EPermissionAction.Delete) }],
+    ])('is not offered when %s', (_case, over) => {
+      expect(offered(over)).toBe(false);
+    });
   });
 
   it('gives the end of a temporary password only while the account waits for it (H58, E49)', () => {

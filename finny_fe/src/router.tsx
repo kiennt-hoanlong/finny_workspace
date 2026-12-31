@@ -27,6 +27,8 @@ import {
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
+import { LARK_LINK_PATH, LARK_LINK_RETURN_PATH } from '@/features/lark-link';
+import { NOTICE_OPEN_ROUTE } from '@/features/notice';
 import { PARTNERS_PATH } from '@/features/partner';
 import { isApiError } from '@/lib';
 import {
@@ -45,6 +47,9 @@ import {
   JournalDraftsPage,
   JournalEntryPage,
   JournalPage,
+  LarkLinkPage,
+  LarkLinkReturnPage,
+  LarkOpenPage,
   LeaveGuard,
   LoginPage,
   NewJournalEntryPage,
@@ -136,12 +141,17 @@ export const routes: RouteObject[] = [
                       { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
                       // FIN-02: the catalogue screens.
                       ...catalogPages,
-                      // FIN-01: the screens of "Hệ thống".
+                      // FIN-01, FIN-04: the screens of "Hệ thống".
                       ...systemPages,
                       // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
                       { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
                       // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                       { path: PROFILE_PATH, element: <ProfilePage /> },
+                      // FIN-04 UC-03: one's own Lark account, and where Lark sends the person back.
+                      { path: LARK_LINK_PATH, element: <LarkLinkPage /> },
+                      { path: LARK_LINK_RETURN_PATH, element: <LarkLinkReturnPage /> },
+                      // FIN-04 UC-04: where a button of a Lark message leads, on to its record.
+                      { path: NOTICE_OPEN_ROUTE, element: <LarkOpenPage /> },
                       { path: '*', element: <NotFoundPage /> },
                     ],
                   },

@@ -32,6 +32,9 @@ const SETTINGS: Readonly<Record<string, string>> = {
   LOGIN_ALERT_DELAY_MS: '200',
   // A failed notice is sent again after this long; the suite cannot wait five minutes.
   NOTIFICATION_RETRY_SECONDS: '1',
+  // Lark is replaced by `FakeLark`; whatever a developer's .env holds, the suite has no key.
+  LARK_APP_ID: '',
+  LARK_APP_SECRET: '',
   // A test runs a daily job itself; one starting on its own would change what the test sees.
   SCHEDULED_JOBS_ENABLED: 'false',
   // Every request of the suite comes from 127.0.0.1: the rate limits must not be what a test meets.

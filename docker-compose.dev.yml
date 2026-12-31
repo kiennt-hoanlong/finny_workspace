@@ -43,6 +43,14 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
       # The address users open (GitHub Environment variable WEB_APP_URL): notices link to it.
       WEB_APP_URL: ${WEB_APP_URL:-}
+      # The Finny app on Lark (FIN-04): the app id and, as a secret, its key. Both or neither;
+      # without them notices wait and nobody links a Lark account. The three addresses only
+      # change for Feishu.
+      LARK_APP_ID: ${LARK_APP_ID:-}
+      LARK_APP_SECRET: ${LARK_APP_SECRET:-}
+      LARK_BASE_URL: ${LARK_BASE_URL:-https://open.larksuite.com}
+      LARK_ACCOUNTS_URL: ${LARK_ACCOUNTS_URL:-https://accounts.larksuite.com}
+      LARK_APPLINK_URL: ${LARK_APPLINK_URL:-https://applink.larksuite.com}
     networks: [default, infra]
     ports:
       - "127.0.0.1:4000:4000"

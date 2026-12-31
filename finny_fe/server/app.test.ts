@@ -65,6 +65,100 @@ const expectErrorBody = async (
   });
 };
 
+describe('POST /api/auth/lark/open', () => {
+  const tokens = { accessToken: 'access-1', refreshToken: 'refresh-1' };
+
+  it('tells the backend which session the browser holds, and leaves the cookies when it goes on', async () => {
+    let sent: unknown;
+    server.use(
+      http.post(`${API}/auth/lark/open`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ success: true, data: { outcome: 'CONTINUED' } });
+      }),
+    );
+
+    const response = await post('/api/auth/lark/open', {
+      body: { code: 'code-1' },
+      cookie: 'access_token=a; refresh_token=held-refresh',
+    });
+
+    expect(sent).toEqual({ code: 'code-1', refreshToken: 'held-refresh' });
+    expect(await response.json()).toEqual({ outcome: 'CONTINUED' });
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('keeps the tokens of someone signed in through Lark in cookies, and out of the answer', async () => {
+    server.use(
+      http.post(`${API}/auth/lark/open`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { outcome: 'SIGNED_IN', login: { ...tokens, user, notice: null } },
+        }),
+      ),
+    );
+
+    const response = await post('/api/auth/lark/open', { body: { code: 'code-1' } });
+
+    expect(await response.json()).toEqual({ outcome: 'SIGNED_IN', user, notice: null });
+    expect(getCookiePairs(response)).toEqual(['access_token=access-1', 'refresh_token=refresh-1']);
+  });
+
+  it('drops the cookies of a session that ended, and passes on the line for the login screen', async () => {
+    server.use(
+      http.post(`${API}/auth/lark/open`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            outcome: 'PASSWORD_NEEDED',
+            hint: 'NOT_LINKED',
+            ticket: 'ticket-1',
+            hasEndedSession: true,
+          },
+        }),
+      ),
+    );
+
+    const response = await post('/api/auth/lark/open', {
+      body: {},
+      cookie: 'access_token=a; refresh_token=r',
+    });
+
+    expect(await response.json()).toEqual({
+      outcome: 'PASSWORD_NEEDED',
+      hint: 'NOT_LINKED',
+      ticket: 'ticket-1',
+    });
+    expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
+  });
+
+  it('leaves the cookies alone when the login screen is shown to someone without a session', async () => {
+    server.use(
+      http.post(`${API}/auth/lark/open`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { outcome: 'PASSWORD_NEEDED', hint: 'NONE', ticket: null, hasEndedSession: false },
+        }),
+      ),
+    );
+
+    const response = await post('/api/auth/lark/open', { body: {} });
+
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('relays the refusal of a locked account as it is', async () => {
+    const refusal = { success: false, statusCode: 403, code: EApiErrorCode.AccountLocked };
+    server.use(
+      http.post(`${API}/auth/lark/open`, () => HttpResponse.json(refusal, { status: 403 })),
+    );
+
+    const response = await post('/api/auth/lark/open', { body: { code: 'code-1' } });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: EApiErrorCode.AccountLocked });
+  });
+});
+
 describe('GET /api/health', () => {
   it('reports ok with the security headers', async () => {
     const response = await app.request('/api/health');
@@ -744,6 +838,25 @@ describe('/api/backend/*', () => {
       body: { companyId: COMPANY_ID },
     });
     expect([list.status, change.status]).toEqual([200, 200]);
+  });
+
+  it('lets a guest read which app of Lark a page opened inside Lark asks about (FIN-04 UC-04)', async () => {
+    let authorization: string | null = 'unset';
+    server.use(
+      http.get(`${API}/auth/lark/app`, ({ request }) => {
+        authorization = request.headers.get('authorization');
+        return HttpResponse.json({ success: true, data: { appId: 'cli_app' } });
+      }),
+    );
+
+    const response = await app.request('/api/backend/auth/lark/app');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, data: { appId: 'cli_app' } });
+    expect(authorization).toBeNull();
+    // Only the read is let through: nothing else of the backend under /auth/lark.
+    expect((await post('/api/backend/auth/lark/app', { body: {} })).status).toBe(404);
+    expect((await post('/api/backend/auth/lark/open', { body: {} })).status).toBe(404);
   });
 
   it('forwards the profile routes: a PATCH with its body and a DELETE without one (US-05)', async () => {

@@ -157,7 +157,6 @@ export class UserEditsService {
     if (edit.password) {
       await this.passwordMail.send({
         userId: id,
-        email: after.email,
         password: edit.password.password,
         validUntil: edit.password.validUntil,
       });

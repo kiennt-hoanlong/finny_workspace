@@ -19,6 +19,7 @@ import { LoginFailureWindowService } from '../auth/login-failure-window.service'
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { CustodianNoticesService } from '../custodians/custodian-notices.service';
+import { LarkLinksService } from '../lark-accounts/lark-links.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -68,6 +69,7 @@ export class UserLocksService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly larkLinks: LarkLinksService,
     private readonly custodians: CustodianNoticesService,
     private readonly versions: RecordVersionsService,
   ) {}
@@ -214,7 +216,6 @@ export class UserLocksService {
     await this.failureWindow.forget([saved.email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
-      email: saved.email,
       password: password.password,
       validUntil: password.validUntil,
     });
@@ -299,6 +300,8 @@ export class UserLocksService {
       // MSG-CHUNG-04 (FIN-01 mục 6 dòng 12): locked already, be it by the caller in another browser.
       throw userRefusal.locked();
     }
+    // FIN-04 "Tài khoản chuyển Đã khóa": the Lark link keeps receiving notices and signs in no more.
+    await this.larkLinks.forbidSignIn(tx, id);
     const account = await tx.user.findUniqueOrThrow({
       where: { id },
       select: { email: true, name: true },

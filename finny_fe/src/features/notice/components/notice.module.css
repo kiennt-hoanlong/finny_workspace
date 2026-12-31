@@ -1,0 +1,302 @@
+/* "Thông báo đã gửi" (FIN-04 UC-02; Figma 1657:11592, 3217:18486). */
+
+/* Breadcrumb "Quản trị › Kết nối › Thông báo đã gửi". The separator is decoration: the empty
+   alternative text keeps screen readers off it. */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-medium);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+/* The line fixed above the screen while failed notices wait for someone. */
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  margin: 0;
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-card);
+  color: var(--mindra-foreground);
+}
+
+.warningIcon {
+  flex: none;
+  color: var(--mindra-warning);
+}
+
+.warningAction {
+  color: var(--mindra-muted-foreground);
+}
+
+/* A phone stacks the search box and the filters at full width. */
+.toolbar,
+.toolbarRow,
+.moreFilters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+/* A Select fits its text by default, so it does not stretch with the column. */
+.toolbar .filter,
+.toolbar .dateFilter {
+  width: 100%;
+}
+
+.toolbarEnd {
+  display: flex;
+  gap: var(--mindra-space-2);
+}
+
+.invalid input {
+  border-color: var(--mindra-destructive);
+}
+
+.rangeError {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--mindra-destructive);
+}
+
+/* The table runs edge to edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.listCard,
+.detailCard {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.cardNote {
+  color: var(--mindra-muted-foreground);
+}
+
+/* A narrow screen scrolls the table sideways: every column stays. */
+.scroller {
+  overflow-x: auto;
+}
+
+/* The cells wrap, as the design draws them, so the nine columns fit a desktop. */
+.table {
+  min-width: 56rem;
+}
+
+.table td {
+  white-space: normal;
+}
+
+/* A moment stays on one line, as the headers do. */
+.table .moment {
+  white-space: nowrap;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+/* The whole row opens the details, as its first button does; the checkbox and "Gửi lại" stay
+   above that surface. */
+.row {
+  position: relative;
+}
+
+.open,
+.resend {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.open {
+  color: inherit;
+  text-align: start;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.row input,
+.resend {
+  position: relative;
+  z-index: 1;
+}
+
+.resend {
+  color: var(--mindra-primary);
+  white-space: nowrap;
+}
+
+.resend:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.resend:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.pagination {
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.detailBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-4);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3) var(--mindra-space-4);
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.fieldLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.fieldValue {
+  margin: 0;
+  color: var(--mindra-foreground);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.wrapText {
+  overflow-wrap: anywhere;
+}
+
+.resultIcon {
+  width: var(--mindra-space-5);
+  height: var(--mindra-space-5);
+  color: var(--mindra-foreground);
+}
+
+@media (width >= 48rem) {
+  .toolbarRow,
+  .moreFilters {
+    flex-flow: row wrap;
+    align-items: flex-start;
+  }
+
+  .toolbar .search {
+    flex: 0 1 17.5rem;
+    min-width: 12rem;
+  }
+
+  /* A Select is as wide as its longest option: capped, so the row keeps the two buttons. */
+  .toolbar .filter {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 11rem;
+  }
+
+  .toolbar .dateFilter {
+    width: 11rem;
+  }
+
+  .toolbarEnd {
+    margin-inline-start: auto;
+  }
+
+  .fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .wideField {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The screen in place of a record a Lark message led to (Figma 1657:11404, 1657:11419). */
+.blocked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-8);
+}
+
+.blockedCrumb,
+.blockedText {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.blockedBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  text-align: center;
+}
+
+.blockedIcon {
+  width: var(--mindra-space-5);
+  height: var(--mindra-space-5);
+  color: var(--mindra-destructive);
+}
+
+.blockedTitle {
+  margin: 0;
+}

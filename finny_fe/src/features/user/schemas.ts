@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 
 import { workingCompanySchema } from '@/features/auth';
+import { larkLinkSchema } from '@/features/lark-link';
 import { profileRoleSchema } from '@/features/profile';
 import { paginatedSchema } from '@/lib';
 
@@ -73,10 +74,12 @@ export const userDetailSchema = z.object({
   resignations: z.array(
     z.object({ employeeCode: z.string(), companyName: z.string(), resignationDate: z.string() }),
   ),
+  hasResigned: z.boolean(),
   updatedAt: z.string(),
   isSelf: z.boolean(),
   openSessionCount: z.number(),
   roles: z.array(profileRoleSchema),
+  larkLink: larkLinkSchema.nullable(),
   actions: z.object({
     canEdit: z.boolean(),
     canChangeEmail: z.boolean(),
@@ -87,6 +90,7 @@ export const userDetailSchema = z.object({
     canRemoveTempLock: z.boolean(),
     canEmergencyLock: z.boolean(),
     canEndSessions: z.boolean(),
+    canRemoveLarkLink: z.boolean(),
   }),
   // The backend release before this one does not send it.
   isReportViewerWithoutEmployee: z.boolean().default(false),

@@ -1,11 +1,14 @@
 import {
+  ELarkLoginHint,
+  ELarkOpenOutcome,
   ELoginNotice,
+  ILarkApp,
   ILoginNotice,
   ISessionAccess,
   ITokenPair,
   IWorkingCompany,
 } from '@finny/shared';
-import { ApiProperty, PickType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { UserResponseDto } from '../../users/dto/user-response.dto';
 import { ILoginView, TSessionUserView } from '../auth.service';
 
@@ -107,4 +110,30 @@ export class LoginResultResponseDto extends TokenPairResponseDto implements ILog
 
   @ApiProperty({ type: LoginNoticeResponseDto, nullable: true })
   notice!: LoginNoticeResponseDto | null;
+}
+
+export class LarkAppResponseDto implements ILarkApp {
+  @ApiProperty({ type: String, nullable: true, description: 'Empty: Lark is not connected' })
+  appId!: string | null;
+}
+
+/**
+ * How opening Finny inside Lark ended (FIN-04 UC-04). `login` comes with `SIGNED_IN`; `hint`,
+ * `ticket` and `hasEndedSession` with `PASSWORD_NEEDED`.
+ */
+export class LarkOpenResponseDto {
+  @ApiProperty({ enum: ELarkOpenOutcome })
+  outcome!: ELarkOpenOutcome;
+
+  @ApiPropertyOptional({ type: LoginResultResponseDto })
+  login?: LoginResultResponseDto;
+
+  @ApiPropertyOptional({ enum: ELarkLoginHint })
+  hint?: ELarkLoginHint;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  ticket?: string | null;
+
+  @ApiPropertyOptional()
+  hasEndedSession?: boolean;
 }

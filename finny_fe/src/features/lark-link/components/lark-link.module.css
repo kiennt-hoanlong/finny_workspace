@@ -1,0 +1,136 @@
+/* "Liên kết tài khoản Lark" (FIN-04 UC-03; Figma 1688:242276, 3207:150878). */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.title,
+.intro {
+  margin: 0;
+}
+
+/* "Menu tài khoản › Liên kết tài khoản Lark". The separator is decoration: the empty alternative
+   text keeps screen readers off it. */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  content: '›' / '';
+}
+
+.card {
+  gap: 0;
+  padding: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-4);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3) var(--mindra-space-4);
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.fieldLabel,
+.hint,
+.openId,
+.optionNote {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.fieldValue {
+  margin: 0;
+  color: var(--mindra-foreground);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.wrapText,
+.openId {
+  overflow-wrap: anywhere;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
+
+.optionLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.messageIcon {
+  width: var(--mindra-space-5);
+  height: var(--mindra-space-5);
+  color: var(--mindra-foreground);
+}
+
+/* The line of the home page about the Lark link. */
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  margin: 0;
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-card);
+  color: var(--mindra-foreground);
+}
+
+.reminderIcon {
+  flex: none;
+  color: var(--mindra-info);
+}
+
+.reminderAction {
+  color: var(--mindra-muted-foreground);
+}
+
+@media (width >= 48rem) {
+  .page {
+    gap: var(--mindra-space-4);
+  }
+
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

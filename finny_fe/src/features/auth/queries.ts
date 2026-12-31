@@ -3,14 +3,24 @@ import { queryOptions, skipToken } from '@tanstack/react-query';
 
 import { hasErrorCode, isApiError, KEPT_AFTER_WRITE } from '@/lib';
 
-import { checkSession, getSessionAccess, getSessionUser, getWorkingCompanies } from './api';
+import {
+  checkSession,
+  getLarkApp,
+  getSessionAccess,
+  getSessionUser,
+  getWorkingCompanies,
+  openInsideLark,
+} from './api';
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
 import { isFillingIn } from './filling-in';
+import { requestLarkCode } from './lark-client';
+import { isLarkOpening, markLarkVisit } from './lark-visit';
 import { ESessionCheck } from './types';
 
 import type { ISessionAccess } from '@finny/shared';
 import type { QueryClient } from '@tanstack/react-query';
 
+import type { TLarkOpenResponse } from './schemas';
 import type { ILostVisit, ISessionEndNote, TSessionCheck } from './types';
 
 export const authKeys = {
@@ -29,6 +39,8 @@ export const authKeys = {
   /** The checks of a page already on screen, which stays there meanwhile. */
   quietChecks: ['auth', 'session-check', 'quiet'] as const,
   quietCheck: (visit: string) => [...authKeys.quietChecks, visit] as const,
+  /** What Lark and the server said each time the page was opened inside Lark. */
+  larkOpening: (round: number) => ['auth', 'lark-opening', round] as const,
 };
 
 /**
@@ -176,3 +188,37 @@ export const lostVisitOptions = queryOptions<ILostVisit | null>({
   gcTime: Infinity,
   meta: KEPT_AFTER_WRITE,
 });
+
+/**
+ * One opening of the page inside Lark (FIN-04 UC-04, steps 2 and 3): Lark is asked who has it
+ * open, and the server answers with what follows. `null` while Lark is not connected: the page
+ * then behaves as in a browser. Each opening is asked once, whatever remounts the page: the code
+ * of Lark works a single time, and the answer may have opened or ended a session. `onAnswer` acts
+ * on the answer before anyone reads it, so the page shows once the session it tells of is in place.
+ *
+ * A load of the page that is no opening, such as a reload, asks nothing while its session lives.
+ */
+export const larkOpeningOptions = (
+  round: number,
+  onAnswer: (answer: TLarkOpenResponse) => Promise<void>,
+) =>
+  queryOptions({
+    queryKey: authKeys.larkOpening(round),
+    queryFn: async ({ client }) => {
+      const isReturn = round === 0 && !isLarkOpening();
+      if (isReturn && (await client.query({ ...sessionOptions, staleTime: 'static' }))) return null;
+      const { appId } = await getLarkApp();
+      if (appId === null) return null;
+      const answer = await openInsideLark(await requestLarkCode(appId));
+      markLarkVisit();
+      await onAnswer(answer);
+      return answer;
+    },
+    staleTime: Infinity,
+    meta: KEPT_AFTER_WRITE,
+    gcTime: Infinity,
+    retry: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });

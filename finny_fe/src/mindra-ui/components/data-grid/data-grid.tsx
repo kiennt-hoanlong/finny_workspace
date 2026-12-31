@@ -58,6 +58,8 @@ interface IGridCheckboxCellProps {
   /** Name of the checkbox, e.g. "Chọn PC00125". */
   label: string;
   onChange: () => void;
+  /** The row cannot be selected for now, e.g. while it is being worked on. */
+  disabled?: boolean;
 }
 
 interface IGridCheckboxHeaderCellProps extends IGridCheckboxCellProps {
@@ -71,19 +73,26 @@ export const GridCheckboxHeaderCell = ({
   label,
   onChange,
   indeterminate,
+  disabled,
 }: IGridCheckboxHeaderCellProps) => (
   <th className={cn(styles.headerCell, styles.checkbox)} scope="col">
     <Checkbox
       aria-label={label}
       checked={checked}
+      disabled={disabled}
       indeterminate={indeterminate}
       onChange={onChange}
     />
   </th>
 );
 
-export const GridCheckboxCell = ({ checked, label, onChange }: IGridCheckboxCellProps) => (
+export const GridCheckboxCell = ({
+  checked,
+  label,
+  onChange,
+  disabled,
+}: IGridCheckboxCellProps) => (
   <td className={cn(styles.cell, styles.checkbox)}>
-    <Checkbox aria-label={label} checked={checked} onChange={onChange} />
+    <Checkbox aria-label={label} checked={checked} disabled={disabled} onChange={onChange} />
   </td>
 );

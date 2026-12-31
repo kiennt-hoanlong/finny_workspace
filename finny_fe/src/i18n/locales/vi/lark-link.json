@@ -1,0 +1,107 @@
+{
+  "title": "Liên kết tài khoản Lark",
+  "breadcrumb": "Đường dẫn",
+  "accountMenu": "Menu tài khoản",
+  "intro": "Liên kết tài khoản Lark của bạn để nhận tin của Finny trên Lark. Mỗi người chỉ liên kết một tài khoản Lark",
+  "card": {
+    "title": "Tài khoản Lark",
+    "linked": "Tài khoản Lark đang liên kết",
+    "none": "Chưa liên kết",
+    "user": "Người dùng Finny",
+    "account": "{{name}} ({{details}}), {{source}}",
+    "confirmHint": "Hãy bấm \"Đăng nhập Lark\" để xác nhận đây là tài khoản Lark của bạn. Finny vẫn gửi tin tới tài khoản này khi bạn chưa xác nhận",
+    "notConnected": "Chưa có kết nối Lark",
+    "notConnectedAction": "Hãy báo đội phát triển Finny"
+  },
+  "source": {
+    "SELF": "Tự liên kết",
+    "EMAIL_MATCH": "Khớp email"
+  },
+  "action": {
+    "signIn": "Đăng nhập Lark",
+    "change": "Đổi tài khoản Lark",
+    "unlink": "Gỡ liên kết",
+    "no": "Không",
+    "close": "Đóng",
+    "link": "Liên kết",
+    "changeLink": "Đổi liên kết",
+    "working": "Đang lưu…"
+  },
+  "password": {
+    "signIn": {
+      "title": "Nhập mật khẩu để liên kết tài khoản Lark",
+      "description": "Liên kết tài khoản Lark cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
+    },
+    "change": {
+      "title": "Nhập mật khẩu để đổi tài khoản Lark",
+      "description": "Đổi tài khoản Lark cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
+    },
+    "unlink": {
+      "title": "Nhập mật khẩu để gỡ liên kết tài khoản Lark",
+      "description": "Gỡ liên kết tài khoản Lark cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
+    }
+  },
+  "owner": {
+    "withEmail": "{{name}} ({{email}})"
+  },
+  "confirm": {
+    "link": "Liên kết tài khoản Finny của bạn với tài khoản Lark của {{account}}?",
+    "change": "Đổi liên kết từ tài khoản Lark của {{old}} sang tài khoản Lark của {{account}}?",
+    "changeNote": "Tin báo sẽ gửi tới tài khoản cũ và Tổng giám đốc",
+    "openId": "Mã người dùng Lark: {{openId}}"
+  },
+  "unlink": {
+    "question": "Gỡ liên kết tài khoản Lark của {{account}}?",
+    "note": "Bạn sẽ không tự đăng nhập qua Lark nữa. Tin báo sẽ gửi tới tài khoản này và Tổng giám đốc",
+    "logoutPhones": "Đăng xuất Lark trên điện thoại",
+    "logoutPhonesNote": "Mọi điện thoại đang đăng nhập tài khoản này sẽ bị đăng xuất, kể cả điện thoại mới"
+  },
+  "done": {
+    "linked": "Đã liên kết tài khoản Lark",
+    "unlinked": "Đã gỡ liên kết tài khoản Lark"
+  },
+  "refusal": {
+    "signInFailed": {
+      "title": "Đăng nhập Lark không thành công",
+      "action": "Hãy thử lại"
+    },
+    "taken": {
+      "title": "Tài khoản Lark này đã liên kết với một người dùng Finny khác",
+      "action": "Hãy đăng nhập đúng tài khoản Lark của mình, hoặc nhờ đồng nghiệp đã dùng tài khoản này gỡ liên kết"
+    },
+    "alreadyLinked": {
+      "title": "Tài khoản Lark này đã liên kết với bạn",
+      "action": "Hãy đăng nhập tài khoản Lark khác nếu muốn đổi"
+    },
+    "outside": {
+      "title": "Tài khoản Lark này không thuộc tổ chức Lark của Finny",
+      "action": "Hãy đăng nhập bằng tài khoản Lark làm việc của bạn"
+    },
+    "stateInvalid": {
+      "title": "Phiên liên kết không hợp lệ",
+      "action": "Hãy bắt đầu lại"
+    },
+    "notConnected": {
+      "title": "Chưa có kết nối Lark",
+      "action": "Hãy báo đội phát triển Finny"
+    },
+    "changed": {
+      "title": "Việc này vừa được người khác làm",
+      "action": "Hãy tải lại trang"
+    },
+    "unlinkFailed": {
+      "title": "Gỡ liên kết không thành công, dữ liệu chưa thay đổi",
+      "action": "Hãy thử lại"
+    },
+    "phonesNotLoggedOut": {
+      "title": "Đã gỡ liên kết, nhưng chưa đăng xuất được Lark trên điện thoại",
+      "action": "Hãy tự đăng xuất trong Lark"
+    }
+  },
+  "home": {
+    "notLinked": "Bạn chưa liên kết tài khoản Lark nên chưa nhận được tin của Finny trên Lark.",
+    "notLinkedAction": "Nếu bạn có tài khoản Lark thuộc tổ chức Lark của Finny, hãy vào menu tài khoản › Liên kết tài khoản Lark",
+    "justLinked": "Tài khoản của bạn vừa được liên kết với tài khoản Lark {{name}} lúc {{time}}.",
+    "justLinkedAction": "Không phải bạn làm? Hãy bấm \"Gỡ liên kết\" ở Liên kết tài khoản Lark và báo quản trị viên"
+  }
+}

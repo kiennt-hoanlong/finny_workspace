@@ -2,6 +2,7 @@ import { APP_PATHS } from '@/constants';
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
+import { NOTICES_PATH } from '@/features/notice';
 import { USERS_PATH } from '@/features/user';
 import {
   AccessReviewPage,
@@ -12,6 +13,7 @@ import {
   EmployeesPage,
   PayrollApprovalsPage,
   RolesPage,
+  SentNoticesPage,
   SessionsPage,
   SystemPage,
   UserDetailPage,
@@ -20,7 +22,7 @@ import {
 
 import type { RouteObject } from 'react-router';
 
-/** The screens of "Hệ thống" (FIN-01), inside the frame of the app and its `LeaveGuard` (`router.tsx`). */
+/** The screens of "Hệ thống" (FIN-01, FIN-04), inside the frame of the app and its `LeaveGuard` (`router.tsx`). */
 export const systemPages: RouteObject[] = [
   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
   { path: APP_PATHS.system, element: <SystemPage /> },
@@ -47,4 +49,6 @@ export const systemPages: RouteObject[] = [
   { path: APP_PATHS.roles, element: <RolesPage /> },
   { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
   { path: APP_PATHS.sessions, element: <SessionsPage /> },
+  // FIN-04 UC-02: "Quản trị › Kết nối › Thông báo đã gửi".
+  { path: NOTICES_PATH, element: <SentNoticesPage /> },
 ];

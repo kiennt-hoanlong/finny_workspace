@@ -42,6 +42,30 @@ const envShape = z.object({
   MAIL_PASS: z.string().optional(),
   MAIL_FROM: z.string().default('Finny <no-reply@finny.local>'),
   RESEND_API_KEY: z.string().optional(),
+  // The Finny app on Lark, for the notices `notice-routing.ts` sends through Lark. Both or
+  // neither: without them the application runs and those notices fail with a reason.
+  LARK_BASE_URL: z.url().default('https://open.larksuite.com'),
+  LARK_APP_ID: z.string().optional(),
+  LARK_APP_SECRET: z.string().optional(),
+  // Where Lark's own sign-in page is: Lark Suite here, `https://accounts.feishu.cn` for Feishu.
+  LARK_ACCOUNTS_URL: z.url().default('https://accounts.larksuite.com'),
+  // The links that open a page of the Finny app inside Lark (`https://applink.feishu.cn` for Feishu).
+  LARK_APPLINK_URL: z.url().default('https://applink.larksuite.com'),
+  // FIN-04 "Các số cài đặt sẵn" (yêu cầu chung 8). A new value applies from the next start, to
+  // the sends made after it: a notice already waiting keeps the time it was given.
+  LARK_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(10),
+  LARK_OPENER_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(10),
+  NOTICE_RETRY_LIMIT: z.coerce.number().int().min(0).default(3),
+  NOTICE_RETRY_MINUTES: z.coerce.number().int().positive().default(5),
+  NOTICE_WAITING_SEND_MINUTES: z.coerce.number().int().positive().default(10),
+  NOTICE_RESEND_BATCH_SIZE: z.coerce.number().int().positive().default(50),
+  NOTICE_UNKNOWN_MINUTES: z.coerce.number().int().positive().default(55),
+  NOTICE_PAUSE_AFTER_FAILURES: z.coerce.number().int().positive().default(3),
+  NOTICE_PAUSE_WARNING_MINUTES: z.coerce.number().int().min(0).default(15),
+  NOTICE_PAUSE_PROBE_MINUTES: z.coerce.number().int().positive().default(1),
+  NOTICE_WAITING_HOURS: z.coerce.number().int().positive().default(24),
+  NOTICE_LOCKED_DAYS: z.coerce.number().int().positive().default(14),
+  NOTICE_RETENTION_YEARS: z.coerce.number().int().positive().default(10),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_SECRET: z.string().min(32),
@@ -135,6 +159,21 @@ const hasDistinctJwtSecrets = (env: z.infer<typeof envShape>): boolean =>
 const hasMailProviderKey = (env: z.infer<typeof envShape>): boolean =>
   env.MAIL_PROVIDER !== EMailProvider.Resend || Boolean(env.RESEND_API_KEY);
 
+/**
+ * What the check of the Lark connection needs (`lark-check.ts`), with the same defaults: it runs
+ * also when the other settings are missing or wrong.
+ */
+export const larkEnvSchema = envShape.pick({
+  LARK_BASE_URL: true,
+  LARK_APP_ID: true,
+  LARK_APP_SECRET: true,
+  LARK_ACCOUNTS_URL: true,
+  LARK_TIMEOUT_SECONDS: true,
+});
+
+const hasWholeLarkApp = (env: z.infer<typeof envShape>): boolean =>
+  Boolean(env.LARK_APP_ID) === Boolean(env.LARK_APP_SECRET);
+
 export const envSchema = envShape
   .refine(hasDistinctJwtSecrets, {
     path: ['JWT_REFRESH_SECRET'],
@@ -143,6 +182,10 @@ export const envSchema = envShape
   .refine(hasMailProviderKey, {
     path: ['RESEND_API_KEY'],
     error: 'required when MAIL_PROVIDER is resend',
+  })
+  .refine(hasWholeLarkApp, {
+    path: ['LARK_APP_SECRET'],
+    error: 'LARK_APP_ID and LARK_APP_SECRET go together',
   });
 
 export type TEnv = z.infer<typeof envSchema>;

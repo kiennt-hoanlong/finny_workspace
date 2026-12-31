@@ -14,6 +14,7 @@ import {
   UserMenu,
   WorkingCompanyNotice,
 } from '@/features/auth';
+import { LarkLinkMenuItem } from '@/features/lark-link';
 import { PendingApprovalsMenuItem, usePendingApprovalCount } from '@/features/pending-approval';
 import { AppHeader, BREAKPOINT_QUERIES, SidebarDrawer, useMediaQuery } from '@mindra-ui';
 
@@ -69,7 +70,7 @@ export const AppLayout = () => {
           menuLabel={t('sidebar.open')}
           onMenuClick={isTablet ? undefined : () => setDrawerLocationKey(location.key)}
           account={
-            <UserMenu badge={approvalBadge}>
+            <UserMenu accountItems={<LarkLinkMenuItem />} badge={approvalBadge}>
               <PendingApprovalsMenuItem />
             </UserMenu>
           }

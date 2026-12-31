@@ -141,6 +141,14 @@ export const ENotificationKind = {
   PeriodReopenConfirmedControl: 'CONTROL_PERIOD_REOPEN_CONFIRMED',
   /** FIN-02 Bảng 3.1 dòng 25: to every CEO, a voucher type's retention changed (QT-44, QT-84 a). */
   VoucherRetentionChangedControl: 'CONTROL_VOUCHER_RETENTION_CHANGED',
+  /** FIN-04 "Tin do FIN-04 gửi" dòng 6: to the CEOs, a user's Lark link was changed or removed. */
+  LarkLinkChangedControl: 'CONTROL_LARK_LINK_CHANGED',
+  /** Dòng 7: to the Lark account that was just replaced or removed. */
+  LarkLinkEnded: 'LARK_LINK_ENDED',
+  /** Dòng 11: to the Lark account a user just linked. */
+  LarkLinkConfirmed: 'LARK_LINK_CONFIRMED',
+  /** Dòng 9: to an administrator, a notice failed for good (A7). */
+  NoticeFailed: 'NOTICE_FAILED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -632,8 +640,67 @@ export interface ICustodianIneligibleNotice {
   isNobodyLeft: boolean;
 }
 
+/** What happened to the link (FIN-04 UC-03 A2, A5; FIN-01 "Luồng gỡ liên kết Lark"). */
+export const ELarkLinkChange = {
+  Changed: 'CHANGED',
+  UnlinkedBySelf: 'UNLINKED_BY_SELF',
+  UnlinkedByAdmin: 'UNLINKED_BY_ADMIN',
+} as const;
+
+export type TLarkLinkChange = (typeof ELarkLinkChange)[keyof typeof ELarkLinkChange];
+
+export interface ILarkLinkChangedNotice extends IControlNotice {
+  change: TLarkLinkChange;
+  /** The user whose link it is; the actor too, unless an administrator removed it. */
+  accountName: string;
+  /** The names Lark gave the two accounts; the new one only for a change. */
+  oldLarkName: string;
+  newLarkName: string | null;
+}
+
+export interface ILarkLinkEndedNotice {
+  accountName: string;
+  at: string;
+  /** The user is a CEO: they are told to warn an administrator, not a CEO. */
+  isDirector: boolean;
+}
+
+export interface ILarkLinkConfirmedNotice {
+  accountName: string;
+}
+
+/** How the notice to an administrator ends (FIN-04 "Câu của tin báo quản trị viên theo trường hợp"). */
+export const ENoticeFailedAdvice = {
+  /** The administrator can send it again. */
+  Resend: 'RESEND',
+  /** Nobody is administrator at the company: someone has to be made one first. */
+  AppointAdministrator: 'APPOINT_ADMINISTRATOR',
+  /** The notice was for the administrator: whoever is told in their place passes the word. */
+  TellRecipient: 'TELL_RECIPIENT',
+} as const;
+
+export type TNoticeFailedAdvice = (typeof ENoticeFailedAdvice)[keyof typeof ENoticeFailedAdvice];
+
+export interface INoticeFailedNotice {
+  /** `null`: the failed notice is one whose title and text an administrator must not see. */
+  title: string | null;
+  /** The role the failed notice was sent to, by its display name; a name for a notice to a person. */
+  recipientLabel: string;
+  /** `null` for a notice of no company. */
+  companyName: string | null;
+  /** When the failed notice was written. */
+  at: string;
+  /** An `ENoticeReason`. */
+  reason: string;
+  advice: TNoticeFailedAdvice;
+}
+
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
+  [ENotificationKind.LarkLinkChangedControl]: ILarkLinkChangedNotice;
+  [ENotificationKind.LarkLinkEnded]: ILarkLinkEndedNotice;
+  [ENotificationKind.LarkLinkConfirmed]: ILarkLinkConfirmedNotice;
+  [ENotificationKind.NoticeFailed]: INoticeFailedNotice;
   [ENotificationKind.TemporaryLock]: ITemporaryLockNotice;
   [ENotificationKind.RepeatedWrongPasswords]: IRepeatedWrongPasswordsNotice;
   [ENotificationKind.TemporaryPasswordReissued]: IAccountChangeNotice;

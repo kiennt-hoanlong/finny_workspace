@@ -31,6 +31,8 @@ export const EAuditAction = {
   TempLock: 'TEMP_LOCK',
   /** A scheduled job failed or stuck (FIN-01 QT-43.6a): it goes in the monthly report of the root. */
   JobFailed: 'JOB_FAILED',
+  /** FIN-04 A7: a notice failed for good and an administrator was told. */
+  NoticeFailed: 'NOTICE_FAILED',
 } as const;
 
 export type EAuditAction = (typeof EAuditAction)[keyof typeof EAuditAction];
@@ -138,6 +140,10 @@ export const EAuditObjectType = {
   ScheduledJob: 'SCHEDULED_JOB',
   StoredFile: 'STORED_FILE',
   LoginAttempt: 'LOGIN_ATTEMPT',
+  /** FIN-04: a notice sent through Lark. */
+  Notice: 'NOTICE',
+  /** FIN-04: the Lark account of a user. */
+  LarkLink: 'LARK_LINK',
 } as const;
 
 export type EAuditObjectType = (typeof EAuditObjectType)[keyof typeof EAuditObjectType];

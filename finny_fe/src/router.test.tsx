@@ -1213,6 +1213,9 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
         '/login',
         '/profile',
         '/change-password',
+        '/lark-link',
+        '/lark-link/return',
+        '/lark/open/:id',
         '/catalogs/partners/code-changes/:changeId',
         APP_PATHS.payrollApprovals,
         APP_PATHS.ceoApprovals,
@@ -1274,7 +1277,11 @@ describe('a user without a role at any company (FIN-01 UC 4.1 5b)', () => {
     expect(screen.getAllByRole('banner')[0]).not.toHaveTextContent('Hoàn Long');
     const menu = await openAccountMenu();
     const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['Hồ sơ của tôi', 'Đăng xuất']);
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Hồ sơ của tôi',
+      'Liên kết tài khoản Lark',
+      'Đăng xuất',
+    ]);
 
     await goTo(app, '/login?next=%2Fsystem%2Fusers');
     await expectProfile(app);

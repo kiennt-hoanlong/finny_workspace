@@ -1,0 +1,107 @@
+{
+  "title": "Link Lark account",
+  "breadcrumb": "Breadcrumb",
+  "accountMenu": "Account menu",
+  "intro": "Link your Lark account to receive Finny's messages on Lark. Each person links one Lark account only",
+  "card": {
+    "title": "Lark account",
+    "linked": "Linked Lark account",
+    "none": "Not linked",
+    "user": "Finny user",
+    "account": "{{name}} ({{details}}), {{source}}",
+    "confirmHint": "Press \"Sign in to Lark\" to confirm this is your Lark account. Finny still sends messages to this account while you have not confirmed",
+    "notConnected": "No Lark connection yet",
+    "notConnectedAction": "Tell the Finny development team"
+  },
+  "source": {
+    "SELF": "Linked by the user",
+    "EMAIL_MATCH": "Matched by email"
+  },
+  "action": {
+    "signIn": "Sign in to Lark",
+    "change": "Change Lark account",
+    "unlink": "Remove link",
+    "no": "No",
+    "close": "Close",
+    "link": "Link",
+    "changeLink": "Change link",
+    "working": "Saving…"
+  },
+  "password": {
+    "signIn": {
+      "title": "Enter your password to link the Lark account",
+      "description": "Linking the Lark account needs your password again. Enter the password you use now"
+    },
+    "change": {
+      "title": "Enter your password to change the Lark account",
+      "description": "Changing the Lark account needs your password again. Enter the password you use now"
+    },
+    "unlink": {
+      "title": "Enter your password to remove the Lark link",
+      "description": "Removing the Lark link needs your password again. Enter the password you use now"
+    }
+  },
+  "owner": {
+    "withEmail": "{{name}} ({{email}})"
+  },
+  "confirm": {
+    "link": "Link your Finny account to the Lark account of {{account}}?",
+    "change": "Change the link from the Lark account of {{old}} to the Lark account of {{account}}?",
+    "changeNote": "A message will go to the old account and to the CEO",
+    "openId": "Lark user id: {{openId}}"
+  },
+  "unlink": {
+    "question": "Remove the link to the Lark account of {{account}}?",
+    "note": "You will no longer be signed in through Lark. A message will go to this account and to the CEO",
+    "logoutPhones": "Sign out of Lark on phones",
+    "logoutPhonesNote": "Every phone signed in to this account will be signed out, new phones included"
+  },
+  "done": {
+    "linked": "Lark account linked",
+    "unlinked": "Lark link removed"
+  },
+  "refusal": {
+    "signInFailed": {
+      "title": "Signing in to Lark failed",
+      "action": "Try again"
+    },
+    "taken": {
+      "title": "This Lark account is linked to another Finny user",
+      "action": "Sign in with your own Lark account, or ask the colleague who used this account to remove the link"
+    },
+    "alreadyLinked": {
+      "title": "This Lark account is already linked to you",
+      "action": "Sign in with another Lark account if you want to change"
+    },
+    "outside": {
+      "title": "This Lark account is not in the Lark organisation of Finny",
+      "action": "Sign in with your work Lark account"
+    },
+    "stateInvalid": {
+      "title": "The linking session is not valid",
+      "action": "Start again"
+    },
+    "notConnected": {
+      "title": "No Lark connection yet",
+      "action": "Tell the Finny development team"
+    },
+    "changed": {
+      "title": "Someone else has just done this",
+      "action": "Reload the page"
+    },
+    "unlinkFailed": {
+      "title": "Removing the link failed, nothing has changed",
+      "action": "Try again"
+    },
+    "phonesNotLoggedOut": {
+      "title": "The link is removed, but Lark could not be signed out on phones",
+      "action": "Sign out in Lark yourself"
+    }
+  },
+  "home": {
+    "notLinked": "You have not linked a Lark account, so Finny's messages do not reach you on Lark.",
+    "notLinkedAction": "If you have a Lark account in the Lark organisation of Finny, open the account menu › Link Lark account",
+    "justLinked": "Your account was just linked to the Lark account {{name}} at {{time}}.",
+    "justLinkedAction": "Not you? Press \"Remove link\" at Link Lark account and tell an administrator"
+  }
+}

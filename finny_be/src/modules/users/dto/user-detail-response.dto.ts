@@ -7,6 +7,7 @@ import {
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkingCompanyResponseDto } from '../../auth/dto/auth-response.dto';
+import { LarkLinkResponseDto } from '../../lark-links/dto/lark-link.dto';
 import { IUserDetailView, IUserTemporaryLockView } from '../user-admin.view';
 import { UserRoleResponseDto } from './user-affiliation-response.dto';
 
@@ -39,6 +40,9 @@ class UserActionsResponseDto implements IUserActions {
 
   @ApiProperty()
   canEndSessions!: boolean;
+
+  @ApiProperty({ description: '"Gỡ liên kết Lark": the account has a link the caller may remove' })
+  canRemoveLarkLink!: boolean;
 }
 
 class LastHolderResponseDto implements ILastHolder {
@@ -117,6 +121,9 @@ export class UserDetailResponseDto implements IUserDetailView {
   @ApiProperty({ type: [UserResignationResponseDto], description: 'Employee records that ended' })
   resignations!: UserResignationResponseDto[];
 
+  @ApiProperty({ description: 'Has employee records, and every one of them has ended' })
+  hasResigned!: boolean;
+
   @ApiProperty({ description: 'Sent back with an edit' })
   updatedAt!: Date;
 
@@ -128,6 +135,9 @@ export class UserDetailResponseDto implements IUserDetailView {
 
   @ApiProperty({ type: [UserRoleResponseDto] })
   roles!: UserRoleResponseDto[];
+
+  @ApiProperty({ type: LarkLinkResponseDto, nullable: true })
+  larkLink!: LarkLinkResponseDto | null;
 
   @ApiProperty({ type: UserActionsResponseDto })
   actions!: UserActionsResponseDto;

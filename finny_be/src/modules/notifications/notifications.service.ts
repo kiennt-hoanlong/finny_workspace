@@ -4,16 +4,28 @@ import { ConfigService } from '@nestjs/config';
 import { OutboxStatus, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
-import { ISendOptions, MailSendError } from '../../mail/mail-transport';
-import { MailService } from '../../mail/mail.service';
-import { UsersService } from '../users/users.service';
+import {
+  ENoticeChannel,
+  IOutgoingNotice,
+  messageOf,
+  TNoticeChannel,
+} from './channels/notice-channel';
+import { NoticeChannels } from './channels/notice-channels';
+import {
+  findChannelsOf,
+  findLarkGroupOf,
+  OUTBOX_CHANNEL,
+  TEMPORARY_PASSWORD_CHANNEL,
+} from './channels/notice-routing';
+import { INoticeContent } from './notice-content';
 import { ENotificationKind, INotificationPayloads, TNotificationKind } from './notification-kinds';
 import {
   composeStoredMail,
   composeTemporaryPasswordMail,
   findStoredAddress,
-  toMailMessage,
 } from './notification-templates';
+import { NoticeQueueService } from './queue/notice-queue.service';
+import { INoticeEvent, NoticeRecorderService } from './queue/notice-recorder.service';
 
 // FIN-04 QT-28.1: a notice that failed is sent again three times.
 const MAX_RETRIES = 3;
@@ -26,11 +38,15 @@ export interface INewNotice<K extends TStoredKind> {
   kind: K;
   recipientUserId: string;
   payload: INotificationPayloads[K];
+  /**
+   * The event behind the notice, for a kind the queue sends (FIN-04): its key, company, record.
+   * A kind sent at once has no use for it.
+   */
+  event?: INoticeEvent;
 }
 
 export interface ITemporaryPasswordMail {
   userId: string;
-  email: string;
   password: string;
   validUntil: Date;
 }
@@ -45,20 +61,16 @@ interface ISendFailure {
   canRetry: boolean;
 }
 
-/** A refused connection comes without a message, only with a code. */
-const messageOf = (error: unknown): string => {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-  const { code } = error as { code?: unknown };
-  return error.message || (typeof code === 'string' ? code : error.name);
-};
-
 /**
- * Sends notices by email as soon as the change they report is saved. There is no background
- * worker: `notification_outbox` is the record of each notice (waiting, sent or failed, how often
- * it was tried, the last error), not a queue something polls. A process that dies between the
- * save and the send leaves the notice waiting, where an operator can see it.
+ * Where every module hands in its notices: `record` in the transaction of the change, `dispatch`
+ * once that is saved. Which services carry a kind is in `notice-routing.ts`; this service names
+ * no mail or chat service. A kind may go through several, and is then written once for each.
+ *
+ * What goes through Lark is written to `notices` and sent by the queue (`queue/`), which also
+ * sends it again and survives a restart. What goes by email is written to `notification_outbox`
+ * and sent from here at once: that table is a record of each notice (waiting, sent or failed, how
+ * often it was tried, the last error), not a queue something polls, and a process that dies
+ * between the save and the send leaves the notice waiting, where an operator can see it.
  */
 @Injectable()
 export class NotificationsService implements OnModuleDestroy {
@@ -73,8 +85,9 @@ export class NotificationsService implements OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly mail: MailService,
-    private readonly users: UsersService,
+    private readonly channels: NoticeChannels,
+    private readonly recorder: NoticeRecorderService,
+    private readonly queue: NoticeQueueService,
     config: ConfigService<TEnv, true>,
   ) {
     this.retryMs = config.get('NOTIFICATION_RETRY_SECONDS', { infer: true }) * 1000;
@@ -89,16 +102,37 @@ export class NotificationsService implements OnModuleDestroy {
     this.retries.clear();
   }
 
-  /** Writes a notice in the transaction of the change it reports; `dispatch` it once that is saved. */
+  /**
+   * Writes a notice in the transaction of the change it reports, once for each service its kind
+   * goes through; `dispatch` it once that is saved. Answers an empty id when nothing was written
+   * for the outbox and the queue wrote nothing either (the event already has this notice, or its
+   * recipient is no longer active): `dispatch` takes that id like any other.
+   */
   async record<K extends TStoredKind>(
     tx: Prisma.TransactionClient,
-    { kind, recipientUserId, payload }: INewNotice<K>,
+    { kind, recipientUserId, payload, event }: INewNotice<K>,
   ): Promise<string> {
-    const notice = await tx.notificationOutbox.create({
-      data: { kind, recipientUserIds: [recipientUserId], payload: { ...payload } },
-      select: { id: true },
-    });
-    return notice.id;
+    const channels = findChannelsOf(kind);
+    let noticeId = '';
+    if (channels.includes(OUTBOX_CHANNEL)) {
+      const notice = await tx.notificationOutbox.create({
+        data: { kind, recipientUserIds: [recipientUserId], payload: { ...payload } },
+        select: { id: true },
+      });
+      noticeId = notice.id;
+    }
+    const group = findLarkGroupOf(kind);
+    if (group !== null && channels.includes(ENoticeChannel.Lark)) {
+      const queued = await this.recorder.record(tx, {
+        kind,
+        group,
+        recipientUserId,
+        payload,
+        event,
+      });
+      noticeId ||= queued ?? '';
+    }
+    return noticeId;
   }
 
   /** The same notice for several people: one row each, so each is sent and retried on its own. */
@@ -124,10 +158,12 @@ export class NotificationsService implements OnModuleDestroy {
 
   /**
    * Sends a recorded notice without making the caller wait: what a user did must neither slow
-   * down nor fail because the mail server does.
+   * down nor fail because the service that carries the notice does.
    */
   dispatch(noticeId: string): void {
     void this.deliver(noticeId);
+    // Whatever the queue holds of the same change leaves now too.
+    this.queue.nudge();
   }
 
   /**
@@ -167,20 +203,21 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   /**
-   * A temporary password exists only in the mail (FIN-04 QT-41): it is sent here, once, and the
-   * record keeps a fixed note in its place. A failure is not retried, because nothing holds the
-   * password any more; the remedy is to issue a new one.
+   * A temporary password exists only in the message (FIN-04 QT-41): it is sent here, once, and
+   * the record keeps a fixed note in its place. A failure is not retried, because nothing holds
+   * the password any more; the remedy is to issue a new one. Where the owner of the account
+   * receives it is the channel's to find.
    */
   async sendTemporaryPassword({
     userId,
-    email,
     password,
     validUntil,
   }: ITemporaryPasswordMail): Promise<boolean> {
-    const outcome = await this.send(
-      email,
-      composeTemporaryPasswordMail(password, validUntil, this.loginUrl),
-    );
+    const outcome = await this.send(TEMPORARY_PASSWORD_CHANNEL, {
+      recipientUserId: userId,
+      fixedAddress: null,
+      content: composeTemporaryPasswordMail(password, validUntil, this.loginUrl),
+    });
     await this.prisma.notificationOutbox.create({
       data: {
         kind: ENotificationKind.TemporaryPassword,
@@ -252,37 +289,33 @@ export class NotificationsService implements OnModuleDestroy {
     payload: unknown;
     recipientUserIds: string[];
   }): Promise<ISendFailure | null> {
-    let content: Parameters<typeof toMailMessage>[1];
-    let address: string | null;
+    let content: INoticeContent;
+    let fixedAddress: string | null;
     try {
       content = composeStoredMail(kind, payload);
-      address = findStoredAddress(kind, payload);
+      fixedAddress = findStoredAddress(kind, payload);
     } catch (error) {
       return { reason: messageOf(error), canRetry: false };
     }
-    const email = address ?? (recipientId ? await this.users.findEmail(recipientId) : null);
-    if (!email) {
-      return { reason: 'The notice has no recipient', canRetry: false };
-    }
-    // Every try of one notice carries the same key: a try that reached the mail service before
-    // failing on the way back does not lead to a second mail.
-    return this.send(email, content, { idempotencyKey: `notice/${id}` });
+    // Every try of one notice carries the same key: a try that reached the service before
+    // failing on the way back does not lead to a second message.
+    return this.send(OUTBOX_CHANNEL, {
+      recipientUserId: recipientId ?? null,
+      fixedAddress,
+      content,
+      idempotencyKey: `notice/${id}`,
+    });
   }
 
-  /** `null` when the mail service took the message, the failure otherwise. */
+  /** `null` when the channel took the message, the failure otherwise. */
   private async send(
-    to: string,
-    content: Parameters<typeof toMailMessage>[1],
-    options?: ISendOptions,
+    channel: TNoticeChannel,
+    notice: IOutgoingNotice,
   ): Promise<ISendFailure | null> {
-    try {
-      await this.mail.send(toMailMessage(to, content), options);
-      return null;
-    } catch (error) {
-      // Only the mail service knows a lasting refusal; anything else may pass.
-      const canRetry = error instanceof MailSendError ? error.isRetryable : true;
-      return { reason: messageOf(error), canRetry };
-    }
+    const result = await this.channels.get(channel).send(notice);
+    return result.outcome === 'accepted'
+      ? null
+      : { reason: result.reason, canRetry: result.outcome === 'retryable' };
   }
 
   private retryLater(noticeId: string): void {

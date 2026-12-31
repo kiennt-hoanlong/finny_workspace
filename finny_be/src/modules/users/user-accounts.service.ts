@@ -83,7 +83,6 @@ export class UserAccountsService {
     await this.failureWindow.forget([email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
-      email,
       password: password.password,
       validUntil: password.validUntil,
     });
@@ -137,7 +136,6 @@ export class UserAccountsService {
     await this.failureWindow.forget([saved.email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
-      email: saved.email,
       password: password.password,
       validUntil: password.validUntil,
     });

@@ -23,17 +23,20 @@ const getInitials = (name: string): string => {
 interface IUserMenuProps {
   /** Items other features add. */
   children?: ReactNode;
+  /** Items about the account itself, open to whoever has not resigned, with a company or not. */
+  accountItems?: ReactNode;
   /** A count on the button, and the words that say it after the name of the button. */
   badge?: { count: number; label: string };
 }
 
 /**
  * Figma "Account Trigger" with "Menu / Tài khoản": the signed-in user's initials, opening their
- * name, their profile (FIN-01 UC 4.2, open to every user), the items other features add after it
+ * name, their profile (FIN-01 UC 4.2, open to every user), the items about their account
+ * (`accountItems`, such as "Liên kết tài khoản Lark"), the items other features add after it
  * (`children`, such as "Đề nghị chờ tôi duyệt") and the logout. Those items are left out for someone
  * who only has their profile (UC 4.1, 5b and 5c): not mounted, they ask the server nothing.
  */
-export const UserMenu = ({ children, badge }: IUserMenuProps) => {
+export const UserMenu = ({ children, accountItems, badge }: IUserMenuProps) => {
   const { t } = useTranslation('common');
   const { data: user } = useSessionQuery();
   const { logOut, isPending, dialog } = useLogoutQuestion();
@@ -57,6 +60,7 @@ export const UserMenu = ({ children, badge }: IUserMenuProps) => {
         <MenuItem icon={<UsersIcon />} onSelect={handleOpenProfile}>
           {t('auth.profile')}
         </MenuItem>
+        {user.hasResigned ? null : accountItems}
         {isKeptToProfile(user) ? null : children}
         <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={logOut}>
           {t('auth.logout')}

@@ -40,7 +40,9 @@ export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
     prisma.$executeRaw`ALTER TABLE "journal_entries" DISABLE TRIGGER "journal_entries_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "journal_entry_revisions" DISABLE TRIGGER "journal_entry_revisions_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "misa_exports" DISABLE TRIGGER "misa_exports_no_truncate"`,
-    prisma.$executeRaw`TRUNCATE TABLE "users", "accounts", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox", "scheduled_jobs", "job_leases", "currencies" RESTART IDENTITY CASCADE`,
+    prisma.$executeRaw`TRUNCATE TABLE "users", "accounts", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox", "notice_resend_batches", "scheduled_jobs", "job_leases", "currencies" RESTART IDENTITY CASCADE`,
+    // FIN-04: the one row that says whether sending through Lark is paused.
+    prisma.$executeRaw`UPDATE "lark_send_state" SET "pausedSince" = NULL, "pauseReason" = NULL, "consecutiveFailures" = 0, "lastProbeAt" = NULL`,
     prisma.$executeRaw`ALTER TABLE "audit_logs" ENABLE TRIGGER "audit_logs_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "journal_entries" ENABLE TRIGGER "journal_entries_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "journal_entry_revisions" ENABLE TRIGGER "journal_entry_revisions_no_truncate"`,

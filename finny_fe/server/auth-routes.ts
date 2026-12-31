@@ -1,9 +1,9 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, ELarkOpenOutcome } from '@finny/shared';
 import { Hono } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { serialize } from 'hono/utils/cookie';
 
-import { changePasswordSchema, loginSchema } from '@/features/auth/schemas';
+import { changePasswordSchema, larkOpenInputSchema, loginSchema } from '@/features/auth/schemas';
 import { AUTH_ENDPOINTS } from '@/lib/endpoints';
 import { readResponse } from '@/lib/http';
 
@@ -14,7 +14,7 @@ import {
   relayResponse,
   requestBackend,
 } from './backend-request';
-import { backendLoginSchema } from './backend-schemas';
+import { backendLarkOpenSchema, backendLoginSchema } from './backend-schemas';
 import { respondWithError } from './request-context';
 import {
   ACCESS_TOKEN_COOKIE,
@@ -83,6 +83,44 @@ authRoutes.post('/login', async (context) => {
   const { user, notice, ...tokens } = session.data;
   setCookies(context, composeAuthCookies(tokens));
   return context.json({ user, notice });
+});
+
+/**
+ * FIN-04 UC-04: the page opened inside Lark and sends the one-time code Lark gave it. The backend
+ * is also told which session the browser holds, by the refresh token of its cookie, to check
+ * that Lark is still open as that user. It answers one of three things: the session goes on;
+ * it ended, or there was none, and the login screen is to be shown (a session that ended has its
+ * cookies dropped); or Lark vouched for someone who signs in without a password, whose tokens
+ * go into the cookies as after a login. The refresh token is only read: it is not used up.
+ */
+authRoutes.post('/lark/open', async (context) => {
+  const input = larkOpenInputSchema.safeParse(await context.req.json().catch(() => null));
+  if (!input.success) {
+    return respondWithError(context, 400, 'Invalid input', EApiErrorCode.ValidationFailed);
+  }
+
+  const refreshToken = getCookie(context, REFRESH_TOKEN_COOKIE);
+  const upstream = await requestBackend(AUTH_ENDPOINTS.larkOpen, {
+    method: 'POST',
+    body: JSON.stringify({ ...input.data, ...(refreshToken ? { refreshToken } : {}) }),
+    ...readRequestOrigin(context),
+  });
+  if (!upstream.ok) return relayResponse(upstream);
+
+  const opened = backendLarkOpenSchema.safeParse(await readResponse(upstream));
+  if (!opened.success) return respondWithError(context, 502, 'Bad gateway');
+
+  const result = opened.data;
+  if (result.outcome === ELarkOpenOutcome.SignedIn) {
+    const { user, notice, ...tokens } = result.login;
+    setCookies(context, composeAuthCookies(tokens));
+    return context.json({ outcome: result.outcome, user, notice });
+  }
+  if (result.outcome === ELarkOpenOutcome.PasswordNeeded) {
+    if (result.hasEndedSession) setCookies(context, composeClearedAuthCookies());
+    return context.json({ outcome: result.outcome, hint: result.hint, ticket: result.ticket });
+  }
+  return context.json({ outcome: result.outcome });
 });
 
 /**

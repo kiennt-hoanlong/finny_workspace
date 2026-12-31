@@ -52,6 +52,7 @@ export const APP_PATHS = {
   accessReview: '/system/access-review',
   sessions: '/system/sessions',
   ceoApprovals: '/system/ceo-approvals',
+  notices: '/system/notices',
 } as const;
 
 /**

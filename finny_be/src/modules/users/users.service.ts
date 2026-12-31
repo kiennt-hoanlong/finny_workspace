@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EmployeeStatus, Prisma, UserStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { RESIGNED_USER_WHERE } from './active-user';
 import { IUserView, USER_VIEW_SELECT } from './user.view';
@@ -21,6 +21,29 @@ export class UsersService {
   async findEmail(id: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({ where: { id }, select: { email: true } });
     return user?.email ?? null;
+  }
+
+  /**
+   * What decides whether a notice may still go to this user (FIN-04): locked and since when, and
+   * whether they resigned everywhere. `null` when there is no such user.
+   */
+  async findStanding(
+    id: string,
+  ): Promise<{ isLocked: boolean; lockedAt: Date | null; hasResigned: boolean } | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { status: true, lockedAt: true, employees: { select: { status: true } } },
+    });
+    if (!user) {
+      return null;
+    }
+    return {
+      isLocked: user.status === UserStatus.LOCKED,
+      lockedAt: user.lockedAt,
+      hasResigned:
+        user.employees.length > 0 &&
+        user.employees.every(({ status }) => status === EmployeeStatus.RESIGNED),
+    };
   }
 
   /** Someone with employee records, every one of them ended (QT-43.4). */

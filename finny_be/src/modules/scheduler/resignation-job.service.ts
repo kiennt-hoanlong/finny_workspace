@@ -18,6 +18,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustodianNoticesService } from '../custodians/custodian-notices.service';
 import { composeClearedMark } from '../employees/prior-leaver.rules';
+import { LarkLinksService } from '../lark-accounts/lark-links.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -69,6 +70,7 @@ export class ResignationJobService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly custodians: CustodianNoticesService,
+    private readonly larkLinks: LarkLinksService,
   ) {}
 
   async run(now: Date = new Date()): Promise<void> {
@@ -325,6 +327,8 @@ export class ResignationJobService {
     if (count === 0) {
       return [];
     }
+    // FIN-04 "Tài khoản chuyển Đã khóa": the Lark link signs in no more until confirmed again.
+    await this.larkLinks.forbidSignIn(tx, userId);
     await this.sessions.endAllOf(
       userId,
       { reason: SessionEndReason.ACCOUNT_LOCKED, endedById: null },

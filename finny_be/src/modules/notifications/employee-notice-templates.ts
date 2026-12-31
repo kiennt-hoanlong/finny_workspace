@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { formatDay } from '../../common/rules/calendar';
-import { IMailMessage } from '../../mail/mail-transport';
 import { TASK_SUBJECT } from './cash-notice-templates';
+import { INoticeContent } from './notice-content';
 import {
   ENotificationKind,
   ICompanyLostLastHolderNotice,
@@ -15,7 +15,7 @@ import {
   IResignationRecordedNotice,
 } from './notification-kinds';
 
-type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
+type TMailContent = Pick<INoticeContent, 'subject' | 'text'>;
 
 const isoMoment = z.iso.datetime();
 const calendarDay = z.iso.date();

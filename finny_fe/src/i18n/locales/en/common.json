@@ -157,7 +157,12 @@
     "logoutUnsaved": {
       "title": "Unsaved data will be lost. Log out anyway?",
       "confirm": "Log out anyway"
-    }
+    },
+    "larkHint": {
+      "NOT_LINKED": "Once signed in, open the account menu › Link Lark account to receive Finny's messages on Lark",
+      "LINK_UNCONFIRMED": "Once signed in, open the account menu › Link Lark account to confirm your Lark account"
+    },
+    "openingInLark": "Opening Finny inside Lark…"
   },
   "forbidden": {
     "title": "You do not have permission to do this. Contact your administrator",
@@ -204,7 +209,8 @@
     "open": "Open",
     "openTile": "Open {{title}}",
     "section": {
-      "access": "Users and permissions"
+      "access": "Users and permissions",
+      "connection": "Connections"
     },
     "tile": {
       "users": {
@@ -234,6 +240,10 @@
       "sessions": {
         "title": "Login sessions",
         "description": "Open sessions and login attempts; end a suspicious session"
+      },
+      "notices": {
+        "title": "Sent notices",
+        "description": "Notices Finny sends through Lark, their status, and sending failed ones again"
       }
     }
   },

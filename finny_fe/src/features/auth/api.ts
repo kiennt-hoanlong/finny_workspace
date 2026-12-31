@@ -12,14 +12,21 @@ import {
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
 import {
   authUserSchema,
+  larkAppSchema,
+  larkOpenResponseSchema,
   loginResponseSchema,
   sessionAccessSchema,
   workingCompaniesSchema,
 } from './schemas';
 
-import type { IChangePasswordInput, ISessionAccess, IWorkingCompany } from '@finny/shared';
+import type {
+  IChangePasswordInput,
+  ILarkApp,
+  ISessionAccess,
+  IWorkingCompany,
+} from '@finny/shared';
 
-import type { TLoginInput } from './schemas';
+import type { TLarkOpenResponse, TLoginInput } from './schemas';
 import type { ILoginResponse, TAuthUser } from './types';
 
 /** Browser → this app's server, which logs in at the backend and sets httpOnly cookies. */
@@ -27,6 +34,21 @@ export const login = async (input: TLoginInput): Promise<ILoginResponse> =>
   bffClient(BFF_AUTH_ENDPOINTS.login, loginResponseSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+
+/** The app of Finny on Lark; `appId` is `null` while Lark is not connected. Open to a guest. */
+export const getLarkApp = async (): Promise<ILarkApp> =>
+  apiClient(AUTH_ENDPOINTS.larkApp, larkAppSchema);
+
+/**
+ * Tells this app's server that the page opened inside Lark, with the one-time `code` Lark gave it
+ * when it gave one (FIN-04 UC-04). The server may open a session, end the one that was open, or
+ * leave things as they are, and sets the cookies to match.
+ */
+export const openInsideLark = async (code: string | null): Promise<TLarkOpenResponse> =>
+  bffClient(BFF_AUTH_ENDPOINTS.larkOpen, larkOpenResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(code === null ? {} : { code }),
   });
 
 export const logout = async (): Promise<void> =>

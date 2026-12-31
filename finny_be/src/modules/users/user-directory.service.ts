@@ -7,7 +7,10 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { toLarkLink } from '../lark-accounts/lark-link.view';
+import { LarkLinksService } from '../lark-accounts/lark-links.service';
 import { SessionsService } from '../sessions/sessions.service';
+import { RESIGNED_USER_WHERE } from './active-user';
 import { UserListQueryDto } from './dto/user-list-query.dto';
 import {
   composeSearchPattern,
@@ -65,6 +68,7 @@ export class UserDirectoryService {
     private readonly workingCompany: WorkingCompanyService,
     private readonly sessions: SessionsService,
     private readonly loginAttempts: LoginAttemptsService,
+    private readonly larkLinks: LarkLinksService,
   ) {}
 
   /**
@@ -181,9 +185,11 @@ export class UserDirectoryService {
       this.loginAttempts.findLocks(account.email),
       this.scope.findReach(user, id),
     ]);
-    const [position, resignations, hasEmployeeRecord] = await Promise.all([
+    const [position, resignations, larkLink, resigned, hasEmployeeRecord] = await Promise.all([
       this.affiliations.findPosition(id, user.activeCompanyId),
       this.affiliations.findResignations(id),
+      this.larkLinks.findCurrentOf(id),
+      this.prisma.user.count({ where: { id, ...RESIGNED_USER_WHERE } }),
       this.affiliations.hasEmployeeRecord(id),
     ]);
     // A locked account is not "temporarily locked", whatever was typed against it since.
@@ -205,9 +211,11 @@ export class UserDirectoryService {
       ...position,
       temporaryLocks,
       resignations,
+      hasResigned: resigned > 0,
       isSelf: id === user.id,
       openSessionCount,
       roles,
+      larkLink: larkLink && toLarkLink(larkLink),
       actions: computeUserActions({
         held: viewer.held,
         status,
@@ -218,6 +226,7 @@ export class UserDirectoryService {
         isTargetAdministrator: held.has(ECompanyRole.CompanyAdmin),
         holdsEmailProtectedRole: EMAIL_PROTECTED_ROLES.some((role) => held.has(role)),
         isEmergencyLocked,
+        hasLarkLink: larkLink !== null,
       }),
       isReportViewerWithoutEmployee: held.has(ECompanyRole.ReportViewer) && !hasEmployeeRecord,
       lockBlockers,

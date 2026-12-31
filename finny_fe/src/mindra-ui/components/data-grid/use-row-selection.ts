@@ -27,5 +27,6 @@ export const useRowSelection = (rowIds: string[]) => {
     isSelected: (id: string) => selected.has(id),
     toggle,
     toggleAll,
+    clear: () => setSelected(new Set()),
   };
 };

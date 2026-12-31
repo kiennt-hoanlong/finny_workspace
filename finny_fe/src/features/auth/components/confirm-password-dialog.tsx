@@ -35,6 +35,7 @@ const ConfirmPasswordError = ({ error, attemptedAt }: { error: unknown; attempte
 
 /** Lives only while the dialog is open, and the password with it. */
 const ConfirmPasswordForm = ({
+  title,
   description,
   error,
   isPending,
@@ -56,7 +57,7 @@ const ConfirmPasswordForm = ({
       onSubmit={handleSubmit((values) => onConfirm(values.password))}
     >
       <DialogHeader>
-        <DialogTitle>{t('auth.confirmPassword.title')}</DialogTitle>
+        <DialogTitle>{title ?? t('auth.confirmPassword.title')}</DialogTitle>
         <DialogDescription>
           {description ?? t('auth.confirmPassword.description')}
         </DialogDescription>

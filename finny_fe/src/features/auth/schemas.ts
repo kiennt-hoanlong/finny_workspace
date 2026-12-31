@@ -1,6 +1,9 @@
 import {
+  ELarkLoginHint,
+  ELarkOpenOutcome,
   ELoginNotice,
   EUserRole,
+  LARK_TICKET_MAX_LENGTH,
   LOGIN_PASSWORD_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -9,6 +12,8 @@ import { z } from 'zod';
 
 import type {
   IChangePasswordInput,
+  ILarkApp,
+  ILarkOpenRequest,
   ILoginNotice,
   ISessionAccess,
   IWorkingCompany,
@@ -23,6 +28,8 @@ import type { ILoginResponse, TAuthUser } from './types';
 export const loginSchema = z.object({
   email: z.string().trim().min(1, { error: 'auth.emailRequired' }),
   password: z.string().min(1, { error: 'auth.passwordRequired' }),
+  /** FIN-04: given to a page opened inside Lark, and sent back with the login made there. */
+  larkTicket: z.string().max(LARK_TICKET_MAX_LENGTH).optional(),
 });
 
 export type TLoginInput = z.infer<typeof loginSchema>;
@@ -132,6 +139,36 @@ export const loginResponseSchema = z.object({
   user: authUserSchema,
   notice: loginNoticeSchema.nullable(),
 }) satisfies z.ZodType<ILoginResponse>;
+
+export const larkAppSchema = z.object({
+  appId: z.string().nullable(),
+}) satisfies z.ZodType<ILarkApp>;
+
+/** What a page opened inside Lark sends: the one-time code Lark gave it, when it gave one. */
+export const larkOpenInputSchema = z.object({
+  code: z.string().min(1).max(2000).optional(),
+}) satisfies z.ZodType<ILarkOpenRequest>;
+
+/**
+ * What the page is told when it opened inside Lark (FIN-04 UC-04): the session it holds goes on,
+ * it was signed in without a password, or the login screen is to be shown, with the line that
+ * goes under "Đăng nhập" and the ticket to send with the login.
+ */
+export const larkOpenResponseSchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal(ELarkOpenOutcome.Continued) }),
+  z.object({
+    outcome: z.literal(ELarkOpenOutcome.SignedIn),
+    user: authUserSchema,
+    notice: loginNoticeSchema.nullable(),
+  }),
+  z.object({
+    outcome: z.literal(ELarkOpenOutcome.PasswordNeeded),
+    hint: z.enum(ELarkLoginHint),
+    ticket: z.string().nullable(),
+  }),
+]);
+
+export type TLarkOpenResponse = z.infer<typeof larkOpenResponseSchema>;
 
 /** The router navigation state of the page a login opens. */
 export const loginLandingStateSchema = z.object({ loginNotice: loginNoticeSchema });

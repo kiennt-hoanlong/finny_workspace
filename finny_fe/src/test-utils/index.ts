@@ -32,3 +32,4 @@ export * from './fin02-fields';
 export * from './fin02-dialog-screens';
 export type * from './app-tables';
 export * from './fin01-tables';
+export * from './navigation-type';

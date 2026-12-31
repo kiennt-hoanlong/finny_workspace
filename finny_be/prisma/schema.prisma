@@ -56,6 +56,8 @@ model User {
   updatedAt          DateTime   @updatedAt
 
   sessions                  Session[]                 @relation("SessionOwner")
+  notices                   Notice[]                  @relation("NoticeRecipient")
+  larkLinks                 LarkLink[]                @relation("LarkLinkOwner")
   sessionsEnded             Session[]                 @relation("SessionEndedBy")
   usersLocked               User[]                    @relation("UserLockedBy")
   loginAttempts             LoginAttempt[]
@@ -138,6 +140,10 @@ enum SessionEndReason {
   ROLE_CHANGED
   COMPANY_DEACTIVATED
   REFRESH_REUSED
+  /// FIN-04: the Lark account the session was opened through is no longer the user's.
+  LARK_LINK_CHANGED
+  /// FIN-04 "Kiểm lại người mở": Lark is now open as someone else.
+  LARK_USER_CHANGED
 }
 
 /// One login on one device. A row exists for as long as the session is valid: logging out,
@@ -163,6 +169,9 @@ model Session {
   endedById        String?
   endedBy          User?             @relation("SessionEndedBy", fields: [endedById], references: [id], onDelete: Restrict)
   endReason        SessionEndReason?
+  /// FIN-04: the Lark account that had Finny open when the session started, whichever way the
+  /// person signed in. Empty for a session opened in a browser.
+  larkOpenId       String?           @db.VarChar(100)
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
@@ -272,6 +281,7 @@ model Company {
   updatedAt         DateTime      @updatedAt
 
   subsidiaries             Company[]                 @relation("CompanyParent")
+  notices                  Notice[]
   defaultForUsers          User[]                    @relation("UserDefaultCompany")
   activeSessions           Session[]
   userRoles                UserCompanyRole[]
@@ -764,6 +774,139 @@ model NotificationOutbox {
 
   @@index([status, createdAt])
   @@map("notification_outbox")
+}
+
+/// FIN-04: one message of Finny to one person, sent through Lark. Written in the transaction of
+/// the change it reports, with its title and body as they will be sent: nothing edits them later.
+/// Only NoticeStoreService reads and writes the table. `status` and `reason` hold the values of
+/// `ENoticeStatus` and `ENoticeReason` of `@finny/shared`.
+model Notice {
+  id                String    @id @default(uuid())
+  kind              String    @db.VarChar(80)
+  channel           String    @default("lark") @db.VarChar(20)
+  group             String    @db.VarChar(20)
+  recipientUserId   String
+  recipient         User      @relation("NoticeRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
+  /// The name when the notice was written: a later rename does not change the list.
+  /// Sorted as Vietnamese does, like `title`: the migration gives both columns that collation.
+  recipientName     String
+  /// The role the notice was sent to; empty when it names the person.
+  sentByRole        String?   @db.VarChar(30)
+  /// Empty: the notice belongs to no company ("thông báo dùng chung").
+  companyId         String?
+  company           Company?  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// `companyId`, or '' for none: a unique index takes two NULLs for different values.
+  companyKey        String    @default("")
+  eventKey          String    @db.VarChar(100)
+  title             String    @db.VarChar(255)
+  body              String
+  recordType        String?   @db.VarChar(50)
+  recordId          String?
+  recordLabel       String?   @db.VarChar(255)
+  status            String    @default("WAITING") @db.VarChar(20)
+  reason            String?   @db.VarChar(40)
+  /// Automatic retries Lark did not answer: at most 3.
+  autoRetries       Int       @default(0)
+  /// The first send Lark did not answer: the 55 minutes run from here.
+  firstSilentAt     DateTime?
+  sentAt            DateTime?
+  providerMessageId String?   @db.VarChar(100)
+  readAt            DateTime?
+  /// The Lark account the notice must reach, when it names one itself.
+  larkAccount       String?   @db.VarChar(100)
+  /// The same key on every send to one Lark account: Lark posts it once within an hour.
+  sendKey           String    @db.VarChar(50)
+  /// The account `sendKey` was made for: another account takes another key.
+  sendKeyAccount    String?   @db.VarChar(100)
+  /// When the next automatic send is due; empty while nothing sends it on its own.
+  nextAttemptAt     DateTime?
+  /// 24 hours after the notice was written, or after "Gửi lại" was pressed, plus the time its
+  /// recipient was locked.
+  deadlineAt        DateTime
+  /// Since when the notice waits for its locked recipient.
+  heldSince         DateTime?
+  /// A sender has the notice until then: one send at a time.
+  claimedUntil      DateTime?
+  /// The notice an administrator is told about, on a notice that reports a failed one.
+  sourceNoticeId    String?
+  sourceNotice      Notice?   @relation("NoticeAlert", fields: [sourceNoticeId], references: [id], onDelete: Cascade)
+  alerts            Notice[]  @relation("NoticeAlert")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([eventKey, recipientUserId, companyKey, channel, group])
+  @@index([createdAt(sort: Desc), id])
+  @@index([recipientUserId, createdAt(sort: Desc)])
+  @@index([companyId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([sourceNoticeId])
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "notices_title_trgm_idx", type: Gin)
+  @@index([body(ops: raw("gin_trgm_ops"))], map: "notices_body_trgm_idx", type: Gin)
+  @@index([recordLabel(ops: raw("gin_trgm_ops"))], map: "notices_recordLabel_trgm_idx", type: Gin)
+  @@map("notices")
+}
+
+/// FIN-04: the Lark account of a user. A user has one current link and a Lark account belongs to
+/// one current link (partial unique indexes of the migration); an ended link stays as history.
+/// Only LarkLinksService reads and writes the table.
+model LarkLink {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation("LarkLinkOwner", fields: [userId], references: [id], onDelete: Cascade)
+  openId      String    @db.VarChar(100)
+  /// The id every app of the same developer shares: notices are sent to it.
+  unionId     String    @db.VarChar(100)
+  /// `ELarkLinkSource` of `@finny/shared`.
+  source      String    @db.VarChar(20)
+  /// Only a link its owner confirmed, and not since the account was last locked.
+  canSignIn   Boolean   @default(false)
+  displayName String    @db.VarChar(100)
+  larkEmail   String?   @db.VarChar(255)
+  /// Empty when Finny matched the email on its own.
+  createdById String?
+  /// When the owner confirmed the link: the home page says so at the next login.
+  confirmedAt DateTime?
+  endedAt     DateTime?
+  endReason   String?   @db.VarChar(30)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([openId])
+  @@map("lark_links")
+}
+
+/// FIN-04 "Tạm dừng gửi khi Lark lỗi chung": the one row (`id` 1) that says whether sending is
+/// paused. Changed only by conditional updates.
+model LarkSendState {
+  id                  Int       @id @default(1)
+  pausedSince         DateTime?
+  /// The general failure, a `TNoticeGeneralReason`.
+  pauseReason         String?   @db.VarChar(40)
+  /// Sends in a row that reached nobody.
+  consecutiveFailures Int       @default(0)
+  /// The last try made while paused: one a minute.
+  lastProbeAt         DateTime?
+  updatedAt           DateTime  @updatedAt
+
+  @@map("lark_send_state")
+}
+
+/// FIN-04 UC-02 A2: one press of "Gửi lại các dòng đã chọn". The counts make the closing sentence.
+model NoticeResendBatch {
+  id          String    @id @default(uuid())
+  startedById String
+  noticeIds   String[]
+  sent        Int       @default(0)
+  failed      Int       @default(0)
+  waiting     Int       @default(0)
+  stopped     Int       @default(0)
+  locked      Int       @default(0)
+  skipped     Int       @default(0)
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@map("notice_resend_batches")
 }
 
 /// A job the system runs on its own once a day ("Hệ thống tự làm"). The row keeps the run due

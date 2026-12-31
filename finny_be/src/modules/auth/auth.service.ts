@@ -31,6 +31,7 @@ import { IUserView } from '../users/user.view';
 import { UsersService } from '../users/users.service';
 import { ILoginEmail, readLoginEmail } from './auth.rules';
 import { LoginDto } from './dto/login.dto';
+import { LarkOpenTicketsService } from './lark-open-tickets.service';
 import { LoginAlertService } from './login-alert.service';
 import { ILock, LoginAttemptsService, UNKNOWN_IP } from './login-attempts.service';
 import { LoginFailureWindowService } from './login-failure-window.service';
@@ -91,12 +92,14 @@ const hasExpiredTemporaryPassword = (user: TUserCredentials): boolean =>
   user.tempPasswordUntil !== null &&
   user.tempPasswordUntil.getTime() <= Date.now();
 
-interface ILoginTryContext {
+export interface ILoginTryContext {
   email: ILoginEmail;
   emailHash: string;
   ip: string;
   userId: string | null;
   audit: IAuditContext;
+  /** FIN-04: the Lark account that has Finny open, when the login is made inside Lark. */
+  larkOpenId?: string | null;
 }
 
 /** How the checks of a login ended. Returned, not thrown: an answer may still have to wait. */
@@ -127,6 +130,7 @@ export class AuthService {
     private readonly loginAlert: LoginAlertService,
     private readonly permissions: PermissionsService,
     private readonly auditLog: AuditLogService,
+    private readonly larkTickets: LarkOpenTicketsService,
   ) {}
 
   /**
@@ -141,7 +145,9 @@ export class AuthService {
     const emailHash = LoginAttemptsService.hashEmail(email.normalized);
     const ip = audit.ip ?? UNKNOWN_IP;
     let failures = await this.failureWindow.count(emailHash);
-    const outcome = await this.check(dto.password, { email, emailHash, ip, audit });
+    // Read before the checks, like the count above: once a session is saved nothing may fail.
+    const larkOpenId = dto.larkTicket ? await this.larkTickets.read(dto.larkTicket) : null;
+    const outcome = await this.check(dto.password, { email, emailHash, ip, audit, larkOpenId });
     if ('wrongTry' in outcome) {
       const recent = await this.failureWindow.record(emailHash, ip);
       this.loginAlert.tellOwner(outcome.wrongTry.ownerId, recent);
@@ -161,12 +167,19 @@ export class AuthService {
    */
   private async check(
     password: string,
-    { email, emailHash, ip, audit }: Omit<ILoginTryContext, 'userId'>,
+    { email, emailHash, ip, audit, larkOpenId }: Omit<ILoginTryContext, 'userId'>,
   ): Promise<TLoginOutcome> {
     // Taken before the password is looked at, so a burst of guesses cannot outrun the limit.
     const attempt = await this.loginAttempts.begin(emailHash, ip);
     const found = email.isValid ? await this.credentials.findByEmail(email.normalized) : null;
-    const tryContext: ILoginTryContext = { email, emailHash, ip, userId: found?.id ?? null, audit };
+    const tryContext: ILoginTryContext = {
+      email,
+      emailHash,
+      ip,
+      userId: found?.id ?? null,
+      audit,
+      larkOpenId,
+    };
 
     if (attempt.lockedUntil) {
       await this.recordFailure(tryContext, LoginFailureReason.TEMP_LOCKED);
@@ -210,7 +223,7 @@ export class AuthService {
         ),
       };
     }
-    const view = await this.openSession(found, tryContext);
+    const view = await this.openSession(found, tryContext, ELoginMethod.Password);
     if (!view) {
       // The password was replaced, or the account locked, while this one was being checked: what
       // was read of the account no longer holds, so nobody is told on the strength of it.
@@ -390,11 +403,14 @@ export class AuthService {
 
   /**
    * Steps 4 and 5 of the main flow, saved together: a login is either all there or not at all.
-   * `null`: the account is no longer the one whose password was checked, and nothing was saved.
+   * `null`: the account is no longer the one that was checked, and nothing was saved. `method`
+   * is how the person signed in: with their password, or through Lark without one (FIN-04
+   * UC-04), which `LarkOpenService` decides.
    */
-  private async openSession(
+  async openSession(
     found: TUserCredentials,
-    { email, emailHash, ip, audit }: ILoginTryContext,
+    { email, emailHash, ip, audit, larkOpenId = null }: ILoginTryContext,
+    method: ELoginMethod,
   ): Promise<ILoginView | null> {
     const sessionId = randomUUID();
     const tokens = await this.signTokens(found.id, sessionId);
@@ -413,13 +429,14 @@ export class AuthService {
         activeCompanyId: chosen.activeCompany?.id ?? null,
         ip,
         userAgent: audit.userAgent,
+        larkOpenId,
       });
       await this.loginAttempts.record(
         {
           emailInput: email.stored,
           userId: found.id,
           ip,
-          method: ELoginMethod.Password,
+          method,
           failureReason: null,
         },
         tx,
@@ -450,6 +467,21 @@ export class AuthService {
       notice: choice.notice,
       ...tokens,
     };
+  }
+
+  /**
+   * Who the live session behind a refresh token belongs to; `null` when the token is not one of
+   * ours or the session has ended. The token is only read: it stays the one the session accepts.
+   */
+  async findSessionUser(refreshToken: string): Promise<IAuthUser | null> {
+    try {
+      const { sid } = await this.jwtService.verifyAsync<Partial<IJwtPayload>>(refreshToken, {
+        secret: this.config.get('JWT_REFRESH_SECRET', { infer: true }),
+      });
+      return typeof sid === 'string' ? await this.sessions.findUser(sid) : null;
+    } catch {
+      return null;
+    }
   }
 
   private async signTokens(userId: string, sessionId: string): Promise<ITokenPair> {

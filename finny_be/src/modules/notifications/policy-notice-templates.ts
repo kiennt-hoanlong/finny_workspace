@@ -4,7 +4,7 @@ import {
   findControlSettingDefinition,
 } from '@finny/shared';
 import { z } from 'zod';
-import { IMailMessage } from '../../mail/mail-transport';
+import { INoticeContent } from './notice-content';
 import {
   ENotificationKind,
   IAccountPostingUnlockedNotice,
@@ -13,7 +13,7 @@ import {
   IVoucherRetentionChangedNotice,
 } from './notification-kinds';
 
-type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
+type TMailContent = Pick<INoticeContent, 'subject' | 'text'>;
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
 const REVIEW = 'Hãy xem lại nếu việc này không theo chỉ đạo';

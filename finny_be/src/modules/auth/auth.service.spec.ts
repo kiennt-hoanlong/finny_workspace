@@ -23,6 +23,7 @@ import { TUserCredentials, UserCredentialsService } from '../users/user-credenti
 import { UsersService } from '../users/users.service';
 import { INVALID_EMAIL_MARK } from './auth.rules';
 import { AuthService } from './auth.service';
+import { LarkOpenTicketsService } from './lark-open-tickets.service';
 import { LoginAlertService } from './login-alert.service';
 import { LoginAttemptsService } from './login-attempts.service';
 import { LoginFailureWindowService } from './login-failure-window.service';
@@ -117,6 +118,8 @@ describe('AuthService', () => {
       ([attempt]: [{ failureReason: unknown }]) => attempt.failureReason,
     );
 
+  const larkTickets = { read: jest.fn() };
+
   beforeEach(() => {
     jest.resetAllMocks();
     jest.useFakeTimers({ now: NOW });
@@ -167,6 +170,7 @@ describe('AuthService', () => {
       ),
       permissions as unknown as PermissionsService,
       auditLog as unknown as AuditLogService,
+      larkTickets as unknown as LarkOpenTicketsService,
     );
   });
 

@@ -548,6 +548,9 @@ describe('FIN-01 QT-43.4 e: someone who resigned everywhere, with the account st
     ];
     const publicRoutes = [
       'GET /api/health',
+      // FIN-04: a page opened inside Lark; whoever it names still signs in as above.
+      'GET /api/v1/auth/lark/app',
+      'POST /api/v1/auth/lark/open',
       'POST /api/v1/auth/login',
       'POST /api/v1/auth/refresh',
     ];

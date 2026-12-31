@@ -31,7 +31,9 @@ import { ExpenseItemsModule } from './modules/expense-items/expense-items.module
 import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
+import { LarkLinksModule } from './modules/lark-links/lark-links.module';
 import { MisaAccountsModule } from './modules/misa-accounts/misa-accounts.module';
+import { NoticeWorkerModule } from './modules/notifications/notice-worker.module';
 import { NumberingRulesModule } from './modules/numbering-rules/numbering-rules.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { PeriodLocksModule } from './modules/period-locks/period-locks.module';
@@ -41,6 +43,7 @@ import { ReportLinesModule } from './modules/report-lines/report-lines.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { SampleEntriesModule } from './modules/sample-entries/sample-entries.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
+import { SentNoticesModule } from './modules/sent-notices/sent-notices.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { UserAdminModule } from './modules/users/user-admin.module';
 import { UsersModule } from './modules/users/users.module';
@@ -118,6 +121,9 @@ import { RedisModule } from './redis/redis.module';
     ControlSettingsModule,
     EmployeesModule,
     SchedulerModule,
+    NoticeWorkerModule,
+    SentNoticesModule,
+    LarkLinksModule,
     PartnersModule,
     JournalModule,
     RolesModule,

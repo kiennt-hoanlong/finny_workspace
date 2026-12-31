@@ -1,3 +1,4 @@
+import { ENoticeGroup } from '@finny/shared';
 import { ConfigService } from '@nestjs/config';
 import { OutboxStatus, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
@@ -5,8 +6,13 @@ import { PrismaService } from '../../database/prisma.service';
 import { MailSendError } from '../../mail/mail-transport';
 import { MailService } from '../../mail/mail.service';
 import { UsersService } from '../users/users.service';
+import { EmailNoticeChannel } from './channels/email-notice.channel';
+import { LarkNoticeChannel } from './channels/lark-notice.channel';
+import { NoticeChannels } from './channels/notice-channels';
 import { ENotificationKind } from './notification-kinds';
 import { NotificationsService } from './notifications.service';
+import { NoticeQueueService } from './queue/notice-queue.service';
+import { NoticeRecorderService } from './queue/notice-recorder.service';
 
 const NOW = new Date('2027-01-05T02:15:00.000Z');
 const RETRY_MS = 300_000;
@@ -36,6 +42,14 @@ describe('NotificationsService', () => {
   };
   const users = { findEmail: jest.fn() };
   const mail = { send: jest.fn() };
+  const lark = { name: 'lark' };
+  const recorder = { record: jest.fn() };
+  const queue = { nudge: jest.fn() };
+  // The real mail channel, so that what reaches the mail service is checked end to end.
+  const channels = new NoticeChannels(
+    new EmailNoticeChannel(mail as unknown as MailService, users as unknown as UsersService),
+    lark as unknown as LarkNoticeChannel,
+  );
   const configWith = (webAppUrl: string) =>
     ({
       get: (key: keyof TEnv) => (key === 'WEB_APP_URL' ? webAppUrl : RETRY_MS / 1000),
@@ -43,8 +57,9 @@ describe('NotificationsService', () => {
   const serviceWith = (webAppUrl: string) =>
     new NotificationsService(
       prisma as unknown as PrismaService,
-      mail as unknown as MailService,
-      users as unknown as UsersService,
+      channels,
+      recorder as unknown as NoticeRecorderService,
+      queue as unknown as NoticeQueueService,
       configWith(webAppUrl),
     );
   let service: NotificationsService;
@@ -207,6 +222,12 @@ describe('NotificationsService', () => {
       );
     });
 
+    it('asks the queue for a pass as it is dispatched: what Lark carries of the change leaves too', () => {
+      service.dispatch(NOTICE_ID);
+
+      expect(queue.nudge).toHaveBeenCalledTimes(1);
+    });
+
     it('never fails the caller, whatever goes wrong', async () => {
       prisma.notificationOutbox.findUnique.mockRejectedValue(new Error('database down'));
 
@@ -230,17 +251,17 @@ describe('NotificationsService', () => {
   describe('a temporary password', () => {
     const input = {
       userId: 'user-1',
-      email: 'qc@mindra.vn',
       password: 'Xk7m2Qp9abcd',
       validUntil: new Date('2027-01-06T02:15:00.000Z'),
     };
 
-    it('goes into the mail and nowhere else', async () => {
+    it('goes into the mail and nowhere else, to the address found for the account', async () => {
       await expect(service.sendTemporaryPassword(input)).resolves.toBe(true);
 
+      expect(users.findEmail).toHaveBeenCalledWith('user-1');
       expect(mail.send).toHaveBeenCalledWith(
         expect.objectContaining({
-          to: input.email,
+          to: 'qc@mindra.vn',
           text: expect.stringContaining(input.password) as string,
         }),
         // Sent once and never again: no idempotency key is needed.
@@ -324,6 +345,76 @@ describe('NotificationsService', () => {
         recipientUserIds: { has: 'user-1' },
         createdAt: { gt: NOW },
       },
+    });
+  });
+
+  describe('recording', () => {
+    const tx = prisma as unknown as Prisma.TransactionClient;
+
+    it('writes a kind that goes by mail and through Lark once for each, and answers the id of the mail', async () => {
+      prisma.notificationOutbox.create.mockResolvedValue({ id: NOTICE_ID });
+      recorder.record.mockResolvedValue('queued-1');
+
+      const id = await service.record(tx, {
+        kind: ENotificationKind.TemporaryLock,
+        recipientUserId: 'user-1',
+        payload: lockNotice.payload,
+      });
+
+      expect(id).toBe(NOTICE_ID);
+      expect(recorder.record).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          kind: ENotificationKind.TemporaryLock,
+          group: ENoticeGroup.Task,
+        }),
+      );
+    });
+
+    it('writes a kind only an email can deliver to the outbox alone', async () => {
+      prisma.notificationOutbox.create.mockResolvedValue({ id: NOTICE_ID });
+
+      await service.record(tx, {
+        kind: ENotificationKind.AccountLocked,
+        recipientUserId: 'user-1',
+        payload: { at: NOW.toISOString(), isEmergency: false },
+      });
+
+      expect(recorder.record).not.toHaveBeenCalled();
+    });
+
+    it('hands a kind that goes through Lark only to the queue, with its group and its event', async () => {
+      recorder.record.mockResolvedValue('queued-1');
+      const event = { key: 'SK-LK-U0012-20270315091530' };
+
+      const id = await service.record(tx, {
+        kind: ENotificationKind.LarkLinkConfirmed,
+        recipientUserId: 'user-1',
+        payload: { accountName: 'Trưởng bộ phận QC' },
+        event,
+      });
+
+      expect(id).toBe('queued-1');
+      expect(prisma.notificationOutbox.create).not.toHaveBeenCalled();
+      expect(recorder.record).toHaveBeenCalledWith(tx, {
+        kind: ENotificationKind.LarkLinkConfirmed,
+        group: ENoticeGroup.Info,
+        recipientUserId: 'user-1',
+        payload: { accountName: 'Trưởng bộ phận QC' },
+        event,
+      });
+    });
+
+    it('answers an empty id when the queue wrote nothing', async () => {
+      recorder.record.mockResolvedValue(null);
+
+      const id = await service.record(tx, {
+        kind: ENotificationKind.LarkLinkConfirmed,
+        recipientUserId: 'user-1',
+        payload: { accountName: 'Trưởng bộ phận QC' },
+      });
+
+      expect(id).toBe('');
     });
   });
 });

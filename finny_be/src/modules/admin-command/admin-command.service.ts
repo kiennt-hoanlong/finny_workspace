@@ -87,7 +87,6 @@ export class AdminCommandService {
       password === null ||
       (await this.passwordMail.send({
         userId: account.id,
-        email: account.email,
         password: password.password,
         validUntil: password.validUntil,
       }));
