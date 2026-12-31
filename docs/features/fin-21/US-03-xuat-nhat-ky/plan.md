@@ -47,7 +47,7 @@ Chủ dự án chốt ngày 31/12/2026, không hỏi BA:
 - Tên tệp bằng tiếng Anh: `Audit log {từ ngày} to {đến ngày}.xlsx`, ngày dạng dd-mm-yyyy; lọc theo Số thứ tự thì `Audit log no. {số thứ tự}.xlsx` (H40, E55).
 - Pháp nhân đang làm việc ngừng hoạt động vẫn xuất được: bốn route của story mang `@AllowInactiveCompany()` (E56).
 
-Câu hỏi cho BA đã gửi session điều phối, chưa có số issue: Q1 cột của tệp (trong lúc chờ làm 16 cột theo thứ tự của bảng Dữ liệu của một dòng nhật ký); Q2 thứ tự dòng khi màn đang sắp theo cột khác (trong lúc chờ: mới nhất ở trên); Q5 có cần thêm một ô lọc để chọn có lấy hay không lấy các dòng của pháp nhân đã ngừng hoạt động (trong lúc chờ: không thêm ô, dòng của pháp nhân ngừng hoạt động vẫn hiện và vẫn được xuất như mọi dòng khác).
+Câu hỏi cho BA: Q1 và Q2 đã gửi session điều phối, chờ chủ dự án duyệt, chưa có số issue. Q1 cột của tệp (trong lúc chờ làm 16 cột theo thứ tự của bảng Dữ liệu của một dòng nhật ký); Q2 thứ tự dòng khi màn đang sắp theo cột khác (trong lúc chờ: mới nhất ở trên); issue #138 ở finny-tai-lieu-ba: có cần thêm một ô lọc để chọn có lấy hay không lấy các dòng của pháp nhân đã ngừng hoạt động (trong lúc chờ: không thêm ô, dòng của pháp nhân ngừng hoạt động vẫn hiện và vẫn được xuất như mọi dòng khác).
 
 ## Bug QC và hành vi đang có trên cùng màn
 
