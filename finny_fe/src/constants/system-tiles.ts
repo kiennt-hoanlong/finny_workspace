@@ -77,6 +77,9 @@ export const EMPLOYEES_TILE = tile(
   APP_PATHS.employees,
 );
 
+/** The section of "Nhật ký và kiểm toán": who may not view FIN-21 does not get it. */
+export const AUDIT_SECTION_ID = 'audit';
+
 /**
  * The tiles whose screen exists, in the order of the design (Figma "Hệ thống — tổng quan"). A
  * screen that ships adds its tile here, with its section when it is the first of it.
@@ -97,7 +100,7 @@ export const SYSTEM_SECTIONS: ISystemSection[] = [
   },
   {
     // FIN-21 UC-02: the first screen of "Nhật ký và kiểm toán".
-    id: 'audit',
+    id: AUDIT_SECTION_ID,
     titleKey: 'system.section.audit',
     tiles: [tile('auditLogs', FileTextIcon, EAuditModule.Fin21, APP_PATHS.auditLogs)],
   },

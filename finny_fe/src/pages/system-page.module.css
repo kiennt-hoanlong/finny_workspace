@@ -13,6 +13,7 @@
 
 .title,
 .subtitle,
+.note,
 .sectionTitle,
 .tileTitle,
 .tileText {
@@ -21,6 +22,7 @@
 
 .subtitle,
 .count,
+.note,
 .tileText {
   color: var(--mindra-muted-foreground);
 }

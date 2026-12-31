@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 
 import { ListSkeleton, PageTitle } from '@/components/common';
-import { APP_PATHS } from '@/constants';
+import { APP_PATHS, AUDIT_SECTION_ID } from '@/constants';
 import {
   RefusedScreen,
   ResignedScreenReport,
@@ -78,11 +78,15 @@ const SystemSection = ({ section }: { section: ISystemSection }) => {
  * not have (the spec gives it none), so a tile carries its title, its description and its link.
  */
 export const SystemPage = () => {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'auditLog']);
   const sections = useSystemSections();
   const isApprovalParticipant = useApprovalParticipation();
   const wasOpen = useWasOpen(sections.length > 0);
-  const company = useSessionQuery().data?.activeCompany;
+  const session = useSessionQuery().data;
+  const company = session?.activeCompany;
+  // FIN-21 UC-02 E1: an administrator is told who reads the log, where its tile would be.
+  const hasAuditNote =
+    session?.isAdministrator === true && !sections.some(({ id }) => id === AUDIT_SECTION_ID);
 
   // A CEO or a requester who may view no screen of the overview has one way on: their requests.
   if (sections.length === 0 && isApprovalParticipant) {
@@ -114,6 +118,9 @@ export const SystemPage = () => {
       {sections.map((section) => (
         <SystemSection key={section.id} section={section} />
       ))}
+      {hasAuditNote ? (
+        <p className={cn(styles.note, 'mindra-text-xs-regular')}>{t('auditLog:menuNote')}</p>
+      ) : null}
     </div>
   );
 };

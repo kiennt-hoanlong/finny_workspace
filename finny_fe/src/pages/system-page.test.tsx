@@ -9,10 +9,15 @@ import { SystemPage } from './system-page';
 const view = (module: EAuditModule): string =>
   composePermissionCode(module, EPermissionAction.View);
 
-const renderPage = async (permissions: string[]) => {
+const renderPage = async (permissions: string[], isAdministrator = false) => {
   server.use(
     http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture, permissions }),
+      HttpResponse.json({
+        ...sessionUserFixture,
+        activeCompany: mindraFixture,
+        permissions,
+        isAdministrator,
+      }),
     ),
   );
   const { router } = renderWithProviders(
@@ -93,5 +98,31 @@ describe('SystemPage for a CEO or a requester who may view no tile (FIN-21 4.9 b
     const { router } = renderWithProviders(<SystemPage />, { locale: 'vi', route: '/system' });
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/system/ceo-approvals'));
+  });
+
+  describe('the place of "Nhật ký" for who may not view FIN-21 (FIN-21 UC-02 E1)', () => {
+    const NOTE =
+      'Nhật ký truy cập do Kế toán trưởng, Tổng giám đốc xem. Lịch sử của người dùng, vai trò xem ngay trên trang của bản ghi';
+
+    it('tells an administrator who reads the log, where its tile would be (H62)', async () => {
+      await renderPage([view(EAuditModule.Fin01)], true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
+      expect(screen.getByText(NOTE)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Mở Nhật ký' })).not.toBeInTheDocument();
+    });
+
+    it('tells nothing to another user without the cell, nor to who holds it', async () => {
+      await renderPage([view(EAuditModule.Fin01)]);
+      await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    });
+
+    it('shows the tile, not the sentence, to an administrator who holds the cell', async () => {
+      await renderPage([view(EAuditModule.Fin01), view(EAuditModule.Fin21)], true);
+
+      await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    });
   });
 });
