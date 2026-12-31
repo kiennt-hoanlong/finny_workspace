@@ -150,7 +150,7 @@ Chỗ UC-04 ghi khác Quy ước giao diện chung: cột của tệp theo bản
 | E03 | 00 dòng 10 | Hộp đang mở; bấm đúp "Xuất", và ở lần chạy khác bấm Enter hai lần liền | Chỉ một lệnh tạo được gửi; một tệp; một dòng Xuất | PENDING | |
 | E04 | UI | Bấm đúp "Xuất Excel" | Chỉ một lần đếm được gửi; chỉ một hộp mở | PENDING | |
 | E05 | 1 | Danh sách đang hiện "Kết quả của lần lọc trước" vì ô Từ ngày vừa gõ sai (UC-02 E3); bấm "Xuất Excel" | Hộp nêu số dòng của bộ lọc đang áp cho danh sách (lần lọc trước); tệp gồm đúng các dòng đó; đầu tệp ghi điều kiện của lần lọc trước | PENDING | |
-| E06 | 3 | Lượt xuất đang chạy, nút "Xuất" đang ghi "Đang xử lý…"; bấm "Không", và ở lần chạy khác bấm Esc | Hộp đóng; lượt bị hủy; không có tệp tải về; không có dòng Xuất; không có câu báo | PENDING | |
+| E06 | 3 | Lượt xuất đang chạy, nút "Xuất" đang ghi "Đang xử lý…"; bấm "Không", và ở lần chạy khác bấm Esc | Hộp đóng; lượt bị hủy; không có tệp tải về; không có dòng Xuất; không có câu báo | BYPASS | |
 | R01 | E1 | Bộ lọc không khớp dòng nào; bấm "Xuất Excel" | Không hiện hộp hỏi; hiện câu E1 như khung `1667:211533`; không có lượt xuất, không có tệp, không có dòng Xuất | PENDING | |
 | R02 | E3 | Lần đếm trả 1.000.001 (số đếm giả ở test); bấm "Xuất Excel" | Không hiện hộp hỏi; hiện câu E3; không có lượt xuất, không có tệp, không có dòng Xuất | PENDING | |
 | R03 | UI | Mất mạng; bấm "Xuất Excel" | Không mở hộp hỏi; hiện MSG-CHUNG-35 kèm nút "Tải lại"; danh sách phía sau còn nguyên; có mạng lại, bấm "Tải lại" thì đếm lại và mở hộp | PENDING | |
@@ -162,7 +162,7 @@ Chỗ UC-04 ghi khác Quy ước giao diện chung: cột của tệp theo bản
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
 | H13 | 4 | 120 dòng khớp (ba trang), đang xem trang 2; xuất | Tệp có đúng 120 dòng nhật ký, gồm cả dòng của trang 1 và trang 3 | PENDING | |
-| H14 | 4 | Xuất 8 dòng; đọc hàng tiêu đề cột | Các cột theo bảng Dữ liệu của một dòng nhật ký, tên trùng tên trên màn hình: Thời điểm, Số thứ tự, Pháp nhân, Pháp nhân liên quan, Người thao tác, Người chạy lệnh, văn bản, Thao tác, Phân hệ, Loại đối tượng, Bản ghi bị tác động, Giá trị trước, Giá trị sau, Địa chỉ IP, Trình duyệt, thiết bị, Mã truy vết, Nguồn; không có cột mã kiểm tra dòng | PENDING | |
+| H14 | 4 | Xuất 8 dòng; đọc hàng tiêu đề cột | Các cột theo bảng Dữ liệu của một dòng nhật ký, tên trùng tên trên màn hình: Thời điểm, Số thứ tự, Pháp nhân, Pháp nhân liên quan, Người thao tác, Người chạy lệnh, văn bản, Thao tác, Phân hệ, Loại đối tượng, Bản ghi bị tác động, Giá trị trước, Giá trị sau, Địa chỉ IP, Trình duyệt, thiết bị, Mã truy vết, Nguồn; không có cột mã kiểm tra dòng | BYPASS | |
 | H15 | 5 | Lọc Phân hệ FIN-13 và khoảng 06/01/2027 đến 12/01/2027; xuất 8 dòng | Phía trên bảng, tệp ghi điều kiện lọc (từng ô đang có giá trị, kèm giá trị), người xuất (họ tên), thời điểm xuất, số dòng 8, số thứ tự nhỏ nhất và số thứ tự lớn nhất của các dòng trong tệp | PENDING | |
 | H16 | 4 | Một dòng Sửa đối tác đổi ba trường, người xuất có Xem ở FIN-03 | Ô Giá trị trước và ô Giá trị sau mỗi ô ba dòng dạng "tên trường: giá trị", tên trường bằng tiếng Việt như bảng so sánh của màn hình | PENDING | |
 | H17 | 4 | Một dòng Thêm, một dòng Xóa, một dòng Đăng nhập | Dòng Thêm: ô Giá trị trước trống; dòng Xóa: ô Giá trị sau trống; dòng Đăng nhập: cả hai ô và ô Bản ghi bị tác động trống | PENDING | |
@@ -205,9 +205,9 @@ Chỗ UC-04 ghi khác Quy ước giao diện chung: cột của tệp theo bản
 | E25 | 5 | Kế toán trưởng xuất ở hai tab cùng lúc, hai bộ lọc khác nhau | Hai lượt chạy lần lượt; mỗi tab nhận đúng tệp của bộ lọc của mình; hai dòng Xuất | PENDING | |
 | E26 | QT-41 | Hai lệnh tải tệp của cùng một lượt gửi cùng lúc (e2e) | Nhật ký có đúng một dòng Xuất cho lượt đó | PENDING | |
 | E27 | 5 | Lần tải tệp đầu bị đứt giữa chừng; bấm "Xuất" lại khi hộp còn mở | Tệp tải về đủ; không tạo lượt mới; không có dòng Xuất thứ hai | PENDING | |
-| E28 | 3 | Đang xử lý thì bấm một mục menu khác | Trang chuyển ngay; lượt bị hủy; không có tệp tải về, không có câu báo ở trang mới, không có dòng Xuất | PENDING | |
+| E28 | 3 | Đang xử lý thì bấm một mục menu khác | Trang chuyển ngay; lượt bị hủy; không có tệp tải về, không có câu báo ở trang mới, không có dòng Xuất | BYPASS | |
 | E29 | 3 | Đang xử lý thì tải lại trang (F5) | Màn Nhật ký mở lại không có hộp hỏi; không có tệp tải về; không có dòng Xuất | PENDING | |
-| E30 | 3 | Bấm "Không" đúng lúc máy chủ vừa báo tệp sẵn sàng (trả lời tới sau khi hộp đã đóng) | Không có tệp tải về, không có câu bước 5, không có dòng Xuất; hộp khác đang mở, nếu có, không bị đóng | PENDING | |
+| E30 | 3 | Bấm "Không" đúng lúc máy chủ vừa báo tệp sẵn sàng (trả lời tới sau khi hộp đã đóng) | Không có tệp tải về, không có câu bước 5, không có dòng Xuất; hộp khác đang mở, nếu có, không bị đóng | BYPASS | |
 | E31 | E2 | Backend khởi động lại khi lượt đang tạo dở | Lượt chuyển sang hỏng; màn hình hiện câu E2; không có dòng Xuất; phần tệp ghi dở ở kho lưu bị xóa | PENDING | |
 | R06 | E2 | Kho lưu trả lỗi khi ghi tệp | Hộp vẫn mở; hiện câu E2 như khung `1665:70562`; nút "Xuất" bật lại; không có tệp tải về; không có dòng Xuất | PENDING | |
 | R07 | E2 | Sau R06, kho lưu chạy lại; bấm "Xuất" | Lượt mới thành công; câu E2 không còn; một tệp; một dòng Xuất | PENDING | |
@@ -333,3 +333,25 @@ Mọi case của file này cần màn Nhật ký và route danh sách của US-0
 | E47 | US-09 | Màn Kho tệp |
 | E53 | US-13 | Việc kiểm chuỗi nhật ký hằng đêm (phần hàm `findBrokenAuditLine` đã có, chạy được trước) |
 | H38 | US-14 | Việc lập báo cáo ngoại lệ |
+
+### Bổ sung theo quyết định của chủ dự án ngày 31/12/2026, lần hai
+
+Chủ dự án chốt: tệp có 14 cột như màn hình, không có cột riêng cho Pháp nhân liên quan và Người chạy lệnh (thay Câu hỏi mở Q1); dòng trong tệp xếp theo thời gian, mới nhất ở trên (thay Câu hỏi mở Q2); đã bấm "Xuất" thì lượt xuất không dừng, "Không" và Esc chỉ đóng hộp; nội dung tệp chỉ có tiếng Việt. Bốn case cũ không còn đúng chuyển BYPASS, xem Ghi chú kết quả.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H41 | 4 | Xuất 8 dòng; đọc hàng tiêu đề cột | Đúng 14 cột, tên trùng tên trên màn hình: Thời điểm, Số thứ tự, Pháp nhân, Người thao tác, Thao tác, Phân hệ, Loại đối tượng, Bản ghi bị tác động, Giá trị trước, Giá trị sau, Địa chỉ IP, Trình duyệt, thiết bị, Mã truy vết, Nguồn; không có cột mã kiểm tra dòng, không có cột Pháp nhân liên quan, không có cột Người chạy lệnh; dòng của lệnh quản trị ghi họ tên người chạy kèm số văn bản ở cột Người thao tác | PENDING | |
+| E57 | 3 | Lượt xuất đang chạy, nút "Xuất" ghi "Đang xử lý…"; bấm "Không", và ở lần chạy khác bấm Esc | Chỉ hộp đóng; lượt chạy tiếp; nút "Xuất Excel" trên màn mờ và ghi "Đang xử lý…"; khi xong, tệp tải về, hiện câu bước 5, nhật ký có một dòng Xuất | PENDING | |
+| E58 | 3 | Lượt xuất đang chạy; bấm một mục menu khác của Finny | Trang chuyển ngay; lượt chạy tiếp; khi xong, tệp tải về và câu bước 5 hiện ở màn đang đứng; một dòng Xuất | PENDING | |
+| E59 | E2 | Hộp đã đóng theo E57; việc tạo tệp hỏng | Góc màn hình hiện câu E2; nút "Xuất Excel" bật lại; không có tệp; không có dòng Xuất | PENDING | |
+| E60 | 00 dòng 10 | Một lượt của mình đang chạy, hộp đã đóng; bấm "Xuất Excel" | Nút đang mờ, không bấm được; không có lần đếm, không có lượt thứ hai từ tab này | PENDING | |
+| E61 | 4 | Màn Nhật ký có 120 dòng khớp; xuất | Các dòng trong tệp xếp theo thời gian, mới nhất ở trên: số thứ tự giảm dần từ dòng đầu tới dòng cuối | PENDING | |
+| E62 | 4 | Giao diện tiếng Anh; xuất 8 dòng | Tên tệp bằng tiếng Anh; nội dung tệp bằng tiếng Việt: tên cột, đầu tệp, tên thao tác, loại đối tượng, tên trường giống hệt tệp xuất ở giao diện tiếng Việt | PENDING | |
+
+## Ghi chú kết quả
+
+- H14: chủ dự án chốt 14 cột ngày 31/12/2026; thay bằng H41.
+- E06: chủ dự án chốt "Không" và Esc chỉ đóng hộp, lượt xuất không dừng; thay bằng E57.
+- E28: rời màn trong Finny không hủy lượt; thay bằng E58.
+- E30: không còn việc hủy lượt khi bấm "Không"; trường hợp kết quả tới sau khi hộp đóng nay là E57.
+

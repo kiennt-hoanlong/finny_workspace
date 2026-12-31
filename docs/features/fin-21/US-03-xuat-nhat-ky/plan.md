@@ -1,6 +1,6 @@
 # Plan: Xuất các dòng nhật ký đang lọc ra tệp Excel
 
-Đặc tả đối chiếu: `finny-tai-lieu-ba/docs/r0-fin-21/04-xuat-nhat-ky.md@9fdb4da`, FIN-21-UC-04. TC: [TC-03-xuat-nhat-ky.md](TC-03-xuat-nhat-ky.md) (HAPPY 40, EDGE 56, ERROR 37).
+Đặc tả đối chiếu: `finny-tai-lieu-ba/docs/r0-fin-21/04-xuat-nhat-ky.md@9fdb4da`, FIN-21-UC-04. TC: [TC-03-xuat-nhat-ky.md](TC-03-xuat-nhat-ky.md) (HAPPY 41, EDGE 62, ERROR 37; 4 case BYPASS).
 
 Giả định: US-02 đã có màn Nhật ký, route `GET /audit-logs` với mười ô lọc, hàm dựng điều kiện lọc và phạm vi pháp nhân, hàm đọc giá trị trước, sau thành các dòng "tên trường: giá trị" đã che số, hàm xét quyền xem giá trị theo phân hệ của dòng, feature `audit-log` ở frontend. Ngày 30/12/2026 chưa có dòng code nào của các phần đó. Story này gọi lại các hàm ấy, không viết bản thứ hai; tên hàm chốt khi US-02 vào `develop`.
 
@@ -10,7 +10,7 @@ Phần US-01 đã có (nhánh `feature/TASK-1535/fin-21-us-01-ghi-nhat-ky`, `7a5
 | - | ---- | -- | ---- |
 | 1 | Hằng số, mã lỗi, kiểu dùng chung: ngưỡng 1.000.000 dòng, giới hạn 32.767 ký tự một ô, trạng thái lượt xuất, `AUDIT_EXPORT_EMPTY`, `AUDIT_EXPORT_TOO_LARGE`, `AUDIT_EXPORT_NOT_READY` | — | `packages/shared/src/audit-export.ts`, `api-error.ts` |
 | 2 | Migration thêm bảng `audit_exports` (người xuất, pháp nhân, bộ lọc, mốc số thứ tự, trạng thái, số dòng, khóa tệp ở kho lưu, khóa chống gửi lặp duy nhất theo người, các mốc thời gian) | E42 | `finny_be/prisma/schema.prisma`, migration mới |
-| 3 | Hàm thuần dựng ô và trang tính: ghép "tên trường: giá trị", cắt ở 32.767 ký tự kèm câu ghi thêm, chặn chữ giống công thức, bỏ ký tự điều khiển, đầu tệp, hàng tiêu đề cột | H14 đến H17, H24, H25, H40, E07 đến E11, E13 đến E15, E55 | `finny_be/src/modules/audit-log/audit-export-cell.rules.ts`, `audit-export-sheet.rules.ts` |
+| 3 | Hàm thuần dựng ô và trang tính: ghép "tên trường: giá trị", cắt ở 32.767 ký tự kèm câu ghi thêm, chặn chữ giống công thức, bỏ ký tự điều khiển, đầu tệp, hàng tiêu đề cột | H15 đến H17, H24, H25, H40, H41, E61, E62, E07 đến E11, E13 đến E15, E55 | `finny_be/src/modules/audit-log/audit-export-cell.rules.ts`, `audit-export-sheet.rules.ts` |
 | 4 | Route đếm `GET /audit-logs/export/count`: dùng điều kiện lọc của US-02, đếm có chặn trên ở ngưỡng cộng một, trả số dòng và mốc số thứ tự | E01, E02, E44, R01, R02, R16, R27 | `audit-export.controller.ts`, `audit-export-reads.service.ts`, DTO |
 | 5 | Lượt xuất: `POST /audit-logs/exports` (khóa chống gửi lặp, kiểm 0 dòng và ngưỡng), `GET` và `DELETE /audit-logs/exports/:id`; bộ chạy lần lượt từng lượt, đọc theo lô bằng số thứ tự, ghi tệp theo luồng vào kho lưu, ghi nhịp, đánh dấu hỏng khi backend khởi động lại | H13, H18 đến H23, H28, H30, E12, E16, E17, E19 đến E25, E31, R06 đến R08, R10, R15, R17, R18 | `audit-exports.service.ts`, `audit-export-runner.service.ts`, `finny_be/src/storage/file-store.ts`, `gcs-file-store.ts` |
 | 6 | Route tải `GET /audit-logs/exports/:id/file`: trong một giao dịch đánh dấu đã giao bằng `updateMany` có điều kiện và ghi dòng Xuất, rồi trả tệp theo luồng | H26, H27, E26, E27, R09, R34 | `audit-export-delivery.service.ts` |
@@ -18,7 +18,7 @@ Phần US-01 đã có (nhánh `feature/TASK-1535/fin-21-us-01-ghi-nhat-ky`, `7a5
 | 8 | Dọn lượt xuất quá 24 giờ trong việc 02:00 đang có | E39 đến E41 | `finny_be/src/modules/scheduler/retention-job.service.ts` |
 | 9 | Máy chủ frontend: thời gian chờ chỉ tính tới khi có tiêu đề, bật cho đúng route tải tệp của lượt xuất; test | H29 | `finny_fe/server/backend-request.ts`, `backend-proxy.ts`, `app.test.ts` |
 | 10 | Nút bận dùng chung: mờ, chữ "Đang xử lý…", báo đang bận cho cây truy cập | H03, H10, H11 | `finny_fe/src/components/common/busy-button.tsx`, locale `common` |
-| 11 | Feature `audit-log`: bốn hàm ở `api.ts`, schema zod, hook `use-audit-export.ts` (đếm, tạo, hỏi trạng thái, tải, hủy) với `useOpenDialog`, `holdSessionUser`, `saveBlob`, `getNoSaveErrorText` | H01 đến H03, E03 đến E06, E28 đến E30, E34, E35, R11 đến R14 | `finny_fe/src/features/audit-log/` |
+| 11 | Feature `audit-log`: bốn hàm ở `api.ts`, schema zod, hook `use-audit-export.ts` (đếm, tạo, hỏi trạng thái, tải, hủy) với `useOpenDialog`, `holdSessionUser`, `saveBlob`, `getNoSaveErrorText` | H01 đến H03, E03 đến E05, E29, E34, E35, E57 đến E60, R11 đến R14 | `finny_fe/src/features/audit-log/` |
 | 12 | Nút `AuditExportButton` (ẩn theo quyền), hộp `AuditExportDialog` (lần đếm qua `ReadGateDialog`), câu báo, locale tiếng Việt và tiếng Anh | H04 đến H09, H12, H31, E33, E36 đến E38, R03 đến R05, R19, R25, R32, R33, R35, R37 | `finny_fe/src/features/audit-log/components/`, `i18n/locales/vi`, `en` |
 | 13 | Kiểm trên trình duyệt ở `/release`, chạy tay bài 1.000.000 dòng trên database thử, chạy nhóm case liên story và các case cũ được dẫn mã | H32 đến H39, E18, E43, E45 đến E54 | — |
 
@@ -33,7 +33,7 @@ Các ý 1 đến 5 và ý 7 cần chủ dự án duyệt trước `/work`.
    - Phương án D: như A, nhưng trình duyệt tải tệp bằng địa chỉ có chữ ký của kho lưu, không qua máy chủ frontend. Không phải sửa giới hạn 15 giây; đổi lại phải cấp quyền ký cho tài khoản dịch vụ, mở thêm nguồn trong chính sách nội dung của trang, và tệp không còn đi qua lớp kiểm phiên của Finny.
 2. **Thư viện ghi tệp Excel theo luồng (cần duyệt).** `write-excel-file` đang dùng nhận cả mảng dòng trong bộ nhớ. Đề xuất thêm `exceljs` ở backend, chỉ dùng bộ ghi theo luồng của nó, ghim phiên bản. Phương án khác: tự ghi XML của trang tính và nén theo luồng. Việc đầu tiên của `/work` là chạy thử 1.000.000 dòng với thư viện được chọn rồi mới dựng tiếp.
 3. **Dòng Xuất ghi lúc tệp được giao lần đầu (cần duyệt).** Biểu đồ của UC-04 ghi dòng Xuất sau khi trình duyệt tải tệp. Lượt tạo xong mà không ai tải (đóng tab, bấm "Không") thì không có dòng Xuất. Tải lại cùng lượt sau khi đứt mạng không ghi dòng thứ hai. Khác mẫu FIN-13, nơi dòng được ghi trước khi trả tệp trong cùng một lời gọi.
-4. **Bấm "Không", Esc hoặc rời màn khi đang xử lý thì hủy lượt (cần duyệt).** Áp nguyên câu "Bấm "Không" thì hộp thoại đóng, không tạo tệp". Tệp lớn có thể mất vài phút; không giữ người dùng trong hộp.
+4. **(Đã đổi, xem dưới.) Bấm "Không", Esc hoặc rời màn khi đang xử lý thì hủy lượt.** Áp nguyên câu "Bấm "Không" thì hộp thoại đóng, không tạo tệp". Tệp lớn có thể mất vài phút; không giữ người dùng trong hộp.
 5. **Nội dung tệp luôn bằng tiếng Việt (cần duyệt).** Tên cột, tên thao tác, loại đối tượng, tên trường do backend ghi; bảng tên hiện chỉ có tiếng Việt ở backend (`record-history.rules.ts`, issue #131). Nút, hộp hỏi và câu báo có đủ tiếng Việt và tiếng Anh.
 6. Số dòng ở hộp hỏi và số dòng trong tệp là một: lần đếm trả kèm số thứ tự lớn nhất lúc đếm, lượt xuất chỉ lấy dòng tới mốc đó (bài học L-035). Đầu tệp cần số dòng trước khi ghi dòng, nên lượt đếm lại lúc bắt đầu; số dòng ghi được khác số ở đầu tệp thì lượt hỏng (E2).
 7. **Ngưỡng của bài tải lớn E43 (cần duyệt):** 1.000.000 dòng tạo xong trong 10 phút, bộ nhớ backend tăng không quá 300 MB, màn khác trả lời dưới 2 giây. Bài này chạy tay trên database thử, không chạy trong CI; CI kiểm biên bằng ngưỡng và cỡ lô đặt nhỏ ở test (E22, E23, R18) và bằng số đếm giả (E02, R02).
@@ -42,18 +42,22 @@ Các ý 1 đến 5 và ý 7 cần chủ dự án duyệt trước `/work`.
 10. Xuất theo bộ lọc đang áp cho danh sách, không theo ô đang gõ dở hay đang báo lỗi (E05).
 11. Lỗi lúc đếm là lỗi đọc: dùng `ReadGateDialog` và câu lỗi đọc kèm "Tải lại" (L-012, L-039). Câu E2 chỉ dùng cho lỗi từ bước tạo tệp trở đi. Mất kết nối lúc xuất dùng `getNoSaveErrorText`, không dùng MSG-CHUNG-34 vì không có dữ liệu nhập nào để lưu.
 
-Chủ dự án duyệt ngày 31/12/2026: ý 2 (thư viện `exceljs`) và ý 7 (ngưỡng của bài E43). Các ý 1, 3, 4, 5 còn chờ.
+Chủ dự án duyệt ngày 31/12/2026: ý 2 (thư viện `exceljs`), ý 3 (dòng Xuất ghi lúc giao tệp lần đầu), ý 5 (nội dung tệp chỉ có tiếng Việt, đã báo QC ở TASK-1537), ý 7 (ngưỡng của bài E43). Ý 1 còn chờ: chủ dự án hỏi vì sao hỏi trạng thái định kỳ mà không dùng cách máy chủ đẩy tin.
+
+Chủ dự án đổi ý 4 ngày 31/12/2026: đã bấm "Xuất" thì lượt không dừng. "Không" và Esc chỉ đóng hộp; lượt chạy tiếp, nút "Xuất Excel" mờ và ghi "Đang xử lý…" tới khi có kết quả; chuyển sang màn khác của Finny thì lượt vẫn chạy và tệp vẫn tải về (E57 đến E60). Vì vậy trạng thái lượt đang chạy giữ ở một store của feature `audit-log`, gắn ở khung trang, không ở component của màn. Tải lại trang hoặc đóng tab thì không còn ai nhận tệp: lượt tự hết hạn, không có dòng Xuất (E29). Bỏ route `DELETE /audit-logs/exports/:id` và trạng thái đã hủy.
 
 Chủ dự án chốt ngày 31/12/2026, không hỏi BA:
 
 - Tên tệp bằng tiếng Anh: `Audit log {từ ngày} to {đến ngày}.xlsx`, ngày dạng dd-mm-yyyy; lọc theo Số thứ tự thì `Audit log no. {số thứ tự}.xlsx` (H40, E55).
-- Pháp nhân đang làm việc ngừng hoạt động vẫn xuất được: bốn route của story mang `@AllowInactiveCompany()` (E56).
+- Pháp nhân đang làm việc ngừng hoạt động vẫn xuất được: các route của story mang `@AllowInactiveCompany()` (E56).
+- Tệp có 14 cột như màn hình: Pháp nhân liên quan không thành cột, Người chạy lệnh và văn bản ghi trong cột Người thao tác (H41).
+- Dòng trong tệp xếp theo thời gian, mới nhất ở trên, không theo cách sắp trên màn (E61).
 
-Câu hỏi cho BA: Q1 và Q2 đã gửi session điều phối, chờ chủ dự án duyệt, chưa có số issue. Q1 cột của tệp (trong lúc chờ làm 16 cột theo thứ tự của bảng Dữ liệu của một dòng nhật ký); Q2 thứ tự dòng khi màn đang sắp theo cột khác (trong lúc chờ: mới nhất ở trên); issue #138 ở finny-tai-lieu-ba: có cần thêm một ô lọc để chọn có lấy hay không lấy các dòng của pháp nhân đã ngừng hoạt động (trong lúc chờ: không thêm ô, dòng của pháp nhân ngừng hoạt động vẫn hiện và vẫn được xuất như mọi dòng khác).
+Câu hỏi cho BA: issue #138 ở finny-tai-lieu-ba: có cần thêm một ô lọc để chọn có lấy hay không lấy các dòng của pháp nhân đã ngừng hoạt động (trong lúc chờ: không thêm ô, dòng của pháp nhân ngừng hoạt động vẫn hiện và vẫn được xuất như mọi dòng khác).
 
 ## Bug QC và hành vi đang có trên cùng màn
 
-Màn Nhật ký chưa có code nên chưa có task `[Bug]` nào của QC trên màn này. Session này không có công cụ Tasky; phần dưới tra bằng `git log` và các file TC.
+Màn Nhật ký chưa có code nên chưa có task `[Bug]` nào của QC trên màn này. Tra Tasky ngày 31/12/2026 (1.517 task, lọc tiêu đề có "Bug" cùng "xuất", "Excel", "export", "tệp xuất"): không có bug nào của QC về xuất tệp Excel. Phần dưới tra thêm bằng `git log` và các file TC.
 
 | Hành vi đang có | Ở đâu | Story này làm gì |
 | --- | --- | --- |
