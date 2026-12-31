@@ -1,6 +1,6 @@
 # Plan: Xuất các dòng nhật ký đang lọc ra tệp Excel
 
-Đặc tả đối chiếu: `finny-tai-lieu-ba/docs/r0-fin-21/04-xuat-nhat-ky.md@9fdb4da`, FIN-21-UC-04. TC: [TC-03-xuat-nhat-ky.md](TC-03-xuat-nhat-ky.md) (HAPPY 35, EDGE 44, ERROR 37).
+Đặc tả đối chiếu: `finny-tai-lieu-ba/docs/r0-fin-21/04-xuat-nhat-ky.md@9fdb4da`, FIN-21-UC-04. TC: [TC-03-xuat-nhat-ky.md](TC-03-xuat-nhat-ky.md) (HAPPY 39, EDGE 54, ERROR 37).
 
 Giả định: US-02 đã có màn Nhật ký, route `GET /audit-logs` với mười ô lọc, hàm dựng điều kiện lọc và phạm vi pháp nhân, hàm đọc giá trị trước, sau thành các dòng "tên trường: giá trị" đã che số, hàm xét quyền xem giá trị theo phân hệ của dòng, feature `audit-log` ở frontend. Ngày 30/12/2026 chưa có dòng code nào của các phần đó. Story này gọi lại các hàm ấy, không viết bản thứ hai; tên hàm chốt khi US-02 vào `develop`.
 
@@ -18,7 +18,7 @@ Giả định: US-02 đã có màn Nhật ký, route `GET /audit-logs` với mư
 | 10 | Nút bận dùng chung: mờ, chữ "Đang xử lý…", báo đang bận cho cây truy cập | H03, H10, H11 | `finny_fe/src/components/common/busy-button.tsx`, locale `common` |
 | 11 | Feature `audit-log`: bốn hàm ở `api.ts`, schema zod, hook `use-audit-export.ts` (đếm, tạo, hỏi trạng thái, tải, hủy) với `useOpenDialog`, `holdSessionUser`, `saveBlob`, `getNoSaveErrorText` | H01 đến H03, E03 đến E06, E28 đến E30, E34, E35, R11 đến R14 | `finny_fe/src/features/audit-log/` |
 | 12 | Nút `AuditExportButton` (ẩn theo quyền), hộp `AuditExportDialog` (lần đếm qua `ReadGateDialog`), câu báo, locale tiếng Việt và tiếng Anh | H04 đến H09, H12, H31, E33, E36 đến E38, R03 đến R05, R19, R25, R32, R33, R35, R37 | `finny_fe/src/features/audit-log/components/`, `i18n/locales/vi`, `en` |
-| 13 | Kiểm trên trình duyệt ở `/release`, và chạy tay bài 1.000.000 dòng trên database thử | H32 đến H35, E18, E43 | — |
+| 13 | Kiểm trên trình duyệt ở `/release`, chạy tay bài 1.000.000 dòng trên database thử, chạy nhóm case liên story và các case cũ được dẫn mã | H32 đến H39, E18, E43, E45 đến E54 | — |
 
 ## Quyết định kỹ thuật
 
@@ -67,23 +67,14 @@ Tìm bằng `git grep` ngày 30/12/2026 trên `1b4c32c3`.
 | `FileStore` thêm ghi và đọc theo luồng | `file-storage.service.ts`, `uploaded-files.service.ts`, `gcs-file-store.ts` | FIN-13 tệp đính kèm, FIN-02 năm tài chính, nguồn tiền, US-06, US-07 | Chạy lại `gcs-file-store.spec.ts`, `file-storage.service.spec.ts`; không đổi hàm đang có |
 | `RetentionJobService` (việc 02:00) | `scheduler-cron.service.ts`, `retention.rules.ts` | FIN-01 xóa theo hạn lưu, dọn tệp chưa gắn; US-13 | E39 đến E41; chạy lại test của việc 02:00 |
 | Điều kiện lọc và phạm vi pháp nhân của US-02 | Chưa có code | US-02, US-04 | H21 so tệp với route danh sách cho từng ô lọc |
-| Dòng nhật ký Xuất mới (`EAuditAction.Export`, loại đối tượng `SCREEN`, phân hệ FIN-21) | `access-review.service.ts`, `account-reads.service.ts`, `ledger-export.service.ts`, `misa-account-reads.service.ts`, `partners.service.ts` ghi cùng loại dòng | US-02 (hiện dòng), US-14 (đếm trong báo cáo ngoại lệ) | Case liên story đề xuất 1, 2 |
+| Dòng nhật ký Xuất mới (`EAuditAction.Export`, loại đối tượng `SCREEN`, phân hệ FIN-21) | `access-review.service.ts`, `account-reads.service.ts`, `ledger-export.service.ts`, `misa-account-reads.service.ts`, `partners.service.ts` ghi cùng loại dòng | US-02 (hiện dòng), US-14 (đếm trong báo cáo ngoại lệ) | H36, H38 |
 | `apiNamedFileClient`, `saveBlob` (dùng lại, thêm thời gian chờ riêng) | `features/ledger`, `journal-book`, `payroll-import`, `company`, `reconciliation` | FIN-13, FIN-02 | Chạy lại `api-client.test.ts`, `file-download.test.ts` |
-| Nút bận dùng chung (mới) | Chưa nơi nào có chữ "Đang xử lý…" trên nút | US-06, US-07, US-09, US-10, US-15 | Case liên story đề xuất 3 |
+| Nút bận dùng chung (mới) | Chưa nơi nào có chữ "Đang xử lý…" trên nút | US-06, US-07, US-09, US-10, US-15 | H39 |
 | `packages/shared/src/api-error.ts` | Mọi feature | — | `pnpm --filter @finny/shared build`, type-check hai app |
 
-## Case liên story đề xuất
+## Case liên story
 
-Chưa tạo `TC-lien-story.md`; session điều phối gom.
-
-| # | Làm ở | Kiểm ở | Nội dung |
-| --- | --- | --- | --- |
-| 1 | US-03 | US-02, US-01 | Xuất xong, màn Nhật ký hiện một dòng Xuất mới: cột Loại đối tượng ghi "Màn hình" kèm tên màn Nhật ký truy cập; chi tiết dòng không có giá trị trước, giá trị sau có điều kiện lọc và số dòng bằng tên trường tiếng Việt |
-| 2 | US-03 | US-14 | Báo cáo ngoại lệ của tháng đếm đúng số dòng Xuất của màn Nhật ký; lượt bị hủy hoặc hỏng không được đếm |
-| 3 | US-03 | US-06, US-07, US-09, US-10, US-15 | Bảy nút của Yêu cầu chung dòng 10 dùng cùng nút bận: mờ, chữ "Đang xử lý…", bấm hai lần chỉ làm một lần |
-| 4 | US-02 | US-03 | US-02 thêm, sửa một ô lọc hoặc đổi tên một cột thì tệp xuất đổi theo: chạy lại H14, H21 |
-| 5 | US-03 | US-09 | Tệp xuất tạm không hiện ở Kho tệp và không bị đếm là tệp của pháp nhân |
-| 6 | US-03 | FIN-01 US-13, US-16 | Phiên kết thúc hoặc mất quyền trong lúc đang xử lý: về đăng nhập hoặc Trang chủ theo cơ chế chung, không có tệp (R33, R35) |
+Theo lời dặn của chủ dự án ngày 31/12/2026, case liên story nằm ngay trong file TC của story: mục "Liên story: ảnh hưởng lên story và phân hệ khác" (H36 đến H39, E45 đến E54) và bảng "Case cũ chạy lại". Không tạo `TC-lien-story.md`, không sửa file TC của story khác. H38, H39, E47, E54 chạy được khi US-14, US-06 đến US-10, US-15, US-09, US-04 có code; trước đó ghi BYPASS kèm lý do ở `/release`. E45, E46 theo trả lời issue #135, #137.
 
 ## Yêu cầu chung của phân hệ
 

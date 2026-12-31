@@ -32,7 +32,7 @@ Khung Figma (tệp `7PUbmoUj7hNky7AcbRKt8d`, trang FIN-21 v0.3.0, mục 4.4): h�
 | Điều hướng | Màn Nhật ký × mở thẳng, tải lại, Back, Forward sau khi xuất. Story không có lần tự chuyển trang nào: xuất xong ở lại trang | 4/4 | H03, E36, E37, E38 |
 | Bàn phím và tiêu điểm | Hộp hỏi: Enter, Enter hai lần, Esc, Tab, tiêu điểm khi mở và khi đóng | 5/5 | H06, H07, H08, E03 |
 | Trạng thái đổi khi trang đang mở | Phiên kết thúc, vai trò đổi, ô quyền bị tắt, chuyển pháp nhân ở tab khác, dòng nhật ký mới × bấm Xuất, đang chờ, tải tệp | 7/7 ô có nghĩa | R32, R33, R34, R35, R37, E16, E34 |
-| Tương tác với phần khác | Bảng ảnh hưởng ở [plan.md](plan.md): màn Nhật ký của US-02, dòng Xuất hiện ở màn Nhật ký, máy chủ frontend, việc 02:00, báo cáo ngoại lệ | Theo bảng | H26, H29, E17, E39 và các case liên story đề xuất |
+| Tương tác với phần khác | Bảng ảnh hưởng ở [plan.md](plan.md): màn Nhật ký của US-02, US-04, Kho tệp của US-09, báo cáo ngoại lệ của US-14, nút bận của năm story khác, việc 02:00, máy chủ frontend, kho lưu, xuất tệp của FIN-13, FIN-02, FIN-03, ma trận quyền và chuỗi nhật ký của FIN-01 | 14/14 dòng có case mới; 10 dòng case cũ chạy lại | H36 đến H39, E45 đến E54; bảng "Case cũ chạy lại" ở cuối file |
 | Thành phần của màn hình | Nút "Xuất Excel"; hộp hỏi (câu, nút "Không", nút "Xuất"); câu báo ở góc màn hình. Năm lớp | 5/5 lớp | H04, H05, H01, H06 đến H09 |
 | Trạng thái của giao diện | Lần đếm: đang chờ, lỗi kèm "Tải lại", có số, 0 dòng; lệnh xuất: đang gửi, lỗi | 6/6 | H11, R03, R04, R05, R01, H03, R06 |
 | Dữ liệu đang nhập dở | Không có: hộp hỏi không có ô nhập, nên không áp `useFormLeave`, `LeaveGuard`, MSG-CHUNG-37 | — | — |
@@ -274,3 +274,39 @@ Chỗ UC-04 ghi khác Quy ước giao diện chung: cột của tệp theo bản
 | H33 | Responsive | 768; đi H01 đến H03 | Không vỡ: trang không cuộn ngang, nút "Xuất Excel" thấy và bấm được, hộp nằm gọn trong cửa sổ, hai nút không đè nhau, câu báo không che nút | PENDING | |
 | H34 | Responsive | 375; đi H01 đến H03 | Không vỡ như H33; câu của hộp xuống dòng không bị cắt; hai nút bấm được | PENDING | |
 | H35 | Responsive | 375, tiếng Anh; hộp hỏi với 1.000.000 dòng, rồi câu E3 | Câu dài nhất không tràn, không bị cắt; hai nút vẫn thấy đủ chữ | PENDING | |
+
+### Liên story: ảnh hưởng lên story và phân hệ khác
+
+Thêm ngày 31/12/2026 theo lời dặn của chủ dự án: case liên story ghi ngay trong file TC của story. Case mới ở bảng đầu; case cũ của story khác chỉ dẫn mã ở bảng thứ hai, không chép và không sửa file gốc.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H36 | Liên story | US-02, US-01: sau H03, tải lại màn Nhật ký và mở dòng mới nhất | Danh sách có một dòng Xuất mới; cột Phân hệ hiện tên phân hệ của FIN-21, không hiện mã; cột Loại đối tượng ghi "Màn hình" kèm tên màn Nhật ký truy cập; chi tiết không có giá trị trước, giá trị sau ghi điều kiện lọc và số dòng bằng tên trường tiếng Việt | PENDING | |
+| H37 | Liên story | US-02: xuất 8 dòng có đủ loại, so tệp với màn hình | Cột Phân hệ của tệp ghi tên phân hệ đúng như màn hình (bộ tên `module.*`); tiêu đề cột và đầu tệp ghi "Pháp nhân", không ghi "Công ty" | PENDING | |
+| H38 | Liên story | US-14: trong tháng có hai lượt xuất nhật ký đã giao tệp, một lượt bị hủy, một lượt hỏng; lập báo cáo ngoại lệ của tháng | Báo cáo đếm đúng hai lần xuất của màn Nhật ký; lượt hủy và lượt hỏng không được đếm | PENDING | |
+| H39 | Liên story | US-06, US-07, US-09, US-10, US-15: bấm lần lượt các nút Tải lên, Gắn bản sao, Xuất (Kho tệp), Đưa vào lưu trữ, Hủy tệp, Xác nhận đã xem | Mỗi nút dùng cùng nút bận của story này: mờ, chữ "Đang xử lý…" cho tới khi có kết quả; bấm hai lần chỉ làm một lần | PENDING | |
+| E45 | Liên story | US-02, issue #135 (chờ BA): tệp có dòng để trống cột Phân hệ (dòng Đăng nhập, dòng Bị từ chối không gắn bản ghi); người xuất chỉ có Xem trên FIN-21 | Hai ô giá trị của các dòng đó được ghi như màn hình hiện cho cùng người; nếu BA trả lời khác thì theo trả lời | PENDING | |
+| E46 | Liên story | US-02, issue #137 (chờ BA): bản ghi của một dòng đã đổi tên sau khi dòng được ghi; xuất | Cột Bản ghi bị tác động của tệp ghi đúng chữ mà danh sách trên màn hình hiện cho dòng đó (tên lúc ghi, lấy từ cột `objectLabel`) | PENDING | |
+| E47 | Liên story | US-09: sau ba lượt xuất nhật ký, mở màn Kho tệp ở cùng pháp nhân | Kho tệp không liệt kê tệp xuất tạm nào; số tệp và kết quả lọc của Kho tệp không đổi | PENDING | |
+| E48 | Liên story | FIN-01 (việc 02:00), US-13: có dữ liệu quá hạn lưu, tệp chưa gắn quá 24 giờ và lượt xuất quá 24 giờ; kho lưu trả lỗi khi xóa tệp của lượt xuất; chạy việc | Xóa theo hạn lưu và dọn tệp chưa gắn vẫn chạy đủ, ghi đúng các dòng nhật ký như trước; lỗi ở bước dọn lượt xuất không chặn hai bước kia | PENDING | |
+| E49 | Liên story | FIN-01, FIN-02, FIN-03, FIN-13 qua máy chủ frontend: backend giả không trả lời một route đọc, một route ghi và route mở tệp đính kèm của bút toán | Cả ba vẫn nhận 504 sau `BACKEND_TIMEOUT_MS`; chỉ route tải tệp của lượt xuất nhật ký được trả thân lâu hơn | PENDING | |
+| E50 | Liên story | FIN-13, FIN-02, FIN-03: xuất sổ cái, xuất danh mục tài khoản, xuất danh bạ đối tác, tải tệp đã xuất sang MISA | Bốn việc vẫn tải được tệp như trước; mỗi lần xuất vẫn ghi đúng một dòng Xuất của phân hệ đó | PENDING | |
+| E51 | Liên story | FIN-13, FIN-02: tải một tệp lên bút toán nháp rồi mở lại; tải tệp căn cứ của năm tài chính rồi mở lại | Tải lên và mở tệp như trước khi kho lưu có thêm cách ghi, đọc theo luồng; mã kiểm tra tệp không đổi | PENDING | |
+| E52 | Liên story | FIN-01 US-08: ở màn Vai trò tắt ô Xuất dữ liệu của FIN-21 cho Kế toán trưởng, rồi bật lại; thử bật ô đó cho Quản trị | Tắt: nút "Xuất Excel" mất ở lần mở màn kế tiếp, gọi thẳng nhận 403; bật: nút hiện lại; ô của Quản trị vẫn khóa cứng, không bật được | PENDING | |
+| E53 | Liên story | FIN-01 US-01, US-13: chạy 20 lượt xuất, trong đó có các cặp giao tệp cùng lúc, xen với thao tác ghi của phân hệ khác; rồi kiểm chuỗi nhật ký | Số thứ tự liền nhau không bỏ số; phép kiểm chuỗi mã kiểm tra không báo dòng lệch | PENDING | |
+| E54 | Liên story | US-04: khung lịch sử bản ghi đang mở bên phải màn Nhật ký; bấm "Xuất Excel", rồi "Không" | Hộp hỏi nằm trên khung lịch sử; Esc chỉ đóng hộp hỏi; đóng hộp xong khung lịch sử còn nguyên nội dung | PENDING | |
+
+Case cũ chạy lại ở `/release` của story này (dẫn mã, không sửa file gốc):
+
+| Story hoặc bộ test | Dùng chung gì với story này | Case chạy lại |
+| --- | --- | --- |
+| FIN-01 US-01 Nhật ký truy cập (phần ghi) | `AuditLogService.record`, chuỗi mã kiểm tra | TC-01: H01, H03, E01, R02 |
+| FIN-01 US-03 Kiểm quyền và chuyển pháp nhân | Đọc ô quyền, `x-company-id`, dòng Bị từ chối | TC-03: luồng chính, một case thiếu ô Xem, một case `x-company-id` lệch (mã chốt ở `/plan` của US-02) |
+| FIN-01 US-08 Vai trò, ma trận quyền | Hàng FIN-21 của ma trận | TC-08: các case của ô khóa cứng FIN-21 (TASK-1513, TASK-1514) |
+| FIN-01 US-13 Kiểm lại phiên khi điều hướng | `SessionGate` | `src/router.session.test.tsx`; TC-13: luồng chính |
+| FIN-01 US-16 Thiếu quyền thì về Trang chủ | Cách xử lý 403 của lệnh gửi | TC-16: H01, H03, E01, E05 |
+| FIN-01 US-17 Hai người dùng chung trình duyệt | `holdSessionUser` | Luồng chính của TC-17 |
+| FIN-03 US-07 Phân quyền, nhật ký và che số | Số che 4 chữ số cuối trong nhật ký | TC-07: H04, H05, H06 |
+| Máy chủ frontend | `requestBackend`, danh sách route | `finny_fe/server/app.test.ts`, `auth-refresh.test.ts` |
+| FIN-13 sổ và tệp đính kèm (chưa có file TC) | `apiNamedFileClient`, `saveBlob`, `FileStore` | Bộ test e2e và test frontend của xuất sổ và của tệp đính kèm bút toán |
+| FIN-21 US-02 Màn Nhật ký | Điều kiện lọc, phạm vi pháp nhân, che số | Các case lọc và case A1, E5 của TC-02 khi file đó có |
