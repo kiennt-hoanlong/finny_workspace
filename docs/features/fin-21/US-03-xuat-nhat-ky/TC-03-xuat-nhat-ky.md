@@ -320,3 +320,16 @@ Chủ dự án chốt: tên tệp bằng tiếng Anh theo mẫu đã đề xuấ
 | H40 | 5 | Lọc từ 06/01/2027 đến 12/01/2027; xuất, ở giao diện tiếng Việt rồi tiếng Anh | Tệp tải về tên `Audit log 06-01-2027 to 12-01-2027.xlsx` ở cả hai ngôn ngữ | PENDING | |
 | E55 | 5 | Ô Số thứ tự có 10245; xuất | Tệp tải về tên `Audit log no. 10245.xlsx` | PENDING | |
 | E56 | Quyền | Kế toán trưởng đang làm việc ở Mindra, Mindra ngừng hoạt động; mở màn Nhật ký, xuất 8 dòng | Nút "Xuất Excel" hiện; tệp tải về; một dòng Xuất ghi pháp nhân Mindra; không hiện MSG-CHUNG-08 | PENDING | |
+
+## Case chờ story khác
+
+Mọi case của file này cần màn Nhật ký và route danh sách của US-02 (TASK-1536); các case đọc số ở dạng che (H18, H19) cần thêm US-01 (TASK-1535). Bảng dưới là các case chờ thêm một story khác. Khi story được chờ báo đã có code thì chạy case và ghi kết quả ở bảng case.
+
+| Case | Chờ story | Cần gì ở story đó |
+| --- | --- | --- |
+| H36, H37, E45, E46 | US-02, US-01 | Màn Nhật ký hiện dòng Xuất, tên phân hệ, cột `objectLabel`; trả lời issue #135, #137 |
+| E54 | US-04 | Khung lịch sử bản ghi bên phải màn Nhật ký |
+| H39 | US-06, US-07, US-09, US-10, US-15 | Các nút Tải lên, Gắn bản sao, Xuất ở Kho tệp, Đưa vào lưu trữ, Hủy tệp, Xác nhận đã xem |
+| E47 | US-09 | Màn Kho tệp |
+| E53 | US-13 | Việc kiểm chuỗi nhật ký hằng đêm (phần hàm `findBrokenAuditLine` đã có, chạy được trước) |
+| H38 | US-14 | Việc lập báo cáo ngoại lệ |
