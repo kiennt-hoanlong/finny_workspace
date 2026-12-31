@@ -32,6 +32,8 @@ export interface IRawComparisonRow extends IRawHistoryRow {
 /** A milestone before the ids of related records are replaced by their names. */
 export interface IRawMilestone extends Omit<IRecordHistoryEntry, 'changes' | 'comparison'> {
   module: EAuditModule | null;
+  /** The line was written under no module at all, not under one this code does not know. */
+  isModuleless: boolean;
   companyId: string | null;
   changes: IRawHistoryRow[];
   comparison: IRawComparisonRow[] | null;
@@ -176,6 +178,7 @@ export const composeMilestone = (
         actorName: line.actorName,
         action: line.action,
         module: moduleOfLine(line),
+        isModuleless: line.module === null,
         companyId: line.companyId,
         changes: rows,
         comparison,

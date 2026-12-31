@@ -38,6 +38,21 @@ const milestoneOf = (source: IMilestoneLine) => {
   return composeMilestone(source, rows, composeComparison(source, rows, DEPARTMENT_HISTORY_FIELDS));
 };
 
+const ROW = {
+  id: '7-0',
+  occurredAt: AT.toISOString(),
+  actorName: null,
+  change: ERecordHistoryChange.Updated,
+  field: null,
+  before: null,
+  after: 'x',
+  reference: null,
+  createdUnderId: null,
+  companyId: null,
+  followedCode: null,
+  permissionCode: null,
+};
+
 describe('record milestone rules (FIN-21 UC-03)', () => {
   it('H04: one save that changed two fields is one milestone with two changes', () => {
     const milestone = milestoneOf(
@@ -235,6 +250,11 @@ describe('record milestone rules (FIN-21 UC-03)', () => {
     );
     expect(moduleOfLine(line({ module: EAuditModule.Fin13 }))).toBe(EAuditModule.Fin13);
     expect(moduleOfLine(line({ module: null, objectType: EAuditObjectType.FileLink }))).toBeNull();
+    // A module this code does not know is not "no module": its values stay closed.
+    const unknown = line({ module: 'FIN-99', objectType: EAuditObjectType.FileLink });
+    expect(moduleOfLine(unknown)).toBeNull();
+    expect(composeMilestone(unknown, [ROW], null)?.isModuleless).toBe(false);
+    expect(composeMilestone(line({ module: null }), [ROW], null)?.isModuleless).toBe(true);
   });
 
   it('R06: hidden values leave the moment, the person and the action, nothing else', () => {

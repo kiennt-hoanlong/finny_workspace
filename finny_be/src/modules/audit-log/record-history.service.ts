@@ -376,7 +376,7 @@ export class RecordHistoryService {
       // "Xem giá trị trước, giá trị sau"): a restore from a backup, for one.
       const isReadable =
         milestone.module === null
-          ? lineCompanyIds !== undefined
+          ? milestone.isModuleless && lineCompanyIds !== undefined
           : milestone.module === grantedModule ||
             (companyId !== null && (readable.get(milestone.module)?.has(companyId) ?? false));
       return isReadable ? milestone : hideMilestoneValues(milestone);
