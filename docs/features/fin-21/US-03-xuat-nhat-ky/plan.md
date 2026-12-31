@@ -57,6 +57,24 @@ Chủ dự án chốt ngày 31/12/2026, không hỏi BA:
 
 Câu hỏi cho BA: issue #138 ở finny-tai-lieu-ba: có cần thêm một ô lọc để chọn có lấy hay không lấy các dòng của pháp nhân đã ngừng hoạt động (trong lúc chờ: không thêm ô, dòng của pháp nhân ngừng hoạt động vẫn hiện và vẫn được xuất như mọi dòng khác).
 
+## Khác plan khi làm (/work, 31/12/2026)
+
+- **Không dùng `exceljs` (khác ý 2 đã duyệt).** Chạy thử 1.000.000 dòng: bộ ghi theo luồng của `exceljs` vẫn giữ cả trang tính chưa nén trong bộ nhớ, khoảng 660 MB, vượt ngưỡng 300 MB của ý 7. Đã chuyển sang phương án kia của ý 2: tự ghi XML của trang tính và nén theo luồng bằng `archiver` (`xlsx-stream-writer.ts`). Cùng bài thử: khoảng 93 MB bộ nhớ, 57 giây. Cần chủ dự án biết và duyệt lại.
+- Bỏ route `DELETE` (ý 4 đã đổi). Bốn route: `GET /audit-logs/export/count`, `POST /audit-logs/exports` (202), `GET /audit-logs/exports/:id`, `GET /audit-logs/exports/:id/file`.
+- Frontend nằm ở feature riêng `audit-export`, không ở `audit-log`, để không đụng feature của US-02 khi hai nhánh gộp. Trang Nhật ký của US-02 gắn `<AuditExportButton filter={...} />`; `AuditExportNotices` đã gắn ở `AppLayout`.
+- Nút bận dùng chung nằm ở `@mindra-ui` (`BusyButton`), vì feature không được nhập từ `components/common`.
+- Lần đếm chạy ngay khi bấm "Xuất Excel" (nút ghi "Đang xử lý…"), không qua `ReadGateDialog`; lỗi đếm hiện trong hộp bằng `ReadFailure` kèm "Tải lại".
+- Hai chỗ ghép US-01 với US-02 đã sửa trên nhánh này: tên của `LOGOUT` và `AUDIT_LOG` trong `audit-log-api.ts`; dòng Đăng nhập, Đăng xuất không có nhãn bản ghi (`audit-log.service.ts`).
+
+Chưa làm được, chờ story khác:
+
+- Gắn nút vào trang Nhật ký và kiểm trên trình duyệt: chờ frontend của US-02.
+- Tên trường tiếng Việt trong hai ô giá trị: backend chưa có bảng tên (issue #131); tệp đang ghi key kỹ thuật (H16 chưa đạt phần tên trường).
+- Dòng lương của bút toán gộp và che theo FIN-13 (H19): chưa làm ở màn hình lẫn tệp.
+- Bài 1.000.000 dòng thật qua cả backend và database (E43), bài đếm trên bảng lớn (E44).
+
+Test: unit backend 3.457 đạt; e2e `test/audit-export.e2e-spec.ts` 32 case đạt, chạy trên Postgres 16 và Redis dựng tại máy, kho lưu là máy chủ giả viết tay (không phải `fake-gcs-server` của CI). Hai case của `scheduled-jobs.e2e-spec.ts` (H48, H78) đỏ cả khi gỡ thay đổi của story này.
+
 ## Bug QC và hành vi đang có trên cùng màn
 
 Màn Nhật ký chưa có code nên chưa có task `[Bug]` nào của QC trên màn này. Tra Tasky ngày 31/12/2026 (1.517 task, lọc tiêu đề có "Bug" cùng "xuất", "Excel", "export", "tệp xuất"): không có bug nào của QC về xuất tệp Excel. Phần dưới tra thêm bằng `git log` và các file TC.
