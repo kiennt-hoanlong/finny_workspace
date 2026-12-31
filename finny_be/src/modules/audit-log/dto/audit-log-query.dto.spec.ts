@@ -25,17 +25,15 @@ describe('AuditLogQueryDto (FIN-21 UC-02, table "Điều kiện lọc nhật ký
     expect(failingFields({ from: '2027-01-06', to: '2027-01-12' })).toEqual([]);
   });
 
-  it('refuses a value outside the lists and a column that does not sort', () => {
+  it('refuses a value outside the lists', () => {
     expect(
       failingFields({
         module: 'FIN-99',
         action: 'HACK',
         objectType: 'NOPE',
         source: 'X',
-        sort: 'hash',
-        direction: 'up',
       }),
-    ).toEqual(['module', 'action', 'objectType', 'source', 'sort', 'direction']);
+    ).toEqual(['module', 'action', 'objectType', 'source']);
   });
 
   it('shows 50 lines a page and no more', () => {

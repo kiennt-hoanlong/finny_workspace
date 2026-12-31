@@ -16,7 +16,7 @@ import { DATE_INVALID_KEY, useKeptRead } from '@/lib';
 import { Button, cn, DayFilterBox, FieldError, readIsoDate } from '@mindra-ui';
 
 import { useAuditLogFilterOptionsQuery, useAuditLogParams } from '../hooks';
-import { auditLogSearchParams } from '../search-params';
+import { auditLogSearchParams, hasMoreFilters } from '../search-params';
 import { useAuditLabels } from '../use-audit-labels';
 import styles from './audit-log.module.css';
 import { FilterSelect, TypedFilterBox } from './filter-boxes';
@@ -36,7 +36,7 @@ const onlyDigits = (text: string): string => text.replace(/\D/g, '');
 export const AuditLogFilters = ({ drafts }: { drafts: IAuditLogDrafts }) => {
   const { t } = useTranslation(['auditLog', 'common']);
   const [params, setParams] = useAuditLogParams();
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(() => hasMoreFilters(params));
   const { data: options, failure, retry } = useKeptRead(useAuditLogFilterOptionsQuery());
   const { actionName, moduleName, objectTypeName, sourceName } = useAuditLabels();
   const { days, daysCheck } = drafts;

@@ -3,8 +3,6 @@ import {
   AUDIT_SYSTEM_ACTOR,
   EApiErrorCode,
   EAuditAction,
-  EAuditLogSort,
-  EAuditLogSortDirection,
   EAuditModule,
   IAuditLogQuery,
 } from '@finny/shared';
@@ -12,8 +10,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import {
   assertAuditLogQuery,
   composeAuditLogConditions,
-  composeAuditLogOrder,
-  sortCodesByName,
+  AUDIT_LOG_ORDER,
 } from './audit-log-query.rules';
 
 const HL = 'company-hl';
@@ -140,40 +137,8 @@ describe('assertAuditLogQuery', () => {
   });
 });
 
-describe('sortCodesByName', () => {
-  it('orders the codes by their Vietnamese name', () => {
-    const codes = sortCodesByName({ UPDATE: 'Sửa', DELETE: 'Xóa', POST: 'Ghi sổ', CREATE: 'Thêm' });
-
-    expect(codes).toEqual(['POST', 'UPDATE', 'CREATE', 'DELETE']);
-  });
-
-  it('puts Đ after D', () => {
-    expect(sortCodesByName({ A: 'Đảo bút toán', B: 'Duyệt' })).toEqual(['B', 'A']);
-  });
-});
-
-describe('composeAuditLogOrder', () => {
-  const orderOf = (sort?: EAuditLogSort, direction?: EAuditLogSortDirection): string =>
-    composeAuditLogOrder(sort, direction).sql.replace(/\s+/g, ' ');
-
-  it('shows the newest line first when nothing is asked (step 1)', () => {
-    expect(orderOf()).toBe('a."occurredAt" DESC, a."seq" DESC');
-  });
-
-  it('sorts by time both ways', () => {
-    expect(orderOf(EAuditLogSort.OccurredAt, EAuditLogSortDirection.Asc)).toBe(
-      'a."occurredAt" ASC, a."seq" ASC',
-    );
-  });
-
-  it('sorts the other columns by what they show, the newest line first among equals', () => {
-    expect(orderOf(EAuditLogSort.Action, EAuditLogSortDirection.Asc)).toMatch(
-      /^array_position\(.*a\."action"\) ASC, a\."seq" DESC$/,
-    );
-    expect(orderOf(EAuditLogSort.Subject, EAuditLogSortDirection.Desc)).toBe(
-      'fold_search_text(a."objectLabel") DESC, a."seq" DESC',
-    );
-    expect(orderOf(EAuditLogSort.Company, EAuditLogSortDirection.Asc)).toContain('Dùng chung');
-    expect(orderOf(EAuditLogSort.Actor, EAuditLogSortDirection.Asc)).toContain('Hệ thống');
+describe('AUDIT_LOG_ORDER', () => {
+  it('shows the newest line first, the number of the line settling one time (step 2)', () => {
+    expect(AUDIT_LOG_ORDER.sql).toBe('a."occurredAt" DESC, a."seq" DESC');
   });
 });

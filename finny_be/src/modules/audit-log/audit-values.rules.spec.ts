@@ -25,9 +25,34 @@ describe('showAuditValue (FIN-21 QT-11 c)', () => {
     expect(showAuditValue('identityNo', null, decrypt)).toBeNull();
   });
 
-  it('masks each number of a list', () => {
-    expect(showAuditValue('otherIdentityNos', ['enc:B1234567', 'enc:C7654321'], decrypt)).toBe(
+  it('masks each number of a list, stored as the writer does: one encrypted text of the list', () => {
+    expect(showAuditValue('otherIdentityNos', 'enc:["B1234567","C7654321"]', decrypt)).toBe(
       '****4567, ****4321',
+    );
+    expect(showAuditValue('otherIdentityNos', ['enc:B1234567', 'C7654321'], decrypt)).toBe(
+      '****4567, ****4321',
+    );
+  });
+
+  it('masks a number kept as a number', () => {
+    expect(showAuditValue('accountNumber', 1234567890, decrypt)).toBe('******7890');
+  });
+
+  it('masks a number named inside a nested value (QT-11 d)', () => {
+    expect(
+      showAuditValue(
+        'changes',
+        [
+          { field: 'accountNumber', before: null, after: '0011001234567' },
+          { field: 'name', before: 'Quỹ A', after: 'Quỹ B' },
+        ],
+        decrypt,
+      ),
+    ).toBe(
+      '[{"field":"accountNumber","before":null,"after":"*********4567"},{"field":"name","before":"Quỹ A","after":"Quỹ B"}]',
+    );
+    expect(showAuditValue('holder', { name: 'An', citizenId: 'enc:001099012345' }, decrypt)).toBe(
+      '{"name":"An","citizenId":"********2345"}',
     );
   });
 

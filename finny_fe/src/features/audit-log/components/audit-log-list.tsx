@@ -1,4 +1,3 @@
-import { EAuditLogSortDirection } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { ReviewPagination } from '@/features/access-review';
@@ -10,8 +9,6 @@ import { useAuditLogParams, useAuditLogsQuery } from '../hooks';
 import { toAuditLogFilter } from '../search-params';
 import { AuditLogTable } from './audit-log-table';
 import styles from './audit-log.module.css';
-
-import type { EAuditLogSort } from '@finny/shared';
 
 import type { IAuditLogListProps } from '../types';
 import type { IAuditLogDrafts } from '../use-audit-log-drafts';
@@ -36,14 +33,6 @@ export const AuditLogList = ({ today, previous, loading, renderError }: IAuditLo
   if (!data) return loading;
 
   const { items, meta } = data;
-  const handleSort = (column: EAuditLogSort): void => {
-    const isGoingUp = params.sort === column && params.direction === EAuditLogSortDirection.Asc;
-    void setParams({
-      sort: column,
-      direction: isGoingUp ? EAuditLogSortDirection.Desc : EAuditLogSortDirection.Asc,
-      page: null,
-    });
-  };
   const previousText = previous?.range
     ? t('list.previousRange', previous.range)
     : t('list.previous');
@@ -60,11 +49,8 @@ export const AuditLogList = ({ today, previous, loading, renderError }: IAuditLo
       ) : null}
       {items.length > 0 ? (
         <AuditLogTable
-          direction={params.direction}
           lines={items}
-          onSort={handleSort}
           selectedSeq={params.line}
-          sort={params.sort}
           onSelect={(seq) => {
             void setParams({ line: seq });
           }}
