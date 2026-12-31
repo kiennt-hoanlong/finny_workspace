@@ -266,7 +266,8 @@ describe('lark link page (FIN-04 UC-03)', () => {
     const router = renderApp('/lark-link/return?error=access_denied&state=s-1');
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/lark-link'));
-    expect(await screen.findByText('Chưa liên kết')).toBeInTheDocument();
+    // The address changes before the page does: a text found in between belongs to the page leaving.
+    await waitFor(() => expect(screen.getByText('Chưa liên kết')).toBeInTheDocument());
     expect(asked).toBe(0);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
