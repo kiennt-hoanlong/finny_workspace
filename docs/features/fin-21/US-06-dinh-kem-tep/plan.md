@@ -15,7 +15,7 @@
 | 9 | Feature dùng chung ở frontend: hộp "Thêm tệp" (chọn tệp, loại hồ sơ, ghi chú, lý do, thanh tiến độ, "Đang xử lý…"), hộp báo trùng ba nút, dòng sửa tại chỗ, ô chữ nhiều dòng có giới hạn | H04, H06–H08, H31, H32, H34–H37, E03, E04, E08, E15, E16, E19–E21, E35–E37, E60–E66, E70–E73, E76–E81, R08, R10, R12, R13, R15, R16, R19, R23, R24, R26, R31, R48, R50 | `finny_fe/src/features/file-attachment/` (mới: `api.ts`, `queries.ts`, `hooks.ts`, `schemas.ts`, `components/`), `finny_fe/src/mindra-ui/components/input/limited-input.tsx`, `finny_fe/src/i18n/locales/{vi,en}/fileAttachment.json` |
 | 10 | Trang bút toán: nút "Thêm tệp" cho bút toán Nháp và đã ghi sổ mở hộp mới, nút "Sửa" ở dòng tệp | H30, H38, E38, E56, E67–E69, E74, E75, E82, E83, R69 | `finny_fe/src/features/journal-amend/components/attach/`, `finny_fe/src/features/journal-book/components/entry-attachments-card.tsx`, `entry-attachment-row.tsx`, `finny_fe/src/pages/journal-entry-slots.ts` |
 | 11 | Trang đối tác: thẻ "Tệp đính kèm" | H33, H39, E58, E59, E84, E85 | `finny_fe/src/features/partner/components/partner-attachments-card.tsx` (mới), `finny_fe/src/pages/partner-detail-page.tsx` |
-| 12 | Bảng test dùng chung của FIN-21 (biểu mẫu, rời trang, lưu muộn, đọc lại, ô có giới hạn) và chạy lại bộ hồi quy | E87, E88 | `finny_fe/src/fin21-forms.test.tsx`, `fin21-leave.test.tsx`, `fin21-late-saves.test.tsx`, `fin21-reads.test.tsx`, `fin21-fields.test.tsx` (mới, các story sau thêm dòng) |
+| 12 | Bảng test dùng chung của FIN-21 (biểu mẫu, rời trang, lưu muộn, đọc lại, ô có giới hạn) và chạy lại bộ hồi quy | E87, E88, H42–H49, E90–E95 | `finny_fe/src/fin21-forms.test.tsx`, `fin21-leave.test.tsx`, `fin21-late-saves.test.tsx`, `fin21-reads.test.tsx`, `fin21-fields.test.tsx` (mới, các story sau thêm dòng) |
 
 Route của story (tên chốt ở `/work`, giữ đúng khuôn route đang có):
 
@@ -92,7 +92,7 @@ Tìm bằng `git grep` trên `finny_be/src`, `finny_fe/src`, `finny_fe/server`, 
 
 ## Case liên story đề xuất
 
-Chưa ghi vào `TC-lien-story.md`; session điều phối gom.
+Chưa ghi vào `TC-lien-story.md`; session điều phối gom. Theo lời dặn của chủ dự án ngày 31/12/2026, các dòng này đã thành case H42 đến H49, E90 đến E95 ở mục "Liên story" của file TC, kèm bảng case cũ phải chạy lại.
 
 | Đề xuất | Làm ở | Kiểm ở | Nội dung |
 | --- | --- | --- | --- |

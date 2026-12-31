@@ -43,6 +43,7 @@ Chưa có khung Figma cho hộp "Thêm tệp" và hộp báo trùng: ở 1440 so
 | Cây truy cập | 29. Khả năng tiếp cận: hộp "Thêm tệp", hộp báo trùng, dòng sửa | 1 case gộp ba nơi | E76 |
 | Trình duyệt | 30. Trình duyệt và thiết bị | Chrome: mọi case trình duyệt chạy trên Chrome | H09, H12 |
 | Mạng | 31. Mạng chậm, mất mạng: lệnh "Tải lên", lệnh "Lưu" thông tin tệp, lần tải phần tệp của đối tác | Mất mạng lúc gửi, trả lời muộn, tải chậm | R23, R24, R50, E16, E59 |
+| Bảng ảnh hưởng | Liên story (chủ dự án dặn 31/12/2026): ảnh hưởng lên FIN-01, FIN-02, FIN-03, FIN-13 và US-02, US-04, US-05, US-07 đến US-10, US-14 của FIN-21 | 14 case mới ở mục "Liên story"; case cũ chạy lại chỉ dẫn mã, không chép | H42–H49, E90–E95 |
 | Kinh nghiệm | Nội dung trùng nhiều tệp đã có: hộp nêu tệp nào | 1 case | E31 |
 | Ngoài phạm vi | Danh sách tệp đủ cột, số tệp ở tiêu đề, mở, tải về, nhãn "Đang gắn với N bản ghi", chữ xám đầu danh sách khi kỳ đã khóa hoặc bút toán Đã hủy, nút "Gắn bản sao", nhãn "Không đọc được" (UC-06) | — | US-07 |
 | Ngoài phạm vi | Gỡ tệp, mục "Tệp đã gỡ", dòng nhật ký Xóa và Sửa của việc gỡ (UC-07) | — | US-08 |
@@ -482,3 +483,35 @@ Nguồn viết tắt: UC = `finny-tai-lieu-ba/docs/r0-fin-21/05-dinh-kem-tep.md@
 | E89 | QT-18 b | Gọi route gắn tệp đang có của bút toán đã ghi sổ (`POST /journal-entries/:id/attachments`) như bản frontend trước | Vẫn trả 200 và gắn tệp như trước; tệp có hạn lưu trữ | PENDING | |
 | R71 | QT-35 | Xóa một đối tác chưa dùng đang gắn hai tệp; xóa một bút toán Nháp đang gắn hai tệp | Cả hai lần xóa được, không trả 500; mỗi liên kết một dòng Xóa trên Liên kết tệp, cùng mã truy vết với dòng Xóa bản ghi; tệp còn trong kho | PENDING | |
 | R72 | QT-18 a | Bút toán đảo có đúng một tệp căn cứ; sửa thông tin tệp đó, rồi thêm một tệp mới | Sửa và thêm đều được; tệp căn cứ vẫn giữ mục đích căn cứ đảo; quy tắc "giữ ít nhất một tệp căn cứ" của FIN-13 không bị ảnh hưởng | PENDING | |
+
+### Liên story
+
+Case mới của story này, kiểm ảnh hưởng lên story và phân hệ khác. Case có màn của US-02, US-04, US-05, US-07 đến US-10, US-14 chạy khi story đó xong; tới lúc đó để PENDING.
+
+| ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | ----- | --------------------- | ---------------- | ------- | --- |
+| H42 | Liên story | FIN-21 US-07: gắn hai tệp vào bút toán bằng hộp "Thêm tệp", rồi xem danh sách tệp của bút toán | Hai tệp có trong danh sách với loại hồ sơ, ghi chú, dung lượng, người tải, ngày tải, hạn lưu trữ đúng như lúc gắn; tiêu đề phần đếm đúng số tệp | PENDING | |
+| H43 | Liên story | FIN-21 US-07, US-08: dùng "Dùng tệp đã có" để một tệp gắn hai bút toán; rồi gỡ tệp khỏi một bút toán | Dòng tệp hiện nhãn số bản ghi là 2; sau khi gỡ, bút toán kia vẫn còn tệp, mở được; hạn lưu trữ của tệp không ngắn lại | PENDING | |
+| H44 | Liên story | FIN-21 US-09: gắn một tệp vào bút toán của Hoàn Long và một tệp vào đối tác, rồi mở Kho tệp tại Hoàn Long và tại Mindra | Tệp của bút toán chỉ hiện tại Hoàn Long, pháp nhân Hoàn Long, hạn theo H23; tệp của đối tác hiện ở cả hai nơi là Dùng chung, hạn "Vĩnh viễn" | PENDING | |
+| H45 | Liên story | FIN-21 US-02, US-04, US-05: gắn tệp vào bút toán đã ghi sổ kèm lý do, sửa thông tin tệp; mở màn Nhật ký và Lịch sử thay đổi của bút toán | Màn Nhật ký có các dòng với loại đối tượng "Tệp đính kèm", "Liên kết tệp"; Lịch sử thay đổi có mốc "Gắn tệp" kèm lý do và mốc "Sửa tệp" | PENDING | |
+| H46 | Liên story | FIN-21 US-14: gắn tệp vào chứng từ đã ghi sổ trong tháng, rồi lập báo cáo ngoại lệ của tháng đó | Mục Sổ của báo cáo có dòng của việc gắn tệp này | PENDING | |
+| H47 | Liên story | FIN-02 US-05: bút toán đã ghi sổ có tệp; khóa kỳ, mở trang bút toán; mở lại kỳ, gắn thêm tệp kèm lý do | Khóa và mở lại kỳ chạy như trước; kỳ khóa thì trang không có nút "Thêm tệp", "Sửa"; mở lại kỳ thì nút có lại và gắn được | PENDING | |
+| H48 | Liên story | FIN-03 US-04: DT00131 và DT00125 đều có tệp; xác nhận gộp DT00131 vào DT00125 | Gộp chạy như trước, không lỗi vì liên kết tệp; trang DT00131 còn xem được tệp của mình, không có nút "Thêm tệp", "Sửa"; trang DT00125 gắn thêm được | PENDING | |
+| H49 | Liên story | FIN-02 US-08: sửa thời hạn lưu trữ của một loại chứng từ đang có bút toán gắn tệp, Lưu | Lưu loại chứng từ chạy như trước (câu báo, nhật ký, tin cho Tổng giám đốc không đổi); hạn của tệp theo E46 | PENDING | |
+| E90 | Liên story | FIN-21 US-10: tệp có hạn đã qua; trước khi hủy, hạn dài thêm vì tệp được dùng lại cho bút toán năm sau | Tệp không còn nằm trong danh sách hủy được | PENDING | |
+| E91 | Liên story | FIN-13 sửa bút toán đã ghi sổ: bút toán có tệp gắn bằng hộp mới (loại hồ sơ, ghi chú 1.000 ký tự); bấm "Sửa" bút toán, đổi diễn giải, lưu | Tệp, loại hồ sơ, ghi chú còn nguyên, không bị cắt còn 500; bản ghi lại trước khi sửa vẫn liệt kê tệp | PENDING | |
+| E92 | Liên story | FIN-13: hủy một bút toán đã ghi sổ có tệp; lập bút toán đảo của một bút toán có tệp; nhân bản một bút toán có tệp | Ba việc chạy như trước; tệp của bút toán gốc giữ nguyên; bộ lọc Thiếu tệp ở Sổ Nhật ký chung trả đúng | PENDING | |
+| E93 | Liên story | FIN-13: xóa một lượt nhập bảng lương có bút toán nháp; xuất Sổ Nhật ký chung sang MISA | Hai việc chạy như trước; tệp của lượt nhập và lượt xuất không xuất hiện trong hộp báo trùng của bút toán | PENDING | |
+| E94 | Liên story | FIN-01 US-08: ở ma trận quyền tắt ô Sửa của FIN-03 cho vai trò Kế toán, rồi bật lại | Tắt: người giữ vai trò mở trang đối tác không còn nút "Thêm tệp", gửi thẳng nhận 403; bật: nút có lại; chữ giải thích của ô không đổi | PENDING | |
+| E95 | Liên story | FIN-03 US-07, US-01: gắn và sửa tệp ở một đối tác có số giấy tờ bị che; mở trang chi tiết bằng người không được xem số đầy đủ | Số vẫn che 4 chữ số cuối; thẻ "Tệp đính kèm" và dòng nhật ký của liên kết tệp không lộ số; các thẻ khác của trang không đổi | PENDING | |
+
+Case cũ phải chạy lại ở `/release` của story này (chỉ dẫn mã, không chép, không sửa file gốc):
+
+| File TC | Mã case | Vì sao |
+| --- | --- | --- |
+| `docs/features/fin-02/US-05-khoa-va-mo-lai-ky/TC-05-khoa-va-mo-lai-ky.md` | H25, H26, H35, E32, E37, E38, E39, E51, E52, R28, R38 | Khóa kỳ đọc bảng liên kết tệp của bút toán |
+| `docs/features/fin-02/US-08-loai-chung-tu-va-danh-so/TC-08-loai-chung-tu-va-danh-so.md` | H54, R05 | Lưu loại chứng từ gọi tính lại hạn |
+| `docs/features/fin-03/US-04-gop-doi-tac-trung/TC-04-gop-doi-tac-trung.md` | H01, H02, H07, H11 | Khóa ngoại mới tới đối tác |
+| `docs/features/fin-03/US-01-danh-ba-doi-tac/TC-01-danh-ba-doi-tac.md` | H12 | Trang chi tiết đối tác có thẻ mới |
+| `docs/features/fin-03/US-07-phan-quyen-nhat-ky-va-che-so/` (file TC của story) | H04, H05, H06, H07, H08, H09, E06, R05 | Nhật ký và che số của đối tác |
+| FIN-13 (chưa có file TC) | Bộ test e2e `journal-amend`, `journal-entries`, `journal-audit`, `journal-overlap` và test frontend của tệp bút toán | Bảng liên kết, hành động `ATTACH` |
