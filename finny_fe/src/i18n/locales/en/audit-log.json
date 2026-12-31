@@ -4,12 +4,10 @@
   "hint": "To see every change of a partner or an account of the chart, open that record and look at its Change history",
   "list": {
     "title": "Log lines",
-    "newestFirst": "Newest first",
     "noMatch": "No matching results found",
     "previous": "Results of the previous filter",
     "previousRange": "Results of the previous filter, {{from}} – {{to}}",
-    "total": "Total: {{total}}",
-    "sortBy": "Sort by {{column}}"
+    "total": "Total: {{total}}"
   },
   "column": {
     "occurredAt": "Time",

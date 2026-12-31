@@ -28,8 +28,6 @@ const readStored = (stored: string, decrypt: TDecrypt): string => {
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 
-const maskText = (text: string): string => maskPersonalNumber(text) ?? '';
-
 /** The numbers of a text the writer stored: one number, or the JSON text of a list of them. */
 const readNumbers = (plain: string): string[] => {
   if (!plain.startsWith('[')) {
@@ -45,10 +43,10 @@ const readNumbers = (plain: string): string[] => {
 
 const showMasked = (value: unknown, decrypt: TDecrypt): TAuditValue => {
   if (typeof value === 'string') {
-    return readNumbers(readStored(value, decrypt)).map(maskText).join(', ');
+    return readNumbers(readStored(value, decrypt)).map(maskPersonalNumber).join(', ');
   }
   if (typeof value === 'number') {
-    return maskText(String(value));
+    return maskPersonalNumber(String(value));
   }
   if (Array.isArray(value)) {
     return value.map((item) => showMasked(item, decrypt) ?? '').join(', ');
