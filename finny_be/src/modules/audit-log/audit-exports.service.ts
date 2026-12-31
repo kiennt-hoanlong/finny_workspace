@@ -39,10 +39,11 @@ type TExportRow = Prisma.AuditExportGetPayload<{ select: typeof EXPORT_SELECT }>
 
 const toExport = ({ id, status, rowCount }: TExportRow): IAuditExport => ({ id, status, rowCount });
 
-/** The filters as asked, without what pages and orders the list: a file holds every line. */
+/** The filters as asked, without the page of the list: a file holds every line. */
 const filtersOf = (query: IAuditLogQuery): IAuditLogQuery => {
-  const { page, limit, sort, direction, ...filters } = query;
-  void [page, limit, sort, direction];
+  const filters = { ...query };
+  delete filters.page;
+  delete filters.limit;
   return filters;
 };
 

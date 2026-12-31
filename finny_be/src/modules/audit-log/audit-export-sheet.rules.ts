@@ -1,7 +1,7 @@
 import {
-  AUDIT_ACTION_SORT_NAMES,
-  AUDIT_MODULE_SORT_NAMES,
-  AUDIT_OBJECT_TYPE_SORT_NAMES,
+  AUDIT_ACTION_NAMES,
+  AUDIT_MODULE_NAMES,
+  AUDIT_OBJECT_TYPE_NAMES,
   EAuditObjectType,
   EAuditScreen,
   EAuditSource,
@@ -13,7 +13,7 @@ import { composeValueLines, fitCell, guardCellText } from './audit-export-cell.r
 /**
  * The sheet of the audit log export (FIN-21 UC-04 steps 4 and 5): its head, its columns and one
  * row a line. The file is in Vietnamese whatever the language of the screen (decided by the owner,
- * 31/12/2026); its names are those the list is sorted by, which the screen shows too.
+ * 31/12/2026); its names are those of `@finny/shared`, which a test holds equal to what the screen shows.
  */
 
 type TCell = string | number;
@@ -101,7 +101,7 @@ const formatMoment = (moment: Date): string => momentFormat.format(moment).repla
 
 /** "Màn hình" with the screen the line names, when it names one. */
 const showObjectType = ({ objectType, after }: IExportLine): string => {
-  const name = nameIn(AUDIT_OBJECT_TYPE_SORT_NAMES, objectType);
+  const name = nameIn(AUDIT_OBJECT_TYPE_NAMES, objectType);
   const screen = objectType === EAuditObjectType.Screen ? after?.screen : undefined;
   return typeof screen === 'string' ? `${name}: ${nameIn(SCREEN_NAMES, screen)}` : name;
 };
@@ -120,8 +120,8 @@ export const composeExportRow = (line: IExportLine): TCell[] => [
   line.seq,
   guardCellText(line.companyName ?? SHARED_COMPANY_NAME),
   guardCellText(line.actorName ?? SYSTEM_ACTOR_NAME),
-  nameIn(AUDIT_ACTION_SORT_NAMES, line.action),
-  nameIn(AUDIT_MODULE_SORT_NAMES, line.module),
+  nameIn(AUDIT_ACTION_NAMES, line.action),
+  nameIn(AUDIT_MODULE_NAMES, line.module),
   showObjectType(line),
   guardCellText(line.objectLabel),
   showValues(line, line.before),
@@ -179,11 +179,11 @@ export const composeFilterLabels = (
     ...labelOf('Đến ngày', query.to && formatDay(query.to)),
     ...labelOf('Pháp nhân', query.companyId && names.companyName),
     ...labelOf('Người thao tác', query.actorId && names.actorName),
-    ...labelOf('Phân hệ', query.module && nameIn(AUDIT_MODULE_SORT_NAMES, query.module)),
-    ...labelOf('Thao tác', query.action && nameIn(AUDIT_ACTION_SORT_NAMES, query.action)),
+    ...labelOf('Phân hệ', query.module && nameIn(AUDIT_MODULE_NAMES, query.module)),
+    ...labelOf('Thao tác', query.action && nameIn(AUDIT_ACTION_NAMES, query.action)),
     ...labelOf(
       'Loại đối tượng',
-      query.objectType && nameIn(AUDIT_OBJECT_TYPE_SORT_NAMES, query.objectType),
+      query.objectType && nameIn(AUDIT_OBJECT_TYPE_NAMES, query.objectType),
     ),
     ...labelOf('Mã truy vết', query.traceId),
     ...labelOf('Bản ghi bị tác động', query.subject?.trim()),

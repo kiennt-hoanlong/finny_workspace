@@ -86,6 +86,7 @@
     "CHANGE_POLICY": "Change policy",
     "CONFIRM_DIFFERENCE": "Confirm difference",
     "LOGIN": "Log in",
+    "LOGOUT": "Log out",
     "EXPORT": "Export",
     "PRINT": "Print",
     "RETENTION_PURGE": "Retention purge",
@@ -147,6 +148,7 @@
     "SCREEN": "Screen",
     "SCHEDULED_JOB": "Scheduled job",
     "STORED_FILE": "Attached file",
+    "AUDIT_LOG": "Audit log",
     "LOGIN_ATTEMPT": "Login attempt"
   },
   "source": {

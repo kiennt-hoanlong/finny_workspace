@@ -86,6 +86,7 @@
     "CHANGE_POLICY": "Đổi chính sách",
     "CONFIRM_DIFFERENCE": "Xác nhận chênh lệch",
     "LOGIN": "Đăng nhập",
+    "LOGOUT": "Đăng xuất",
     "EXPORT": "Xuất",
     "PRINT": "In",
     "RETENTION_PURGE": "Xóa theo hạn lưu",
@@ -147,6 +148,7 @@
     "SCREEN": "Màn hình",
     "SCHEDULED_JOB": "Việc chạy theo lịch",
     "STORED_FILE": "Tệp đính kèm",
+    "AUDIT_LOG": "Nhật ký truy cập",
     "LOGIN_ATTEMPT": "Lượt đăng nhập"
   },
   "source": {

@@ -51,6 +51,7 @@ export const AUDIT_ACTION_NAMES: Record<EAuditAction, string> = {
   [EAuditAction.ChangePolicy]: 'Đổi chính sách',
   [EAuditAction.ConfirmDifference]: 'Xác nhận chênh lệch',
   [EAuditAction.Login]: 'Đăng nhập',
+  [EAuditAction.Logout]: 'Đăng xuất',
   [EAuditAction.Export]: 'Xuất',
   [EAuditAction.Print]: 'In',
   [EAuditAction.RetentionPurge]: 'Xóa theo hạn lưu',
@@ -125,6 +126,7 @@ export const AUDIT_OBJECT_TYPE_NAMES: Record<EAuditObjectType, string> = {
   [EAuditObjectType.Screen]: 'Màn hình',
   [EAuditObjectType.ScheduledJob]: 'Việc chạy theo lịch',
   [EAuditObjectType.StoredFile]: 'Tệp đính kèm',
+  [EAuditObjectType.AuditLog]: 'Nhật ký truy cập',
   [EAuditObjectType.LoginAttempt]: 'Lượt đăng nhập',
 };
 

@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { AdminTabs, PermissionGate } from '@/features/access';
 import { ReviewBreadcrumb } from '@/features/access-review';
-import { AuditLogScreen, useAuditLogRefusal } from '@/features/audit-log';
+import { AuditExportButton } from '@/features/audit-export';
+import { AuditLogScreen, useAuditExportFilter, useAuditLogRefusal } from '@/features/audit-log';
 import { cn } from '@mindra-ui';
 
 import styles from './access-review-pages.module.css';
@@ -16,6 +17,7 @@ const LOADING_ROWS = 5;
 
 const AuditLogContent = () => {
   const { t } = useTranslation('auditLog');
+  const exportFilter = useAuditExportFilter();
   const renderError = ({ onRetry, requestId, error }: IAuditLogErrorProps) => (
     <ErrorState error={error} onRetry={onRetry} requestId={requestId} />
   );
@@ -25,7 +27,11 @@ const AuditLogContent = () => {
       <PageTitle title={t('title')} />
       <ReviewBreadcrumb current={t('breadcrumb')} />
       <AdminTabs />
-      <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('title')}</h1>
+      <div className={styles.heading}>
+        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('title')}</h1>
+        {/* UC-04: shown to who holds the Export cell of FIN-21 (Figma 1665:70492). */}
+        <AuditExportButton filter={exportFilter} />
+      </div>
       <AuditLogScreen loading={<ListSkeleton rows={LOADING_ROWS} />} renderError={renderError} />
     </section>
   );
