@@ -29,6 +29,14 @@ const DAY_BOXES = ['from', 'to'] as const;
 const onlyDigits = (text: string): string => text.replace(/\D/g, '');
 
 /**
+ * The actions of "Danh sách thao tác được ghi nhật ký" (BA, issue #133). "Bỏ ghi sổ" is not in
+ * it: no line is written with it.
+ */
+const FILTER_ACTIONS = Object.values(EAuditAction).filter(
+  (action) => action !== EAuditAction.Unpost,
+);
+
+/**
  * The ten filters of the table "Điều kiện lọc nhật ký" (UC-02 steps 3 and 4), in its order: a
  * choice filters at once, a typed box on Enter or when it is left. What cannot be asked is said
  * under its box and leaves the list as it was (E2, E3).
@@ -115,7 +123,7 @@ export const AuditLogFilters = ({ drafts }: { drafts: IAuditLogDrafts }) => {
       {isMoreOpen ? (
         <div className={styles.filterRow}>
           <FilterSelect
-            choices={namesOf(Object.values(EAuditAction), actionName)}
+            choices={namesOf(FILTER_ACTIONS, actionName)}
             label={t('filter.action')}
             value={params.action}
             onChange={(value) =>
