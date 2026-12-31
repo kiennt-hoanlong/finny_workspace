@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAccountDueDateSource,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -36,6 +41,7 @@ const PAYABLE = makeAccount({
   tracksPartner: true,
   requiresDepartment: false,
   requiresExpenseItem: false,
+  dueDateSource: EAccountDueDateSource.PaymentTermPayable,
 });
 const VAT = makeAccount({
   id: 'acc-133',

@@ -235,11 +235,11 @@ export class JournalEntryCheckService {
         line.expenseItemId === null ? undefined : references.expenseItems.get(line.expenseItemId);
       return {
         entryCurrency: header.currencyCode,
-        accountCode: account?.code ?? '',
         tracksForeignCurrency: account?.tracksForeignCurrency ?? false,
         tracksFundSource: account?.requiresCashSource ?? false,
         fundSourceCurrency: fundSource?.currencyCode ?? null,
         isProjectCost: expenseItem?.isProjectCost ?? false,
+        dueDateSource: account?.dueDateSource ?? null,
       };
     };
     const rounded = applyRounding(header.lines.map((line) => normalizeLine(line, contextOf(line))));

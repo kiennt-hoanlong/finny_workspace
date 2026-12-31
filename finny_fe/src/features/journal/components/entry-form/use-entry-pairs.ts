@@ -1,6 +1,7 @@
 import { useFieldArray, useWatch } from 'react-hook-form';
 
 import { EMPTY_ENTRY_PAIR } from '../../form-schemas';
+import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { compactEntryPairs, JOURNAL_PAIRS_MIN } from './entry-input';
 import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
 
@@ -20,6 +21,7 @@ const toRef = ({ id, code, name }: ICodedRef): ICodedRef => ({ id, code, name })
  */
 export const useEntryPairs = (form: TEntryFormApi) => {
   const { control, getValues, setValue } = form;
+  const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const { isSubmitted } = form.formState;
   const rows = useFieldArray({ control, name: 'pairs', keyName: 'rowKey' });
   const values = useWatch({ control, name: 'pairs' });
@@ -57,7 +59,7 @@ export const useEntryPairs = (form: TEntryFormApi) => {
       const pair = getValues(`pairs.${index}`);
       const ownDueDate = partner
         ? getDueDateOfPartner(
-            pair[ACCOUNT_OF_SIDE[side]]?.code ?? '',
+            findAccount(pair[ACCOUNT_OF_SIDE[side]]?.id ?? null)?.dueDateSource ?? null,
             getValues('documentDate'),
             partner,
           )

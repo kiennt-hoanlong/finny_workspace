@@ -24,6 +24,8 @@ export interface ILineIssueCheck extends IReferenceIssueCheck {
   documentDate: string | null;
   /** Made by hand and not a reversal: the level "Chặn" of an account holds (QT-68). */
   isManualBlockApplied: boolean;
+  /** Its lines are those of the entry it turns around, with their due dates. */
+  isReversal: boolean;
 }
 
 type TAmounts = Pick<IJournalEntryLineInput, 'debit' | 'credit'>;
@@ -64,13 +66,19 @@ const findAccountIssues = (check: ILineIssueCheck): TLineIssue[] => {
   ];
 };
 
-/** UC 4.2 exception 9j. Days are `YYYY-MM-DD`, so they compare as text. */
-const findDueDateIssues = ({ line, documentDate }: ILineIssueCheck): TLineIssue[] =>
-  issueIf(line.dueDate !== null && documentDate !== null && line.dueDate < documentDate, {
-    code: EJournalIssueCode.LineDueDateBeforeDocumentDate,
-    severity: EJournalIssueSeverity.Error,
-    field: 'dueDate',
-  });
+/**
+ * UC 4.2 exception 9j. Days are `YYYY-MM-DD`, so they compare as text. A reversal is dated the day
+ * it is posted, when the due date it takes over may well be past.
+ */
+const findDueDateIssues = ({ line, documentDate, isReversal }: ILineIssueCheck): TLineIssue[] =>
+  issueIf(
+    !isReversal && line.dueDate !== null && documentDate !== null && line.dueDate < documentDate,
+    {
+      code: EJournalIssueCode.LineDueDateBeforeDocumentDate,
+      severity: EJournalIssueSeverity.Error,
+      field: 'dueDate',
+    },
+  );
 
 /** Everything wrong with one line that does not depend on the currency of the entry. */
 export const findLineIssues = (check: ILineIssueCheck): TLineIssue[] => {

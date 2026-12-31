@@ -1,4 +1,10 @@
-import { ACCOUNTING_CURRENCY, EExchangeRateType, IJournalEntryLineInput } from '@finny/shared';
+import {
+  ACCOUNTING_CURRENCY,
+  EAccountDueDateSource,
+  EExchangeRateType,
+  hasDueDateField,
+  IJournalEntryLineInput,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /**
@@ -8,7 +14,6 @@ import { Prisma } from '@prisma/client';
 export interface IJournalLineContext {
   /** The currency of the entry: one for all its lines (QT-15 a). */
   entryCurrency: string;
-  accountCode: string;
   /** The account follows the foreign currency, such as 1122 (QT-15 b). */
   tracksForeignCurrency: boolean;
   /** The account asks for a fund source, such as 111 and 112 (QT-13). */
@@ -17,15 +22,11 @@ export interface IJournalLineContext {
   fundSourceCurrency: string | null;
   /** The expense item of the line is "Chi phí cho dự án" (QT-14a e). */
   isProjectCost: boolean;
+  /** Where the due date comes from (Bảng 4.2b trường 16). */
+  dueDateSource: EAccountDueDateSource | null;
 }
 
 export type TNormalizableLine = Omit<IJournalEntryLineInput, 'id'>;
-
-/** Bảng 4.2b row 16: the accounts whose lines have a due date, with every account under them. */
-const DUE_DATE_ACCOUNTS: readonly string[] = ['131', '331', '1388', '244', '3388'];
-
-const hasDueDate = (accountCode: string): boolean =>
-  DUE_DATE_ACCOUNTS.some((prefix) => accountCode.startsWith(prefix));
 
 const blankToNull = (text: string | null): string | null => (text?.trim() ? text.trim() : null);
 
@@ -118,7 +119,7 @@ export const normalizeLine = <TLine extends TNormalizableLine>(
     ...(line.debit > 0 && line.credit > 0 ? {} : normalizeAmounts(line, currency)),
     ...normalizeProject(line, context),
     fundSourceId: normalizeFundSource(line, context),
-    dueDate: hasDueDate(context.accountCode) ? line.dueDate : null,
+    dueDate: hasDueDateField(context.dueDateSource) ? line.dueDate : null,
     description: blankToNull(line.description),
   };
 };

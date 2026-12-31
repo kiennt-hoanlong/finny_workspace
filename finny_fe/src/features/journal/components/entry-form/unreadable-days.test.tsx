@@ -1,5 +1,6 @@
 import {
   composePermissionCode,
+  EAccountDueDateSource,
   EAuditModule,
   EExchangeRateType,
   EJournalEntryInputMode,
@@ -41,6 +42,7 @@ const PAYABLE = makeAccount({
   tracksForeignCurrency: true,
   requiresDepartment: false,
   requiresExpenseItem: false,
+  dueDateSource: EAccountDueDateSource.PaymentTermPayable,
 });
 const ACCOUNTS = [
   makeAccount({ id: 'acc-6427', code: '6427', name: 'Chi phí', requiresDepartment: false }),
