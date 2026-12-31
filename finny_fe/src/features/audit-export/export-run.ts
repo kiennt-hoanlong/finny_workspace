@@ -1,6 +1,6 @@
 import { AUDIT_EXPORT_POLL_MS, EAuditExportStatus } from '@finny/shared';
 
-import { holdSessionUser, saveBlob } from '@/lib';
+import { holdSessionUser, isApiError, saveBlob } from '@/lib';
 
 import { createAuditExport, downloadAuditExport, getAuditExport } from './api';
 
@@ -84,6 +84,11 @@ const waitForFile = async (id: string): Promise<number> => {
   return waitForFile(id);
 };
 
+const NOT_FOUND = 404;
+
+/** The export was removed, or is not of whoever asks now. */
+const isGone = (error: unknown): boolean => isApiError(error) && error.status === NOT_FOUND;
+
 const carryOut = async (request: IAsked): Promise<void> => {
   const isSameUser = holdSessionUser();
   try {
@@ -100,8 +105,14 @@ const carryOut = async (request: IAsked): Promise<void> => {
     asked = null;
     set({ status: 'done', rowCount });
   } catch (error) {
-    // A file that failed is asked for anew; a lost connection goes on with the same export.
-    if (error instanceof AuditExportFailedError) asked = null;
+    // Someone else signed in on this tab meanwhile: the failure is not theirs to be told.
+    if (!isSameUser()) {
+      resetAuditExportRun();
+      return;
+    }
+    // A file that failed, or an export that is no longer there, is asked for anew; a lost
+    // connection goes on with the same export.
+    if (error instanceof AuditExportFailedError || isGone(error)) asked = null;
     set({ status: 'failed', error });
   }
 };

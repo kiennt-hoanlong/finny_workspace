@@ -304,7 +304,7 @@ Backend lưu mọi tệp tải lên trong bucket `GCS_BUCKET`; không còn lưu 
 
 Test e2e không dùng bucket thật: `docker-compose.test.yml` (và `be-ci.yml`) chạy emulator `fake-gcs-server` ở cổng 54443, suite tự tạo bucket `finny-e2e` trước khi chạy. `GCS_API_ENDPOINT` chỉ đặt cho emulator này; ở mọi môi trường khác để trống.
 
-Mỗi lời gọi tới bucket chờ tối đa `FILE_STORAGE_TIMEOUT_MS` (mặc định 60 giây) và không tự gửi lại. Tệp ghi dạng `application/octet-stream` với tên là khóa ngẫu nhiên; một khóa đã có thì không bị ghi đè.
+Mỗi lời gọi tới bucket chờ tối đa `FILE_STORAGE_TIMEOUT_MS` (mặc định 60 giây) và không tự gửi lại. Riêng tệp ghi và đọc theo luồng (tệp xuất nhật ký, tới 1.000.000 dòng) chờ tối đa `FILE_STREAM_TIMEOUT_MS` (mặc định 20 phút), vì giới hạn của một lời gọi tính cả phần thân. Tệp ghi dạng `application/octet-stream` với tên là khóa ngẫu nhiên; một khóa đã có thì không bị ghi đè.
 
 Tệp chia thư mục theo loại tệp: khóa có dạng `<loại>/<uuid>`, loại lấy theo mục đích của tệp (`EStoredFilePurpose`) viết thường, nối bằng gạch ngang, ví dụ `fiscal-year-document/0b9e3f1a-….`. Giấy tờ ngân hàng của đề nghị tài khoản lương (FIN-01 QT-44.2) nằm ở `bank-document/`, tệp căn cứ kiêm nhiệm của pháp nhân ở `company-evidence/`. Tệp tải lên trước khi chia thư mục vẫn nằm ở gốc bucket và vẫn đọc, xóa được bình thường.
 

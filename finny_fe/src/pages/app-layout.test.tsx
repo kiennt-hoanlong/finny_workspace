@@ -14,6 +14,7 @@ import {
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
+import { ToastProvider } from '@mindra-ui';
 
 import { AppLayout } from './app-layout';
 
@@ -34,7 +35,10 @@ const renderFrame = (width: number) => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <I18nProvider locale="vi">
-        <RouterProvider router={router} />
+        {/* As `AppProviders` does: the frame tells the outcome of an export in a toast. */}
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );

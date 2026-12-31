@@ -11,7 +11,14 @@ type TBucket = Pick<Bucket, 'file'>;
  * file is read only through the backend, by the module that stores it.
  */
 export class GcsFileStore implements IFileStore {
-  constructor(private readonly bucket: TBucket) {}
+  /**
+   * `streamBucket` is the same bucket under a longer limit: the limit of a call covers its whole
+   * body, so a file written or read for minutes would be cut by the one of an ordinary call.
+   */
+  constructor(
+    private readonly bucket: TBucket,
+    private readonly streamBucket: TBucket,
+  ) {}
 
   async write(key: string, bytes: Buffer): Promise<void> {
     await this.bucket.file(key).save(bytes, {
@@ -28,7 +35,7 @@ export class GcsFileStore implements IFileStore {
   }
 
   openWrite(key: string): Writable {
-    return this.bucket.file(key).createWriteStream({
+    return this.streamBucket.file(key).createWriteStream({
       resumable: false,
       contentType: 'application/octet-stream',
       // A key already there is refused, never overwritten.
@@ -37,7 +44,7 @@ export class GcsFileStore implements IFileStore {
   }
 
   openRead(key: string): Readable {
-    return this.bucket.file(key).createReadStream();
+    return this.streamBucket.file(key).createReadStream();
   }
 
   async remove(key: string): Promise<void> {

@@ -9,8 +9,11 @@ describe('GcsFileStore', () => {
     createReadStream: jest.fn(),
   };
   const bucket = { file: jest.fn(() => object) };
+  /** The same bucket under the longer limit a large file needs. */
+  const streamBucket = { file: jest.fn(() => object) };
   const store = new GcsFileStore(
     bucket as unknown as ConstructorParameters<typeof GcsFileStore>[0],
+    streamBucket as unknown as ConstructorParameters<typeof GcsFileStore>[1],
   );
 
   beforeEach(() => {
@@ -48,7 +51,9 @@ describe('GcsFileStore', () => {
     object.createWriteStream.mockReturnValue(stream);
 
     expect(store.openWrite('k-2')).toBe(stream);
-    expect(bucket.file).toHaveBeenCalledWith('k-2');
+    // Not under the limit of an ordinary call, which would cut a file that takes minutes.
+    expect(streamBucket.file).toHaveBeenCalledWith('k-2');
+    expect(bucket.file).not.toHaveBeenCalled();
     expect(object.createWriteStream).toHaveBeenCalledWith({
       resumable: false,
       contentType: 'application/octet-stream',
@@ -61,6 +66,7 @@ describe('GcsFileStore', () => {
     object.createReadStream.mockReturnValue(stream);
 
     expect(store.openRead('k-2')).toBe(stream);
-    expect(bucket.file).toHaveBeenCalledWith('k-2');
+    expect(streamBucket.file).toHaveBeenCalledWith('k-2');
+    expect(bucket.file).not.toHaveBeenCalled();
   });
 });

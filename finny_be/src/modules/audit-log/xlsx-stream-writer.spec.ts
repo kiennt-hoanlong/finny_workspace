@@ -73,4 +73,24 @@ describe('XlsxStreamWriter', () => {
       })(),
     ).rejects.toThrow();
   });
+
+  it('rejects, and does not hang, when what it writes to is closed without an error', async () => {
+    const output = new PassThrough();
+    const writer = new XlsxStreamWriter(output, 'Nhật ký');
+    await writer.writeRow(['a']);
+    output.destroy();
+
+    await expect(writer.finish()).rejects.toThrow();
+  });
+
+  it('lets go of what it writes to when the file is given up', async () => {
+    const output = new PassThrough();
+    const writer = new XlsxStreamWriter(output, 'Nhật ký');
+    await writer.writeRow(['a']);
+
+    await writer.abort();
+
+    expect(output.destroyed).toBe(true);
+    await expect(writer.writeRow(['b'])).rejects.toThrow();
+  });
 });

@@ -316,6 +316,21 @@ describe('FIN-21 UC-04: the export of the audit log', () => {
       expect(role?.[5]).toBe('Quản trị hệ thống');
     });
 
+    it('writes the values of a line that names no module for every reader of the log (E45, E63)', async () => {
+      await writeLine({
+        action: EAuditAction.TempLock,
+        module: null,
+        objectType: EAuditObjectType.User,
+        objectLabel: null,
+        after: { email: 'ai-do@example.com' },
+      });
+      // Reads the log and may export it, but holds no View cell of FIN-01.
+      const { rows } = await exportOf(chief);
+
+      expect(rows.at(-1)?.slice(4, 6)).toEqual(['Khóa tạm', null]);
+      expect(rows.at(-1)?.[9]).toBe('email: ai-do@example.com');
+    });
+
     it('takes no line written after the dialog counted (E16)', async () => {
       await writeLines(8);
       const { upToSeq } = await countOf(chief);

@@ -348,6 +348,24 @@ Chủ dự án chốt: tệp có 14 cột như màn hình, không có cột riê
 | E61 | 4 | Màn Nhật ký có 120 dòng khớp; xuất | Các dòng trong tệp xếp theo thời gian, mới nhất ở trên: số thứ tự giảm dần từ dòng đầu tới dòng cuối | PENDING | |
 | E62 | 4 | Giao diện tiếng Anh; xuất 8 dòng | Tên tệp bằng tiếng Anh; nội dung tệp bằng tiếng Việt: tên cột, đầu tệp, tên thao tác, loại đối tượng, tên trường giống hệt tệp xuất ở giao diện tiếng Việt | PENDING | |
 
+### Bổ sung theo đặc tả FIN-21 v2.51 (bản `7957848`, 31/12/2026)
+
+So `04-xuat-nhat-ky.md` và ba mục của `quy-tac.md` trong phạm vi giữa bản `9fdb4da` và bản `7957848` (BA trả lời issue #131, #133, #135, #137, #138). Không câu mới nào trái quyết định của chủ dự án về tên tệp, 14 cột, thứ tự dòng và lượt xuất không dừng.
+
+| # | Nguồn (bản `7957848`) | Câu nguyên văn mới | Case |
+| --- | --- | --- | --- |
+| 63 | 04, bước 4 | Cột Bản ghi bị tác động ghi giống trên màn. | E46, E64 |
+| 64 | QT, Quyền xem và xuất nhật ký, dòng Tệp xuất | Dòng để trống cột Phân hệ thì tệp có đủ giá trị trước, giá trị sau. | E45, E63 |
+| 65 | QT, cùng mục, dòng Xem giá trị trước, giá trị sau | Dòng để trống cột Phân hệ, như Khóa tạm, Xóa theo hạn lưu, Khôi phục sao lưu: ai có quyền "Xem" trên FIN-21 và thấy dòng đó đều xem được giá trị trước, giá trị sau. Số phải che vẫn che theo dòng "Số bị che". | E63 |
+| 66 | QT, Nội dung của một dòng nhật ký, dòng Bản ghi bị tác động | Cột Bản ghi bị tác động giữ mã, số và tên lúc ghi dòng, về sau không đổi, kể cả khi bản ghi bị xóa. Riêng vai trò, cột này và phần Lịch sử thay đổi hiện tên hiển thị hiện tại. | E46, E64 |
+
+E45 và E46 không còn chờ BA: issue #135 và #137 đã có trả lời (chọn A), kết quả mong đợi của hai case giữ nguyên. Issue #138 (chọn A): không thêm ô lọc, không thêm case.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| E63 | QT-11 | Dòng Khóa tạm (cột Phân hệ trống) có email đã gõ; người xuất có Xem và Xuất dữ liệu trên FIN-21, không có Xem ở FIN-01 | Dòng có trong tệp với ô Giá trị sau ghi email đã gõ; cột Phân hệ trống; số phải che, nếu có, vẫn chỉ còn 4 chữ số cuối | PENDING | |
+| E64 | 4 | Dòng của một vai trò đã đổi tên hiển thị sau khi dòng được ghi; xuất | Cột Bản ghi bị tác động ghi tên hiển thị hiện tại kèm tên gốc trong ngoặc, đúng chữ màn hình hiện cho dòng đó | PENDING | |
+
 ## Ghi chú kết quả
 
 - H14: chủ dự án chốt 14 cột ngày 31/12/2026; thay bằng H41.

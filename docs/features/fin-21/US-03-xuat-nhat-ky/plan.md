@@ -1,6 +1,6 @@
 # Plan: Xuất các dòng nhật ký đang lọc ra tệp Excel
 
-Đặc tả đối chiếu: `finny-tai-lieu-ba/docs/r0-fin-21/04-xuat-nhat-ky.md@9fdb4da`, FIN-21-UC-04. TC: [TC-03-xuat-nhat-ky.md](TC-03-xuat-nhat-ky.md) (HAPPY 41, EDGE 62, ERROR 37; 4 case BYPASS).
+Đặc tả đối chiếu: `finny-tai-lieu-ba/docs/r0-fin-21/04-xuat-nhat-ky.md@9fdb4da`, FIN-21-UC-04. TC: [TC-03-xuat-nhat-ky.md](TC-03-xuat-nhat-ky.md) (HAPPY 41, EDGE 64, ERROR 37; 4 case BYPASS).
 
 Giả định: US-02 đã có màn Nhật ký, route `GET /audit-logs` với mười ô lọc, hàm dựng điều kiện lọc và phạm vi pháp nhân, hàm đọc giá trị trước, sau thành các dòng "tên trường: giá trị" đã che số, hàm xét quyền xem giá trị theo phân hệ của dòng, feature `audit-log` ở frontend. Ngày 30/12/2026 chưa có dòng code nào của các phần đó. Story này gọi lại các hàm ấy, không viết bản thứ hai; tên hàm chốt khi US-02 vào `develop`.
 
@@ -55,7 +55,7 @@ Chủ dự án chốt ngày 31/12/2026, không hỏi BA:
 - Tệp có 14 cột như màn hình: Pháp nhân liên quan không thành cột, Người chạy lệnh và văn bản ghi trong cột Người thao tác (H41).
 - Dòng trong tệp xếp theo thời gian, mới nhất ở trên, không theo cách sắp trên màn (E61).
 
-Câu hỏi cho BA: issue #138 ở finny-tai-lieu-ba: có cần thêm một ô lọc để chọn có lấy hay không lấy các dòng của pháp nhân đã ngừng hoạt động (trong lúc chờ: không thêm ô, dòng của pháp nhân ngừng hoạt động vẫn hiện và vẫn được xuất như mọi dòng khác).
+Câu hỏi cho BA: issue #138 ở finny-tai-lieu-ba đã có trả lời (chọn A): không thêm ô lọc cho pháp nhân ngừng hoạt động; dòng của pháp nhân ngừng hoạt động hiện và được xuất như mọi dòng khác.
 
 ## Khác plan khi làm (/work, 31/12/2026)
 
@@ -74,6 +74,18 @@ Chưa làm được, chờ story khác:
 - Bài 1.000.000 dòng thật qua cả backend và database (E43), bài đếm trên bảng lớn (E44).
 
 Test: unit backend 3.457 đạt; e2e `test/audit-export.e2e-spec.ts` 32 case đạt, chạy trên Postgres 16 và Redis dựng tại máy, kho lưu là máy chủ giả viết tay (không phải `fake-gcs-server` của CI). Hai case của `scheduled-jobs.e2e-spec.ts` (H48, H78) đỏ cả khi gỡ thay đổi của story này.
+
+## Đặc tả đổi sau khi lập plan
+
+Đã so bản `9fdb4da` với bản `7957848` (FIN-21 v2.51, 31/12/2026) cho `04-xuat-nhat-ky.md` và ba mục của `quy-tac.md` trong phạm vi:
+
+- Bước 4 thêm "Cột Bản ghi bị tác động ghi giống trên màn" (issue #137): code đã ghi nhãn lúc ghi dòng (`objectLabel`), dòng cũ chưa có nhãn lấy tên hiện tại như màn hình. Riêng vai trò phải hiện tên hiển thị hiện tại: tệp đang lấy nhãn đã lưu, chờ cách làm của màn hình ở US-02 (E64).
+- Dòng để trống cột Phân hệ thì tệp có đủ giá trị trước, sau (issue #135): code đã làm vậy, có e2e (E63).
+- Issue #131: tên trường theo nhãn của ô trên màn của phân hệ gốc. Chưa có bảng tên ở backend; việc còn lại như mục "Chưa làm được".
+- Issue #133 thêm bốn tên thao tác (Ghi đảo, Duyệt, Lệch sổ, Việc chạy hỏng): tệp lấy tên từ bảng tên thao tác của US-02, không có bảng riêng.
+- Issue #138: không thêm ô lọc; không đổi gì.
+
+Không chỗ nào của bản mới trái các quyết định của chủ dự án ngày 31/12/2026.
 
 ## Bug QC và hành vi đang có trên cùng màn
 

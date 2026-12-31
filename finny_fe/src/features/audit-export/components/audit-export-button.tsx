@@ -13,7 +13,9 @@ import { AuditExportDialog } from './audit-export-dialog';
 import type { IAuditExportCount, IAuditLogQuery } from '@finny/shared';
 
 /** What the dialog shows: the count read, or why it could not be. */
-type TAsked = { counted: IAuditExportCount } | { error: unknown };
+type TAsked =
+  /** With the filters that were counted: the file is asked for under those, whatever the list is under by then. */
+  { counted: IAuditExportCount; filter: IAuditLogQuery } | { error: unknown };
 
 interface IAuditExportButtonProps {
   /** The filters the list on screen is under: the ones in force, not a box being typed in. */
@@ -46,7 +48,7 @@ export const AuditExportButton = ({ filter }: IAuditExportButtonProps) => {
         if (counted.count === 0) showToast(t('errors.empty'), 'destructive');
         else if (counted.count > AUDIT_EXPORT_MAX_ROWS) {
           showToast(t('errors.tooLarge'), 'destructive');
-        } else setAsked({ counted });
+        } else setAsked({ counted, filter });
       },
       onError: (error) => {
         setAsked({ error });
@@ -64,7 +66,9 @@ export const AuditExportButton = ({ filter }: IAuditExportButtonProps) => {
 
   const counted = asked && 'counted' in asked ? asked.counted : null;
   const confirm = (): void => {
-    if (counted?.upToSeq) startAuditExportRun({ filter, upToSeq: counted.upToSeq });
+    if (asked && 'counted' in asked && asked.counted.upToSeq !== null) {
+      startAuditExportRun({ filter: asked.filter, upToSeq: asked.counted.upToSeq });
+    }
   };
   // The file is saved: the dialog that asked for it has nothing left to ask.
   if (asked && run.status === 'done') setAsked(null);

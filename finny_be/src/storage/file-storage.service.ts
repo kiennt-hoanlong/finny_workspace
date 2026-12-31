@@ -44,13 +44,16 @@ export class FileStorageService {
   private readonly store: IFileStore;
 
   constructor(config: ConfigService<TEnv, true>) {
-    this.store = new GcsFileStore(
+    const open = (timeoutMs: number) =>
       openGcsBucket({
         bucketName: config.get('GCS_BUCKET', { infer: true }),
         projectId: config.get('GCS_PROJECT_ID', { infer: true }),
         apiEndpoint: config.get('GCS_API_ENDPOINT', { infer: true }),
-        timeoutMs: config.get('FILE_STORAGE_TIMEOUT_MS', { infer: true }),
-      }),
+        timeoutMs,
+      });
+    this.store = new GcsFileStore(
+      open(config.get('FILE_STORAGE_TIMEOUT_MS', { infer: true })),
+      open(config.get('FILE_STREAM_TIMEOUT_MS', { infer: true })),
     );
   }
 

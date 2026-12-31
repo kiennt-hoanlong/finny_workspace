@@ -99,11 +99,35 @@ export class AuditExportRunnerService implements OnApplicationBootstrap {
     this.wake();
   }
 
-  /** Starts writing the exports that wait, unless that is already going on. */
+  /**
+   * Starts writing the exports that wait, unless that is already going on. Nobody waits for it, so
+   * nothing may come out of it: a failure here is logged, never left to end the process.
+   */
   wake(): void {
-    this.working ??= this.drain().finally(() => {
-      this.working = null;
-    });
+    this.working ??= this.drain()
+      .catch((error: unknown) => {
+        this.logger.error(
+          `audit-export.drain ${error instanceof Error ? error.name : typeof error}`,
+        );
+      })
+      .finally(() => {
+        this.working = null;
+        // An export asked for while the last look found none would wait for the next press.
+        void this.wakeIfWaiting();
+      });
+  }
+
+  private async wakeIfWaiting(): Promise<void> {
+    try {
+      const waiting = await this.prisma.auditExport.count({
+        where: { status: AuditExportStatus.PENDING },
+      });
+      if (waiting > 0) {
+        this.wake();
+      }
+    } catch {
+      // The database is not answering: the next export asked for wakes the writer.
+    }
   }
 
   /** For a test: resolves once no export waits or is written. */
@@ -145,35 +169,52 @@ export class AuditExportRunnerService implements OnApplicationBootstrap {
   }
 
   private async write(claimed: IClaimedExport): Promise<void> {
-    const { key, stream } = this.storage.openWrite(AUDIT_EXPORT_FOLDER);
-    const writer = new XlsxStreamWriter(stream, SHEET_NAME);
+    let key: string | null = null;
+    let writer: XlsxStreamWriter | null = null;
     try {
+      const opened = this.storage.openWrite(AUDIT_EXPORT_FOLDER);
+      key = opened.key;
+      writer = new XlsxStreamWriter(opened.stream, SHEET_NAME);
+      // Kept from the start: whatever becomes of this export, the 02:00 job finds its file.
+      await this.keep(claimed.id, { storageKey: key, heartbeatAt: new Date() });
       const query = claimed.filter as IAuditLogQuery;
       const rowCount = await this.writeSheet(claimed, query, writer);
       await writer.finish();
-      await this.prisma.auditExport.updateMany({
-        where: { id: claimed.id, status: AuditExportStatus.RUNNING },
-        data: {
-          status: AuditExportStatus.READY,
-          rowCount,
-          storageKey: key,
-          fileName: composeExportFileName(query),
-          finishedAt: new Date(),
-        },
+      await this.keep(claimed.id, {
+        status: AuditExportStatus.READY,
+        rowCount,
+        fileName: composeExportFileName(query),
+        finishedAt: new Date(),
       });
     } catch (error) {
       // The message of a failure can quote values of the log: only what kind it is goes out.
       this.logger.error(
         `audit-export.failed ${claimed.id} ${error instanceof Error ? error.name : typeof error}`,
       );
-      writer.abort();
-      await this.storage.remove(key).catch(() => undefined);
+      await writer?.abort();
+      if (key !== null) {
+        await this.storage.remove(key).catch(() => undefined);
+      }
       await this.prisma.auditExport
         .updateMany({
           where: { id: claimed.id, status: AuditExportStatus.RUNNING },
           data: { status: AuditExportStatus.FAILED, finishedAt: new Date() },
         })
         .catch(() => undefined);
+    }
+  }
+
+  /**
+   * Writes to the export while it is still this writer's. One that was marked failed meanwhile,
+   * its beat being too old, is given up: its file must not stay behind a row that says "failed".
+   */
+  private async keep(id: string, data: Prisma.AuditExportUpdateManyMutationInput): Promise<void> {
+    const { count } = await this.prisma.auditExport.updateMany({
+      where: { id, status: AuditExportStatus.RUNNING },
+      data,
+    });
+    if (count === 0) {
+      throw new Error('The export is no longer being written');
     }
   }
 
@@ -242,10 +283,7 @@ export class AuditExportRunnerService implements OnApplicationBootstrap {
         return written;
       }
       below = last.seq;
-      await this.prisma.auditExport.updateMany({
-        where: { id: exportId, status: AuditExportStatus.RUNNING },
-        data: { heartbeatAt: new Date() },
-      });
+      await this.keep(exportId, { heartbeatAt: new Date() });
     }
   }
 

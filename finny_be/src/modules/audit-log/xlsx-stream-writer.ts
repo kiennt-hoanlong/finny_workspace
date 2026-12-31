@@ -53,25 +53,39 @@ const cellXml = (value: string | number, reference: string): string => {
 export class XlsxStreamWriter {
   private readonly zip: Archiver;
   private readonly sheet = new PassThrough();
+  private readonly output: Writable;
+  /** Resolves once the last byte has been taken; rejects with whatever stopped the file. */
   private readonly done: Promise<void>;
   private failure: Error | null = null;
+  private isFinished = false;
   private rowNumber = 0;
 
   constructor(output: Writable, sheetName: string) {
+    this.output = output;
     this.zip = archiver('zip', { zlib: { level: 6 } });
-    const fail = (error: Error): void => {
-      this.failure ??= error;
-      // Whoever waits for room in the sheet is let go, and then told.
-      this.sheet.emit('drain');
-    };
-    this.zip.on('error', fail);
-    this.zip.on('warning', fail);
-    output.on('error', fail);
-    this.done = new Promise((resolve) => {
-      output.once('finish', resolve);
-      output.once('close', resolve);
-      output.once('error', resolve);
+    this.done = new Promise((resolve, reject) => {
+      const fail = (error: Error): void => {
+        this.failure ??= error;
+        reject(this.failure);
+        // Whoever waits for room in the sheet is let go, and then told.
+        this.sheet.emit('drain');
+      };
+      this.zip.on('error', fail);
+      this.zip.on('warning', fail);
+      output.on('error', fail);
+      output.once('finish', () => {
+        this.isFinished = true;
+        resolve();
+      });
+      // Closed before its last byte was taken: the store gave the file up without saying why.
+      output.once('close', () => {
+        if (!this.isFinished) {
+          fail(new Error('The file was closed before it was whole'));
+        }
+      });
     });
+    // Nobody may be waiting yet: the failure is told by the next call.
+    this.done.catch(() => undefined);
     this.zip.pipe(output);
     this.zip.append(CONTENT_TYPES, { name: '[Content_Types].xml' });
     this.zip.append(ROOT_RELS, { name: '_rels/.rels' });
@@ -97,20 +111,31 @@ export class XlsxStreamWriter {
     }
   }
 
-  /** Closes the sheet and the file; resolves once the last byte has been taken. */
+  /**
+   * Closes the sheet and the file; resolves once the last byte has been taken. A store that fails
+   * while the file is closed is told here too: nothing waits for a zip nobody reads any more.
+   */
   async finish(): Promise<void> {
     this.assertRunning();
     this.sheet.end('</sheetData></worksheet>');
-    await this.zip.finalize();
+    void this.zip.finalize().catch(() => undefined);
     await this.done;
-    this.assertRunning();
   }
 
-  /** Stops writing: what was written so far is no file. */
-  abort(): void {
+  /**
+   * Stops writing: what was written so far is no file. Resolves once the store has let go of it,
+   * so that removing the file afterwards removes all of it.
+   */
+  async abort(): Promise<void> {
     this.failure ??= new Error('The file was given up');
     this.zip.abort();
     this.sheet.destroy();
+    if (this.output.closed) {
+      return;
+    }
+    const closed = once(this.output, 'close').catch(() => undefined);
+    this.output.destroy();
+    await closed;
   }
 
   private assertRunning(): void {

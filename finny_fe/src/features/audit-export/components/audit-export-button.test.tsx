@@ -281,4 +281,48 @@ describe('AuditExportButton (FIN-21 UC-04)', () => {
 
     expect(asked.counts).toHaveLength(1);
   });
+
+  it('goes on with the same export, under the same key, when "Xuất" is pressed again after a lost connection', async () => {
+    const asked = answerExport();
+    server.use(
+      http.get(`*/audit-logs/exports/${EXPORT_ID}`, () => HttpResponse.error(), { once: true }),
+    );
+    const saved = recordSavedFiles();
+    const user = userEvent.setup();
+    renderButton();
+
+    const dialog = await pressExport(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Xuất' }));
+    // The sentence of a press that saves nothing typed: no "Dữ liệu chưa được lưu".
+    expect(
+      await screen.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+    ).toBeInTheDocument();
+    await user.click(await within(dialog).findByRole('button', { name: 'Xuất' }));
+
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(asked.made).toHaveLength(1);
+    expect(saved).toHaveLength(1);
+  });
+
+  it('asks for a new export when the one it had is gone', async () => {
+    const asked = answerExport();
+    server.use(
+      http.get(
+        `*/audit-logs/exports/${EXPORT_ID}`,
+        () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+        { once: true },
+      ),
+    );
+    recordSavedFiles();
+    const user = userEvent.setup();
+    renderButton();
+
+    const dialog = await pressExport(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Xuất' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Xuất' }));
+
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(asked.made).toHaveLength(2);
+    expect(asked.made[0]?.key).not.toBe(asked.made[1]?.key);
+  });
 });
