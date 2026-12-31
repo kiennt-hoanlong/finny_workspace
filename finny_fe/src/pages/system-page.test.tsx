@@ -63,17 +63,17 @@ describe('SystemPage', () => {
     );
   });
 
-  it('shows the seven built tiles, whatever else the user may view', async () => {
+  it('shows the eight built tiles in their two sections, whatever else the user may view', async () => {
     await renderPage(Object.values(EAuditModule).map(view));
 
     await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
-    expect(screen.getAllByRole('listitem')).toHaveLength(7);
-    expect(screen.getAllByRole('region')).toHaveLength(1);
+    expect(screen.getAllByRole('listitem')).toHaveLength(8);
+    expect(screen.getAllByRole('region')).toHaveLength(2);
   });
 
   it.each([
     ['no permission at all', []],
-    ['View on other modules only', [view(EAuditModule.Fin21), view(EAuditModule.Fin04)]],
+    ['View on other modules only', [view(EAuditModule.Fin13), view(EAuditModule.Fin04)]],
   ])('leads home with %s', async (_case, permissions) => {
     server.use(
       http.get('*/api/backend/approvals/access', () => HttpResponse.json({ isVisible: false })),
