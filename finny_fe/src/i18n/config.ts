@@ -18,6 +18,7 @@ export const LIST_NS_I18N = [
   'role',
   'accessReview',
   'auditExport',
+  'auditLog',
   'account',
   'journal',
   'journalBook',

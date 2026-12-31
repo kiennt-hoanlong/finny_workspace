@@ -3,6 +3,7 @@ import enAccount from './locales/en/account.json';
 import enAccountingPolicy from './locales/en/accounting-policy.json';
 import enApproval from './locales/en/approval.json';
 import enAuditExport from './locales/en/audit-export.json';
+import enAuditLog from './locales/en/audit-log.json';
 import enCashFlowMapping from './locales/en/cash-flow-mapping.json';
 import enCashFlow from './locales/en/cash-flow.json';
 import enCashSource from './locales/en/cash-source.json';
@@ -37,6 +38,7 @@ import viAccount from './locales/vi/account.json';
 import viAccountingPolicy from './locales/vi/accounting-policy.json';
 import viApproval from './locales/vi/approval.json';
 import viAuditExport from './locales/vi/audit-export.json';
+import viAuditLog from './locales/vi/audit-log.json';
 import viCashFlowMapping from './locales/vi/cash-flow-mapping.json';
 import viCashFlow from './locales/vi/cash-flow.json';
 import viCashSource from './locales/vi/cash-source.json';
@@ -81,6 +83,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     role: viRole,
     accessReview: viAccessReview,
     auditExport: viAuditExport,
+    auditLog: viAuditLog,
     account: viAccount,
     journal: viJournal,
     journalBook: viJournalBook,
@@ -117,6 +120,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     role: enRole,
     accessReview: enAccessReview,
     auditExport: enAuditExport,
+    auditLog: enAuditLog,
     account: enAccount,
     journal: enJournal,
     journalBook: enJournalBook,

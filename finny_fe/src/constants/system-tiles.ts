@@ -95,6 +95,12 @@ export const SYSTEM_SECTIONS: ISystemSection[] = [
       tile('sessions', HistoryIcon, EAuditModule.Fin01, APP_PATHS.sessions),
     ],
   },
+  {
+    // FIN-21 UC-02: the first screen of "Nhật ký và kiểm toán".
+    id: 'audit',
+    titleKey: 'system.section.audit',
+    tiles: [tile('auditLogs', FileTextIcon, EAuditModule.Fin21, APP_PATHS.auditLogs)],
+  },
 ];
 
 /** One tab of the "Quản trị" tab bar: the way between the administration screens. */
@@ -160,6 +166,12 @@ export const ADMIN_TABS: IAdminTab[] = [
     labelKey: 'admin.tab.sessions',
     path: APP_PATHS.sessions,
     viewModule: EAuditModule.Fin01,
+  },
+  {
+    id: 'auditLogs',
+    labelKey: 'admin.tab.auditLogs',
+    path: APP_PATHS.auditLogs,
+    viewModule: EAuditModule.Fin21,
   },
   {
     id: 'ceoApprovals',

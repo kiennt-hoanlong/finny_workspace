@@ -200,7 +200,8 @@
     "open": "Open",
     "openTile": "Open {{title}}",
     "section": {
-      "access": "Users and permissions"
+      "access": "Users and permissions",
+      "audit": "Log and audit"
     },
     "tile": {
       "users": {
@@ -230,6 +231,10 @@
       "sessions": {
         "title": "Login sessions",
         "description": "Open sessions and login attempts; end a suspicious session"
+      },
+      "auditLogs": {
+        "title": "Access log",
+        "description": "Who did what, when, on which record; values before and after"
       }
     }
   },
@@ -244,7 +249,8 @@
       "roles": "Roles and permissions",
       "accessReview": "Permission review",
       "sessions": "Login sessions",
-      "ceoApprovals": "CEO approvals"
+      "ceoApprovals": "CEO approvals",
+      "auditLogs": "Log"
     }
   },
   "input": {

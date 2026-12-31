@@ -279,6 +279,7 @@ export const MENU_ITEM_NAMES: readonly string[] = [
   'Vai trò và quyền',
   'Rà soát quyền',
   'Phiên đăng nhập',
+  'Nhật ký',
   'Xác nhận của Tổng giám đốc',
   // "Danh mục".
   'Hệ thống tài khoản',
