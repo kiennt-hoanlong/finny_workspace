@@ -10,9 +10,11 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
-import { WRONG_PASSWORD_NOTICE_INTERVAL_MS, WRONG_PASSWORD_NOTICES } from './auth.rules';
 import { ILock, LoginAttemptsService } from './login-attempts.service';
 import { WorkingCompanyService } from './working-company.service';
+
+/** An account gets at most one mail about wrong passwords in this long (FIN-01 QT-05 b). */
+const NOTICE_INTERVAL_MS = 60 * 60 * 1000;
 
 export interface ILockTarget {
   email: string;
@@ -83,9 +85,9 @@ export class TemporaryLockService {
     }
     const isAlreadyTold = await this.notifications.hasRecent(
       tx,
-      WRONG_PASSWORD_NOTICES,
+      ENotificationKind.TemporaryLock,
       userId,
-      new Date(lockedAt.getTime() - WRONG_PASSWORD_NOTICE_INTERVAL_MS),
+      new Date(lockedAt.getTime() - NOTICE_INTERVAL_MS),
     );
     if (isAlreadyTold) {
       return { lock, noticeId: null };

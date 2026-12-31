@@ -42,7 +42,6 @@ import {
   IPartnerCodeChangeReminderNotice,
   IPartnerMergedControlNotice,
   IPartnerMergeMisaReminderNotice,
-  IRepeatedWrongPasswordsNotice,
   ITemporaryLockNotice,
 } from './notification-kinds';
 import { composePeriodMail } from './period-notice-templates';
@@ -106,14 +105,6 @@ export const composeTemporaryPasswordMail = (
 const composeTemporaryLockMail = (notice: ITemporaryLockNotice): TMailContent => ({
   subject: 'Finny: tài khoản bị khóa tạm',
   text: `Tài khoản của bạn bị khóa tạm từ ${formatDateTime(new Date(notice.lockedAt))} đến ${formatTime(new Date(notice.lockedUntil))} với địa chỉ IP ${notice.ip}, sau ${notice.maxAttempts} lần nhập sai mật khẩu từ địa chỉ đó. Đăng nhập từ nơi khác và phiên đang mở không bị ảnh hưởng. Nếu không phải bạn nhập, hãy báo ngay Tổng giám đốc`,
-});
-
-const composeRepeatedWrongPasswordsMail = ({
-  failures,
-  addresses,
-}: IRepeatedWrongPasswordsNotice): TMailContent => ({
-  subject: 'Finny: nhiều lần nhập sai mật khẩu',
-  text: `Email đăng nhập của bạn bị nhập sai mật khẩu ${failures} lần trong 1 giờ qua, từ ${addresses} địa chỉ IP. Tài khoản không bị khóa. Nếu không phải bạn nhập, hãy báo ngay Tổng giám đốc`,
 });
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
@@ -334,11 +325,6 @@ const lockNoticeSchema = z.object({
   lockedAt: isoMoment,
   lockedUntil: isoMoment,
 }) satisfies z.ZodType<ITemporaryLockNotice>;
-
-const repeatedWrongPasswordsSchema = z.object({
-  failures: z.number().int().positive(),
-  addresses: z.number().int().positive(),
-}) satisfies z.ZodType<IRepeatedWrongPasswordsNotice>;
 
 const accountChangeSchema = z.object({
   actor: z.string(),
@@ -637,8 +623,6 @@ const composeSecurityMail = (kind: string, payload: unknown): TMailContent | nul
   switch (kind) {
     case ENotificationKind.TemporaryLock:
       return composeTemporaryLockMail(lockNoticeSchema.parse(payload));
-    case ENotificationKind.RepeatedWrongPasswords:
-      return composeRepeatedWrongPasswordsMail(repeatedWrongPasswordsSchema.parse(payload));
     case ENotificationKind.PasswordChanged:
       return composePasswordChangedMail(passwordChangedNoticeSchema.parse(payload));
     case ENotificationKind.EmailChanged:

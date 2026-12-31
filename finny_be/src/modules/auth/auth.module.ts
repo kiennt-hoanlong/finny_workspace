@@ -11,9 +11,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AccessGuard } from './guards/access.guard';
 import { ResignedGuard } from './guards/resigned.guard';
-import { LoginAlertService } from './login-alert.service';
 import { LoginAttemptsService } from './login-attempts.service';
-import { LoginFailureWindowService } from './login-failure-window.service';
 import { PasswordChangeService } from './password-change.service';
 import { PasswordConfirmationService } from './password-confirmation.service';
 import { ScreenAccessController } from './screen-access.controller';
@@ -37,8 +35,6 @@ import { WorkingCompanyService } from './working-company.service';
   providers: [
     AuthService,
     LoginAttemptsService,
-    LoginFailureWindowService,
-    LoginAlertService,
     WorkingCompanyService,
     TemporaryLockService,
     PasswordConfirmationService,
@@ -49,11 +45,6 @@ import { WorkingCompanyService } from './working-company.service';
     { provide: APP_GUARD, useClass: ResignedGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
-  exports: [
-    WorkingCompanyService,
-    LoginAttemptsService,
-    LoginFailureWindowService,
-    PasswordConfirmationService,
-  ],
+  exports: [WorkingCompanyService, LoginAttemptsService, PasswordConfirmationService],
 })
 export class AuthModule {}

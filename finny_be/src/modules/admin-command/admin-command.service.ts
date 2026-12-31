@@ -8,7 +8,6 @@ import { displayCompanyName } from '../../common/rules/company-name';
 import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { LoginFailureWindowService } from '../auth/login-failure-window.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -59,7 +58,6 @@ export class AdminCommandService {
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
-    private readonly failureWindow: LoginFailureWindowService,
     private readonly passwordMail: TemporaryPasswordMailService,
     unlock: UnlockJobService,
     reissuePassword: ReissuePasswordJobService,
@@ -79,10 +77,7 @@ export class AdminCommandService {
     const command = parseAdminCommand(typed);
     const save = await this.prepare(command);
     const { companies, result, controlNoticeIds } = await this.save(command, save);
-    const { account, clearedEmails, password, noticeIds } = result;
-    if (clearedEmails.length > 0) {
-      await this.failureWindow.forget(clearedEmails);
-    }
+    const { account, password, noticeIds } = result;
     const isMailed =
       password === null ||
       (await this.passwordMail.send({

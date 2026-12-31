@@ -33,8 +33,6 @@ export interface IAdminCommandResult {
   auditEntries: IAuditEntry[];
   /** Notices to others than the directors, whom the command tells itself. */
   noticeIds: string[];
-  /** Emails whose temporary locks and counts went (QT-05 h): Redis forgets them after the save. */
-  clearedEmails: string[];
   /** To mail to the owner of the account; `null` when the password stays. */
   password: ITemporaryPassword | null;
 }
