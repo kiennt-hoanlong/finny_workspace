@@ -340,7 +340,7 @@ Case đi xuyên sang story hoặc phân hệ khác, lấy từ Bảng ảnh hư�
 
 - H04: PENDING. Chưa chạy đủ chuỗi đăng nhập bằng mật khẩu tạm, đổi mật khẩu, đăng nhập lại để đếm 2 dòng Đăng nhập và 1 dòng Sửa; mới có test từng bước ở FIN-01.
 - R08: PENDING. Chưa tìm thấy test khẳng định sửa bút toán đã ghi sổ thiếu Lý do thì không có dòng nhật ký.
-- E24 đến E29: PENDING. Phụ thuộc màn hình hoặc quyết định của US-02, US-03, US-04, US-07, US-14, chưa có code.
+- E24 đến E29: PENDING, chờ story khác có code. E24, E27 chờ US-02. E25 chờ US-02, US-03. E26 chờ US-02 và US-03 (chi tiết dòng, tệp xuất), US-04 cùng US-02 (khung lịch sử mở từ màn Nhật ký); Lịch sử thay đổi ngay ở màn nguồn tiền thuộc US-05. E28 chờ US-14. E29 chờ quyết định của US-07.
 - E07: mới kiểm phiên hết hạn; phiên bị kết thúc từ thiết bị khác, do đổi mật khẩu hay do mã làm mới bị dùng lại chưa có test riêng. Chỉ đường Đăng xuất ghi dòng này.
 - E12: mất kết nối lúc bấm Đăng xuất thì tab về trang Đăng nhập nhưng phiên trên máy chủ còn; mở lại Finny vẫn đang đăng nhập. Đây là hành vi đang có của FIN-01, story không đổi.
 - H26: kiểm lúc gửi thêm nguồn tiền. Đổi số tài khoản của nguồn tiền đã xác nhận là ô bị khóa nên chưa có đường để kiểm; phần đổi số kiểm ở test hàm (E18, E19).
